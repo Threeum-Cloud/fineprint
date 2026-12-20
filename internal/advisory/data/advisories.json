@@ -1,0 +1,117 @@
+{
+  "schema": "aidoctor.advisories/v1",
+  "generated": "2026-12-20",
+  "note": "Curated from public advisories. Version ranges come from the advisories themselves. Doctor reports an advisory only when its preconditions are present on the machine.",
+  "advisories": [
+    {
+      "id": "CVE-2026-155920",
+      "aliases": ["GHSA-q78j-7p3f-mfmm"],
+      "runtime": "llama.cpp-rpc",
+      "component": "ggml-rpc-server (deserialize_tensor, rpc_tensor_nbytes)",
+      "summary": "Out-of-bounds read and write in the RPC server: a quantized tensor with a zero stride skips the bounds check.",
+      "cvss": 9.8,
+      "published": "2026-12-18",
+      "introduced": "b12658",
+      "fixed": "",
+      "fix_note": "No fixed build as of 2026-12-19. The advisory lists b12658 to b13467 and b13468 still has the code; fixes are proposed in pull requests 34105 and 35110.",
+      "preconditions": ["rpc_running"],
+      "exposure": ["rpc_reachable_from_network"],
+      "mitigation": "Keep rpc-server on 127.0.0.1 (the default) and reach remote workers through an SSH tunnel, or allow port 50052 only from your own worker machines in the firewall. If neither is possible, stop rpc-server and run on one machine.",
+      "sources": [
+        "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-q78j-7p3f-mfmm",
+        "https://blog.ostorlab.co/llama-cpp-ggml-rpc-oob-read-write-cve-2026-155920.html"
+      ]
+    },
+    {
+      "id": "CVE-2026-132615",
+      "aliases": [],
+      "runtime": "llama.cpp-rpc",
+      "component": "ggml-rpc-server alloc_buffer",
+      "summary": "The RPC server hands new clients buffers that still hold earlier clients' data, such as model weights and the KV cache.",
+      "published": "2026-11-23",
+      "introduced": "",
+      "fixed": "",
+      "fix_note": "No fixed build named; upgrading does not fix it.",
+      "preconditions": ["rpc_running"],
+      "exposure": ["rpc_reachable_from_network"],
+      "mitigation": "Do not share one rpc-server between people or untrusted clients; keep it on loopback or behind a tunnel to machines you control.",
+      "sources": ["https://hol.org/blog/cve-2026-137567-llamacpp-rpc-copy-tensor"]
+    },
+    {
+      "id": "CVE-2026-137567",
+      "aliases": [],
+      "runtime": "llama.cpp-rpc",
+      "component": "ggml-rpc-server COPY_TENSOR",
+      "summary": "Out-of-bounds heap write in the RPC server's COPY_TENSOR command.",
+      "cvss": 9.8,
+      "published": "2026-11-26",
+      "introduced": "b11450",
+      "fixed": "b12658",
+      "preconditions": ["rpc_running"],
+      "exposure": ["rpc_reachable_from_network"],
+      "mitigation": "Upgrade llama.cpp to b12658 or later, and keep rpc-server on loopback or behind a tunnel.",
+      "sources": ["https://hol.org/blog/cve-2026-137567-llamacpp-rpc-copy-tensor"]
+    },
+    {
+      "id": "CVE-2026-119052",
+      "aliases": [],
+      "runtime": "llama.cpp-rpc",
+      "component": "ggml-rpc-server command handling",
+      "summary": "A client that completes the RPC handshake can crash the server with an oversized message length.",
+      "published": "2026-10-29",
+      "introduced": "b2877",
+      "fixed": "b11935",
+      "preconditions": ["rpc_running"],
+      "exposure": ["rpc_reachable_from_network"],
+      "mitigation": "Upgrade llama.cpp to b11935 or later.",
+      "sources": ["https://hol.org/blog/cve-2026-137567-llamacpp-rpc-copy-tensor"]
+    },
+    {
+      "id": "CVE-2026-118375",
+      "aliases": [],
+      "runtime": "llama.cpp-rpc",
+      "component": "ggml-rpc RDMA receive path",
+      "summary": "Stack overflow when a peer that claims RDMA support sends an oversized message.",
+      "published": "2026-10-28",
+      "introduced": "b8841",
+      "fixed": "b11865",
+      "preconditions": ["rpc_running"],
+      "exposure": ["rpc_reachable_from_network"],
+      "mitigation": "Upgrade llama.cpp to b11865 or later.",
+      "sources": ["https://hol.org/blog/cve-2026-137567-llamacpp-rpc-copy-tensor"]
+    },
+    {
+      "id": "CVE-2026-43631",
+      "aliases": ["CVE-2026-43632"],
+      "runtime": "llama.cpp",
+      "component": "llama-server sleep mode (--sleep-idle-seconds)",
+      "summary": "Use-after-free in llama-server request handlers when idle sleep is turned on.",
+      "published": "2026-05-15",
+      "introduced": "",
+      "fixed": "",
+      "fix_note": "The advisory names no fixed build; it was unpatched as of b9445.",
+      "preconditions": ["sleep_idle_seconds"],
+      "exposure": ["server_reachable_from_network"],
+      "mitigation": "Start llama-server without --sleep-idle-seconds, and keep it on 127.0.0.1.",
+      "sources": [
+        "https://www.cyera.com/research/breaking-local-ai-runtimes-10-vulnerabilities-in-the-engine-behind-your-open-source-models",
+        "https://openwall.com/lists/oss-security/2026/05/15/19"
+      ]
+    },
+    {
+      "id": "CVE-2026-43629",
+      "aliases": [],
+      "runtime": "llama.cpp",
+      "component": "llama-server slot save and restore (--slot-save-path)",
+      "summary": "Overflow when restoring a saved slot or KV-cache state file.",
+      "published": "2026-05-15",
+      "introduced": "",
+      "fixed": "",
+      "fix_note": "The advisory names no fixed build.",
+      "preconditions": ["slot_save_path"],
+      "exposure": ["server_reachable_from_network"],
+      "mitigation": "Start llama-server without --slot-save-path unless you need it, never restore slot files written by someone else, and keep the server on 127.0.0.1.",
+      "sources": ["https://www.cyera.com/research/breaking-local-ai-runtimes-10-vulnerabilities-in-the-engine-behind-your-open-source-models"]
+    }
+  ]
+}

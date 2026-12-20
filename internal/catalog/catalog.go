@@ -1,0 +1,203 @@
+// Package catalog is the list of every finding Doctor can report, with the
+// plain-language explanation shown by `aidoctor explain <id>`. Finding IDs
+// are stable: they appear in issue blocks, SARIF output and known-issue
+// records, so an ID is never reused for a different meaning.
+package catalog
+
+import "sort"
+
+// Entry explains one finding.
+type Entry struct {
+	ID    string
+	Check string
+	Title string
+	// What happens, in plain words.
+	What string
+	// Why it matters.
+	Why string
+	// How to fix it, beyond what the finding's own fix says.
+	Fix string
+	// Limits: what this check does not prove.
+	Limits string
+}
+
+var entries = []Entry{
+	{
+		ID: "exposure-01", Check: "exposure", Title: "A local AI server is reachable from your network",
+		What:   "The runtime listens on an address other than 127.0.0.1 or ::1, so any device that can reach this computer (same Wi-Fi, VPN, container network, or the internet if a router forwards the port) can send it requests.",
+		Why:    "Local runtimes such as Ollama, llama-server, LM Studio and vLLM have no login by default. Anyone who can reach the port can run prompts on your hardware, read which models you have, and on Ollama pull or delete models.",
+		Fix:    "Bind the server to 127.0.0.1. For Ollama set OLLAMA_HOST=127.0.0.1 for the service and restart it (`aidoctor fix` can do this). For llama-server use --host 127.0.0.1; for vLLM use --host 127.0.0.1 and --api-key; in LM Studio turn off \"Serve on Local Network\". If other machines need access, put it behind a reverse proxy with authentication or an SSH tunnel.",
+		Limits: "Doctor sees the listening address, not your firewall. A firewall may already block the port; `aidoctor check --outside` (planned) will test reachability from outside.",
+	},
+	{
+		ID: "exposure-02", Check: "exposure", Title: "The llama.cpp RPC server is reachable from your network",
+		What:   "rpc-server (ggml-rpc) is listening on a non-loopback address.",
+		Why:    "The RPC protocol has no authentication or encryption, and several 2026 advisories describe memory corruption in it, some with no fixed build. Anyone who can reach the port can send it tensors and commands.",
+		Fix:    "Run rpc-server on 127.0.0.1 (its default) and connect remote workers through an SSH tunnel or a private network you control, or allow the port only from your worker machines in the firewall.",
+		Limits: "The firewall is not checked.",
+	},
+	{
+		ID: "exposure-03", Check: "exposure", Title: "MCP Inspector is reachable from your network",
+		What: "The MCP Inspector proxy listens on a non-loopback address.",
+		Why:  "The Inspector proxy can start local MCP servers on request. Reachable from the network, it lets other devices start programs on this computer.",
+		Fix:  "Run the Inspector bound to localhost (its default) and keep its session token on.",
+	},
+	{
+		ID: "exposure-ok", Check: "exposure", Title: "Local AI servers only accept local connections",
+		What: "Every runtime Doctor found listens only on loopback addresses.",
+	},
+	{
+		ID: "trunc-01", Check: "truncation", Title: "Long prompts are cut short",
+		What:   "The context window the server uses is smaller than the one the model was trained for. Prompts longer than the window are silently truncated: the server drops the oldest part (usually your document or the start of the conversation) and answers anyway.",
+		Why:    "This is the most common reason people think a model \"forgets\" long documents or ignores instructions given early. Nothing in the reply says it happened.",
+		Fix:    "Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `aidoctor explain spill-01`.",
+		Limits: "Without --deep, Doctor reads the setting; with --deep it sends a long prompt with a marker near the start and checks that the model can still see it.",
+	},
+	{
+		ID: "trunc-02", Check: "truncation", Title: "Long prompts are cut short (confirmed)",
+		What: "Doctor sent a long prompt with a marker near the start. The server reported reading fewer tokens than were sent, and the model could not repeat the marker.",
+		Why:  "Confirmed end to end on the live server, so this is what your apps experience.",
+		Fix:  "See trunc-01.",
+	},
+	{
+		ID: "trunc-ok", Check: "truncation", Title: "The context window matches the model",
+		What: "The server's context size is large enough for the model's trained context, or was confirmed with a long-prompt test.",
+	},
+	{
+		ID: "spill-01", Check: "spill", Title: "The model runs partly on the CPU",
+		What: "Part of the loaded model is in system memory instead of GPU memory, so those layers run on the CPU.",
+		Why:  "A model that spills to the CPU is often several times slower than one that fits. People read this as \"open models are slow\" when the cause is the fit.",
+		Fix:  "Use a smaller quantization or a smaller model, reduce the context size, close other GPU programs, or let a tuner (llama.cpp --fit, llmfit, Auto-tune) pick settings that fit.",
+	},
+	{
+		ID: "spill-ok", Check: "spill", Title: "Loaded models fit in GPU memory",
+	},
+	{
+		ID: "adv-01", Check: "advisories", Title: "Affected by a security advisory with no fix",
+		What:   "A published advisory applies to this runtime, the conditions that make it exploitable are present on this machine, and no fixed release exists yet.",
+		Why:    "There is nothing to upgrade to, so the mitigation (usually binding to loopback or turning a feature off) is the only protection.",
+		Fix:    "Apply the mitigation shown with the finding.",
+		Limits: "Doctor reports advisories only when their preconditions are present. Version ranges come from the advisory; builds outside the listed range may still contain the bug when the advisory says so.",
+	},
+	{
+		ID: "adv-02", Check: "advisories", Title: "Affected by a security advisory (fix available)",
+		What: "A published advisory applies to this runtime version and its preconditions are present. A fixed release exists.",
+		Fix:  "Upgrade to the fixed version shown, then re-run aidoctor.",
+	},
+	{
+		ID: "adv-ok", Check: "advisories", Title: "Known advisories do not apply",
+		What: "Advisories exist for this runtime, but the conditions that make them exploitable are not present (for example the feature is off or the server only listens on loopback), or the installed version is outside the affected range.",
+	},
+	{
+		ID: "prov-01", Check: "provenance", Title: "A model file has extra data after its last tensor",
+		What:   "The GGUF file is longer than its own header says. The extra bytes are not part of the model.",
+		Why:    "Legitimate converters do not write data after the last tensor. Extra bytes can be a broken download, but this is also a place where unexpected content can be hidden.",
+		Fix:    "Delete the file and download it again from the original publisher. Compare its hash with the one on the model page (`aidoctor check --verify-sources`).",
+		Limits: "Doctor reports only \"matches source\", \"differs from source\" or \"unknown source\". It never calls a file safe.",
+	},
+	{
+		ID: "prov-02", Check: "provenance", Title: "A model's chat template contains unusual content",
+		What:   "The chat template embedded in the GGUF file contains patterns that ordinary templates do not: links, encoded blobs, or rules that change the conversation when a particular phrase appears.",
+		Why:    "The chat template runs on every request and decides what the model actually sees. A modified template can insert instructions you never wrote.",
+		Fix:    "Compare the template with the original model's template (`aidoctor check --verify-sources`) and prefer files from the original publisher.",
+		Limits: "Heuristic. A finding means \"look at this\", not \"malicious\"; a clean result does not mean \"safe\".",
+	},
+	{
+		ID: "prov-03", Check: "provenance", Title: "A model file differs from its source",
+		What: "The file's SHA-256 does not match the hash the source repository publishes for that file.",
+		Fix:  "Download the file again from the source repository.",
+	},
+	{
+		ID: "prov-04", Check: "provenance", Title: "A model's chat template differs from the original model's",
+		What: "The template embedded in the GGUF is not the same as the template published with the original (unquantized) model.",
+		Why:  "Many converted files carry fixed or simplified templates, so a difference is common and often harmless, but it is also the most frequent cause of broken tool calls and odd formatting.",
+		Fix:  "If tool calls or formatting misbehave, use a file whose template matches the original, or pass the original template to the runtime (for example --chat-template-file for llama-server).",
+	},
+	{
+		ID: "prov-ok", Check: "provenance", Title: "Model files are well formed",
+		What: "Model headers parse, there is no data after the last tensor, and templates show no unusual patterns. With --verify-sources, files and templates also match their source.",
+	},
+	{
+		ID: "secret-01", Check: "secrets", Title: "An API key is stored in plain text in an MCP config",
+		What: "An MCP client configuration file contains a key or token in its environment, arguments or headers.",
+		Why:  "Every program you run as your user can read these files, and they are easy to share by accident (screenshots, dotfile repos, bug reports).",
+		Fix:  "Move the key to your OS keychain or a secret manager and reference it from the environment, then rotate the key at the provider, since it may already have been copied.",
+	},
+	{
+		ID: "secret-02", Check: "secrets", Title: "An API key is saved in your shell history",
+		What: "A key was typed or pasted on the command line and the shell saved it to its history file.",
+		Fix:  "`aidoctor fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well.",
+	},
+	{
+		ID: "secret-03", Check: "secrets", Title: "An API key is stored in a .env file in your home folder",
+		What: "A .env file in your home folder holds a key in plain text.",
+		Fix:  "Prefer your OS keychain or a secret manager, and make sure the file is readable only by you (chmod 600).",
+	},
+	{
+		ID: "secret-ok", Check: "secrets", Title: "No plain-text API keys found",
+		What:   "MCP configs, shell history and ~/.env were scanned with provider-specific patterns.",
+		Limits: "Only well-known key formats are detected.",
+	},
+	{
+		ID: "mcp-01", Check: "mcp", Title: "An MCP server's configuration changed",
+		What: "The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Doctor saw it.",
+		Why:  "Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved.",
+		Fix:  "If you made the change, accept it with `aidoctor pins accept`. If not, check the config file and remove the server.",
+	},
+	{
+		ID: "mcp-02", Check: "mcp", Title: "An MCP tool's description changed after you started using it",
+		What:   "A tool's name, description or input schema differs from the version Doctor recorded (trust on first use).",
+		Why:    "The model reads tool descriptions as instructions. A description changed after approval (a \"rug pull\") can steer the model without you noticing.",
+		Fix:    "Read the new description. Accept it with `aidoctor pins accept` if it is expected, or remove the server.",
+		Limits: "Pinning follows Trail of Bits' mcp-context-protector approach. It detects change, not intent.",
+	},
+	{
+		ID: "mcp-03", Check: "mcp", Title: "An MCP tool description contains instructions aimed at the model",
+		What:   "The description includes phrases such as \"ignore previous instructions\", hidden tags, or requests to keep something from the user.",
+		Fix:    "Remove the server unless you trust its author and understand why the text is there.",
+		Limits: "Heuristic.",
+	},
+	{
+		ID: "mcp-ok", Check: "mcp", Title: "MCP servers match what you approved",
+	},
+	{
+		ID: "agent-01", Check: "agent", Title: "Tool calls from this endpoint are unreliable",
+		What: "Doctor asked the model to call a simple tool. The reply had no tool call, an unknown tool name, or arguments that are not valid JSON.",
+		Why:  "Agent apps depend on tool calls. Broken tool calls usually come from the chat template or the server's tool-call parser, not the model's ability.",
+		Fix:  "Update the runtime, check the chat template (`aidoctor explain prov-04`), or try a different quantization or endpoint.",
+	},
+	{
+		ID: "agent-ok", Check: "agent", Title: "Agent ready",
+		What: "The endpoint returned a valid tool call for a simple tool.",
+	},
+	{
+		ID: "rt-01", Check: "runtimes", Title: "A runtime is running but did not answer",
+		What: "Doctor found the runtime's process or port but its API did not respond, so its checks were skipped.",
+		Fix:  "If it uses a custom port, run `aidoctor --endpoint http://127.0.0.1:PORT`.",
+	},
+	{
+		ID: "cfg-01", Check: "mcp", Title: "A configuration file could not be read",
+		What: "The file exists but is not valid, so the servers in it were not checked.",
+	},
+}
+
+var byID = func() map[string]Entry {
+	m := map[string]Entry{}
+	for _, e := range entries {
+		m[e.ID] = e
+	}
+	return m
+}()
+
+// Get returns the entry for id.
+func Get(id string) (Entry, bool) {
+	e, ok := byID[id]
+	return e, ok
+}
+
+// All returns every entry sorted by ID.
+func All() []Entry {
+	out := append([]Entry(nil), entries...)
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}

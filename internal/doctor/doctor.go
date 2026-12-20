@@ -1,0 +1,234 @@
+// Package doctor holds the core types shared by every check: findings,
+// severities, fixes and the report that a run produces.
+//
+// A check never prints anything and never changes the machine. It reads an
+// Env (a snapshot of what discovery found) and returns findings. Fixes are
+// described as data and only applied by the fix package after the user
+// confirms them.
+package doctor
+
+import (
+	"context"
+	"sort"
+	"time"
+)
+
+// Severity groups findings in the report.
+type Severity string
+
+const (
+	// Working means the check ran and found nothing wrong.
+	Working Severity = "working"
+	// Attention means something degrades results (for example silent
+	// truncation or CPU spill) but is not a security exposure.
+	Attention Severity = "attention"
+	// Risky is reserved for exposure plus a matching advisory, a server
+	// reachable from the network with no authentication, or a confirmed
+	// secret. Evidence is always shown.
+	Risky Severity = "risky"
+	// NotChecked means the check could not run (for example a runtime that
+	// did not answer). It is never counted as a pass.
+	NotChecked Severity = "not_checked"
+)
+
+// Rank orders severities from most to least urgent.
+func (s Severity) Rank() int {
+	switch s {
+	case Risky:
+		return 0
+	case Attention:
+		return 1
+	case NotChecked:
+		return 2
+	default:
+		return 3
+	}
+}
+
+// Label is the plain heading used in reports.
+func (s Severity) Label() string {
+	switch s {
+	case Risky:
+		return "Risky"
+	case Attention:
+		return "Needs attention"
+	case NotChecked:
+		return "Not checked"
+	default:
+		return "Working"
+	}
+}
+
+// Finding is one result of one check. Finding IDs are stable catalog IDs
+// (for example "exposure-01"); Subject distinguishes several findings with
+// the same ID on one machine.
+type Finding struct {
+	ID         string   `json:"id"`
+	Check      string   `json:"check"`
+	Severity   Severity `json:"severity"`
+	Title      string   `json:"title"`
+	Subject    string   `json:"subject,omitempty"`
+	Evidence   []string `json:"evidence,omitempty"`
+	Detail     string   `json:"detail,omitempty"`
+	KnownIssue string   `json:"known_issue,omitempty"`
+	Fix        *Fix     `json:"fix,omitempty"`
+	Next       []Next   `json:"next,omitempty"`
+	// Refs are advisory or documentation identifiers (CVE, GHSA, issue URLs).
+	Refs []string `json:"refs,omitempty"`
+}
+
+// Key identifies a finding uniquely within a report.
+func (f Finding) Key() string {
+	if f.Subject == "" {
+		return f.ID
+	}
+	return f.ID + ":" + f.Subject
+}
+
+// Next is a suggested next step that Doctor does not perform itself.
+type Next struct {
+	Label string `json:"label"`
+	// Command is a command the user can run, if any.
+	Command string `json:"command,omitempty"`
+	// URL is opened only when the user chooses it. Suggestions that point
+	// to a hosted service are marked Suggestion and hidden by
+	// --no-suggestions.
+	URL        string `json:"url,omitempty"`
+	Suggestion bool   `json:"suggestion,omitempty"`
+}
+
+// Fix describes how to resolve a finding. Automatic fixes are a list of
+// changes that the fix package applies with a backup; manual fixes are
+// instructions only.
+type Fix struct {
+	Summary       string   `json:"summary"`
+	Changes       []Change `json:"changes,omitempty"`
+	Manual        []string `json:"manual,omitempty"`
+	RequiresAdmin bool     `json:"requires_admin,omitempty"`
+	// Restart lists what must be restarted for the change to take effect.
+	Restart string `json:"restart,omitempty"`
+}
+
+// Automatic reports whether `aidoctor fix` can apply this fix.
+func (f *Fix) Automatic() bool { return f != nil && len(f.Changes) > 0 }
+
+// ChangeKind enumerates the kinds of change Doctor knows how to back up and
+// undo.
+type ChangeKind string
+
+const (
+	// WriteFile replaces (or creates) a file. The previous content, or its
+	// absence, is backed up.
+	WriteFile ChangeKind = "write_file"
+	// SetUserEnv sets a per-user environment variable for background
+	// services (launchctl on macOS, the user environment on Windows).
+	SetUserEnv ChangeKind = "set_user_env"
+	// RedactSecrets replaces every secret in a text file with a marker,
+	// computed when the fix is applied so lines added since the scan are
+	// kept. The original file is backed up.
+	RedactSecrets ChangeKind = "redact_secrets"
+	// RunCommand runs a command after the other changes (for example a
+	// service reload). Its undo is UndoArgs.
+	RunCommand ChangeKind = "run_command"
+)
+
+// Change is one reversible step of a fix.
+type Change struct {
+	Kind ChangeKind `json:"kind"`
+	// WriteFile
+	Path    string `json:"path,omitempty"`
+	Content string `json:"content,omitempty"`
+	Mode    uint32 `json:"mode,omitempty"`
+	// SetUserEnv
+	Name  string `json:"name,omitempty"`
+	Value string `json:"value,omitempty"`
+	// RunCommand
+	Args     []string `json:"args,omitempty"`
+	UndoArgs []string `json:"undo_args,omitempty"`
+	// Describe is shown to the user before they confirm.
+	Describe string `json:"describe"`
+}
+
+// Report is the result of one run.
+type Report struct {
+	Schema    string        `json:"schema"`
+	Tool      ToolInfo      `json:"tool"`
+	StartedAt time.Time     `json:"started_at"`
+	Duration  time.Duration `json:"duration_ns"`
+	Inventory Inventory     `json:"inventory"`
+	Findings  []Finding     `json:"findings"`
+}
+
+// ReportSchema is the versioned schema name of Report.
+const ReportSchema = "aidoctor.report/v1"
+
+// ToolInfo identifies the build that produced a report.
+type ToolInfo struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Commit  string `json:"commit,omitempty"`
+}
+
+// Inventory summarises what discovery found.
+type Inventory struct {
+	Runtimes   []RuntimeSummary `json:"runtimes"`
+	Models     int              `json:"models"`
+	MCPConfigs int              `json:"mcp_configs"`
+	MCPServers int              `json:"mcp_servers"`
+}
+
+// RuntimeSummary is the inventory line for one runtime.
+type RuntimeSummary struct {
+	Kind     string `json:"kind"`
+	Version  string `json:"version,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
+	Running  bool   `json:"running"`
+}
+
+// Counts returns the number of findings per severity.
+func (r *Report) Counts() map[Severity]int {
+	c := map[Severity]int{}
+	for _, f := range r.Findings {
+		c[f.Severity]++
+	}
+	return c
+}
+
+// Sort orders findings by severity, then ID, then subject, so that reports
+// are deterministic and golden tests are stable.
+func (r *Report) Sort() {
+	sort.SliceStable(r.Findings, func(i, j int) bool {
+		a, b := r.Findings[i], r.Findings[j]
+		if a.Severity.Rank() != b.Severity.Rank() {
+			return a.Severity.Rank() < b.Severity.Rank()
+		}
+		if a.ID != b.ID {
+			return a.ID < b.ID
+		}
+		return a.Subject < b.Subject
+	})
+}
+
+// Find returns the finding with the given key or ID.
+func (r *Report) Find(key string) (Finding, bool) {
+	for _, f := range r.Findings {
+		if f.Key() == key {
+			return f, true
+		}
+	}
+	for _, f := range r.Findings {
+		if f.ID == key {
+			return f, true
+		}
+	}
+	return Finding{}, false
+}
+
+// Check is implemented by every check.
+type Check interface {
+	// Name is a short stable name such as "exposure".
+	Name() string
+	// Run inspects env and returns findings. It must not modify the
+	// machine and must respect ctx cancellation.
+	Run(ctx context.Context, env *Env) []Finding
+}

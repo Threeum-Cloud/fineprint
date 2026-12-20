@@ -1,0 +1,75 @@
+package secrets
+
+import (
+	"strings"
+	"testing"
+)
+
+// Test keys are built at run time so that this file itself never contains
+// a string that secret scanners (including GitHub push protection) flag.
+func fakeKey(prefix string, n int) string {
+	const alphabet = "aB3dE5fG7hJ9kL2mN4pQ6rS8tU0vW1xY"
+	var b strings.Builder
+	b.WriteString(prefix)
+	for i := 0; i < n; i++ {
+		b.WriteByte(alphabet[(i*7+3)%len(alphabet)])
+	}
+	return b.String()
+}
+
+func TestScanFindsProviderKeys(t *testing.T) {
+	hf := "hf_" + strings.Repeat("aBcDeFgHiJkLmNoPqR", 2)[:34]
+	cases := map[string]string{
+		"openai-api-key":    fakeKey("sk-proj-", 48),
+		"huggingface-token": hf,
+		"github-pat":        fakeKey("ghp_", 36),
+		"aws-access-key-id": "AKIA" + "QW3RT5YU7IO9PL2K",
+	}
+	for id, key := range cases {
+		ms := ScanText("export TOKEN=" + key + "\n")
+		if len(ms) != 1 {
+			t.Fatalf("%s: got %d matches", id, len(ms))
+		}
+		if ms[0].RuleID != id {
+			t.Errorf("rule = %s, want %s", ms[0].RuleID, id)
+		}
+		if strings.Contains(ms[0].Masked, key[len(key)-6:]) {
+			t.Errorf("%s: mask leaks the key: %s", id, ms[0].Masked)
+		}
+	}
+}
+
+func TestPlaceholdersIgnored(t *testing.T) {
+	for _, s := range []string{
+		"OPENAI_API_KEY=sk-proj-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+		"key: sk-proj-<your key here>",
+		"HF_TOKEN=hf_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	} {
+		if ms := ScanText(s); len(ms) != 0 {
+			t.Errorf("placeholder flagged: %q -> %+v", s, ms)
+		}
+	}
+}
+
+func TestSpecificBeforeGeneric(t *testing.T) {
+	k := "sk-or-v1-" + strings.Repeat("0123456789abcdef", 4)
+	ms := ScanText(k)
+	if len(ms) != 1 || ms[0].RuleID != "openrouter-api-key" {
+		t.Fatalf("got %+v", ms)
+	}
+}
+
+func TestRedact(t *testing.T) {
+	a, b := fakeKey("ghp_", 36), fakeKey("sk-proj-", 40)
+	in := "ls\ncurl -H 'Authorization: Bearer " + b + "' -d " + a + "\necho done\n"
+	out, n := Redact(in, "[removed]")
+	if n != 2 {
+		t.Fatalf("redacted %d, want 2", n)
+	}
+	if strings.Contains(out, a) || strings.Contains(out, b) {
+		t.Fatalf("secret left in output: %q", out)
+	}
+	if !strings.HasPrefix(out, "ls\n") || !strings.HasSuffix(out, "echo done\n") {
+		t.Fatalf("other lines changed: %q", out)
+	}
+}
