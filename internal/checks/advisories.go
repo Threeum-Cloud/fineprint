@@ -49,7 +49,7 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		var notApplying []string
 		exposedAny := false
 		for _, a := range advs {
-			if !preconditionsMet(env, r, a.Preconditions) {
+			if !preconditionsMet(r, a.Preconditions) {
 				notApplying = append(notApplying, a.ID+" (needs "+describeConds(a.Preconditions)+")")
 				continue
 			}
@@ -57,7 +57,7 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 				notApplying = append(notApplying, a.ID+" (version "+version+" not affected)")
 				continue
 			}
-			if exposureMet(env, r, a.Exposure) {
+			if exposureMet(r, a.Exposure) {
 				exposedAny = true
 			}
 			if a.HasFix() {
@@ -78,7 +78,7 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		if len(noFix) > 0 {
 			f := finding("adv-01", sev, r.Kind)
 			f.Title = name + " is affected by " + commas(len(noFix)) + " " + plural(len(noFix), "advisory", "advisories") + " with no fix yet"
-			f.Evidence = append(f.Evidence, name+" "+verText+"; "+conditionEvidence(env, r))
+			f.Evidence = append(f.Evidence, name+" "+verText+"; "+conditionEvidence(r))
 			for _, a := range noFix {
 				f.Evidence = append(f.Evidence, a.ID+": "+a.Summary)
 				f.Refs = append(f.Refs, append([]string{a.ID}, a.Aliases...)...)
@@ -104,7 +104,7 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 			} else {
 				f.Title = name + " " + version + " is affected by " + commas(len(withFix)) + " fixed " + plural(len(withFix), "advisory", "advisories")
 			}
-			f.Evidence = append(f.Evidence, name+" "+verText+"; "+conditionEvidence(env, r))
+			f.Evidence = append(f.Evidence, name+" "+verText+"; "+conditionEvidence(r))
 			for _, a := range withFix {
 				f.Evidence = append(f.Evidence, a.ID+": "+a.Summary+" (fixed in "+a.Fixed+")")
 				f.Refs = append(f.Refs, append([]string{a.ID}, a.Aliases...)...)
@@ -126,25 +126,25 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	return out
 }
 
-func preconditionsMet(env *doctor.Env, r *doctor.Runtime, conds []string) bool {
+func preconditionsMet(r *doctor.Runtime, conds []string) bool {
 	for _, c := range conds {
-		if !conditionMet(env, r, c) {
+		if !conditionMet(r, c) {
 			return false
 		}
 	}
 	return true
 }
 
-func exposureMet(env *doctor.Env, r *doctor.Runtime, conds []string) bool {
+func exposureMet(r *doctor.Runtime, conds []string) bool {
 	for _, c := range conds {
-		if conditionMet(env, r, c) {
+		if conditionMet(r, c) {
 			return true
 		}
 	}
 	return false
 }
 
-func conditionMet(env *doctor.Env, r *doctor.Runtime, c string) bool {
+func conditionMet(r *doctor.Runtime, c string) bool {
 	switch c {
 	case "rpc_running":
 		return r.Kind == doctor.KindLlamaRPC && r.Running()
@@ -183,7 +183,7 @@ func describeConds(conds []string) string {
 	return strings.Join(parts, " and ")
 }
 
-func conditionEvidence(env *doctor.Env, r *doctor.Runtime) string {
+func conditionEvidence(r *doctor.Runtime) string {
 	var parts []string
 	if ex := exposedListeners(r); len(ex) > 0 {
 		parts = append(parts, "listening on "+ex[0].Addr())

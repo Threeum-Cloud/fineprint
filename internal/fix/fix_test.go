@@ -3,6 +3,7 @@ package fix
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -83,7 +84,7 @@ func TestRedactFixRestoresExactBytes(t *testing.T) {
 	if strings.Contains(string(b), key) || !strings.Contains(string(b), RedactMarker) {
 		t.Fatalf("not redacted: %q", b)
 	}
-	if st, _ := os.Stat(p); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(p); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Errorf("mode changed to %o", st.Mode().Perm())
 	}
 	recs, _ := e.List()

@@ -169,7 +169,7 @@ type ToolInfo struct {
 	Commit  string `json:"commit,omitempty"`
 }
 
-// Inventory summarises what discovery found.
+// Inventory summarizes what discovery found.
 type Inventory struct {
 	Runtimes   []RuntimeSummary `json:"runtimes"`
 	Models     int              `json:"models"`

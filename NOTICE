@@ -1,0 +1,22 @@
+Local AI Doctor
+Copyright 2026 Threeum Cloud and the Local AI Doctor contributors
+
+This product includes software developed by others, used under their licenses:
+
+- gopsutil (https://github.com/shirou/gopsutil), BSD 3-Clause License
+- cobra and pflag (https://github.com/spf13/cobra), Apache License 2.0 / BSD 3-Clause
+- TOML decoder (https://github.com/BurntSushi/toml), MIT License
+- yaml.v3 (https://github.com/go-yaml/yaml), MIT and Apache License 2.0
+- golang.org/x/term and golang.org/x/sys, BSD 3-Clause License
+- Indirect dependencies of the above: ebitengine/purego (Apache 2.0), go-ole/go-ole (MIT),
+  yusufpapurcu/wmi (MIT), tklauser/go-sysconf (BSD 3-Clause), tklauser/numcpus (Apache 2.0),
+  lufia/plan9stats (BSD 3-Clause), power-devops/perfstat (MIT), inconshreveable/mousetrap (Apache 2.0)
+
+Each release also ships a software bill of materials (SBOM) listing every module.
+
+Approaches adapted and credited:
+
+- Secret detection rules are adapted from gitleaks (https://github.com/gitleaks/gitleaks), MIT License.
+- MCP trust-on-first-use pinning follows Trail of Bits' mcp-context-protector.
+- Chat template heuristics follow published template-poisoning research by Pillar Security.
+- The GGUF reader follows the GGUF specification in the ggml project (https://github.com/ggml-org/ggml).

@@ -1,0 +1,69 @@
+# Architecture
+
+Local AI Doctor is a single static Go binary with no runtime dependencies and no cgo. The design keeps three concerns apart: **finding out** (discovery), **judging** (checks) and **changing** (fixes).
+
+```
+             ┌──────────────┐
+ OS, files ─▶│  discover    │──▶ Env (snapshot: runtimes, sockets, models, MCP configs, hardware)
+ loopback  ─▶│              │
+             └──────────────┘
+                     │
+                     ▼
+             ┌──────────────┐     each check: Run(ctx, *Env) []Finding
+             │  checks      │──▶  runs concurrently, bounded by a timeout,
+             │  (9 checks)  │     a panic becomes a "not checked" finding
+             └──────────────┘
+                     │ Report (aidoctor.report/v1)
+        ┌────────────┼───────────────┬──────────────┬──────────────┐
+        ▼            ▼               ▼              ▼              ▼
+     render       evidence          fix          mcpserver      catalog
+  text/json/     issue blocks   apply / undo    read-only MCP   explain texts
+  html/sarif     (allowlist)    with backups    tools
+```
+
+## Packages
+
+| Package | Role |
+|---|---|
+| `cmd/aidoctor` | Entry point |
+| `internal/cli` | Commands, flags, consent, prompts, exit codes |
+| `internal/discover` | Processes and listening sockets (gopsutil), runtime probing on loopback, model folders, history files |
+| `internal/runtime` | Minimal clients for Ollama, llama-server, LM Studio, vLLM and OpenAI-compatible APIs; responses capped at 8 MiB |
+| `internal/mcpconf` | Parsers for twelve MCP clients' config formats (JSON, JSONC, YAML, TOML) and server fingerprints |
+| `internal/mcpclient` | `initialize` + `tools/list` over stdio and Streamable HTTP |
+| `internal/checks` | The checks, the Ollama fix builders and the MCP pin store |
+| `internal/doctor` | Core types (`Finding`, `Fix`, `Change`, `Report`, `Env`) and the concurrent runner |
+| `internal/catalog` | Every finding ID with its plain explanation; the source for `explain` and `docs/checks.md` |
+| `internal/advisory` | Advisory snapshot (embedded, updatable), version-range matching |
+| `internal/gguf` | Bounded, fuzzed GGUF header and tensor-table reader; a builder for fixtures |
+| `internal/secrets` | Provider-shaped key rules (after gitleaks), masking and redaction |
+| `internal/evidence` | `evidence-record/v1` construction, hashing and parsing |
+| `internal/fix` | Apply, roll back and undo changes; backups and manifests |
+| `internal/render` | Terminal, JSON, HTML (no scripts, strict CSP) and SARIF 2.1.0 |
+| `internal/mcpserver` | `aidoctor mcp` |
+| `internal/demo` | The seeded-fault machine used by `aidoctor demo` and the golden tests |
+| `internal/hw` | Hardware class (OS, GPU vendor, memory buckets) |
+| `internal/state` | State folder and atomic writes |
+| `tools/gendocs` | Regenerates `docs/checks.md` and `examples/` |
+
+## Principles
+
+- **Checks never change the machine.** The only writes a check makes are Doctor's own MCP pins in the state folder. Fixes are values (`doctor.Change`) that the fix engine applies after confirmation.
+- **No silent passes.** A runtime that does not answer, a config that does not parse, a check that times out: each is a *not checked* finding.
+- **Narrow severities.** *Risky* means exposure without authentication, exposure plus a matching advisory, or a confirmed key. Everything else that degrades results is *needs attention*.
+- **Deterministic output.** Findings are sorted by severity, check and ID, so golden tests and diffs of reports are stable.
+- **Fail-safe networking.** The runtime client dials loopback only. Network access exists only behind explicit flags.
+
+## Adding a check
+
+1. Add the finding IDs and explanations to `internal/catalog`.
+2. Implement `doctor.Check` in `internal/checks` and add it to `All()`.
+3. Add a unit test with a fake runtime (`httptest`) or fixture files.
+4. Seed the fault in `internal/demo` and update the golden report (`go test ./internal/demo -update`).
+5. Run `go run ./tools/gendocs` to refresh `docs/checks.md` and `examples/`.
+
+CI fails if step 5 was skipped.
+
+## Report schema
+
+`--format json` emits `aidoctor.report/v1`: `tool`, `started_at`, `duration_ns`, an `inventory` (runtimes with versions and endpoints, counts of models and MCP configs) and `findings` (`id`, `check`, `severity`, `title`, `subject`, `evidence`, `fix`, `next`, `refs`). Fields are added, never renamed or removed, within v1. Unlike issue blocks, JSON reports contain local paths and are meant to stay on the machine.

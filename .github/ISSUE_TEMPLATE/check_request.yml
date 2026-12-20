@@ -1,0 +1,20 @@
+name: New check
+description: A local AI problem Doctor should catch
+labels: [check-request]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem people hit
+      description: What goes wrong, in plain words, and how people notice it (or don't).
+    validations:
+      required: true
+  - type: textarea
+    id: detect
+    attributes:
+      label: How it could be detected
+      description: Which runtime API, file, flag or measurement shows it? Links to runtime docs or issues help.
+  - type: textarea
+    id: fix
+    attributes:
+      label: How it is fixed

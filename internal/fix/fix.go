@@ -169,7 +169,7 @@ func (e *Engine) apply(dir string, i int, c doctor.Change) (Step, error) {
 			return step, errors.New("empty command")
 		}
 		if out, err := e.Exec(c.Args[0], c.Args[1:]...); err != nil {
-			return step, fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+			return step, fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 		}
 	default:
 		return step, fmt.Errorf("unknown change kind %q", c.Kind)
@@ -226,7 +226,7 @@ func (e *Engine) undoSteps(steps []Step) error {
 		case doctor.RunCommand:
 			if len(c.UndoArgs) > 0 {
 				if out, err := e.Exec(c.UndoArgs[0], c.UndoArgs[1:]...); err != nil {
-					errs = append(errs, fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out))))
+					errs = append(errs, fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out))))
 				}
 			}
 		}
@@ -299,7 +299,7 @@ func (e *Engine) setUserEnv(name, value string) error {
 		return fmt.Errorf("user environment variables are not supported on %s", e.OS)
 	}
 	if err != nil {
-		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
@@ -316,7 +316,7 @@ func (e *Engine) unsetUserEnv(name string) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

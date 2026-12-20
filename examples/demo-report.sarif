@@ -1,0 +1,665 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Local AI Doctor",
+          "version": "0.1.0",
+          "informationUri": "https://github.com/threeum-cloud/local-ai-doctor",
+          "rules": [
+            {
+              "id": "adv-01",
+              "name": "Adv01",
+              "shortDescription": {
+                "text": "Affected by a security advisory with no fix"
+              },
+              "fullDescription": {
+                "text": "A published advisory applies to this runtime, the conditions that make it exploitable are present on this machine, and no fixed release exists yet. There is nothing to upgrade to, so the mitigation (usually binding to loopback or turning a feature off) is the only protection."
+              },
+              "help": {
+                "text": "Apply the mitigation shown with the finding."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "advisories"
+                ]
+              }
+            },
+            {
+              "id": "adv-02",
+              "name": "Adv02",
+              "shortDescription": {
+                "text": "Affected by a security advisory (fix available)"
+              },
+              "fullDescription": {
+                "text": "A published advisory applies to this runtime version and its preconditions are present. A fixed release exists."
+              },
+              "help": {
+                "text": "Upgrade to the fixed version shown, then re-run aidoctor."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "advisories"
+                ]
+              }
+            },
+            {
+              "id": "adv-ok",
+              "name": "AdvOk",
+              "shortDescription": {
+                "text": "Known advisories do not apply"
+              },
+              "fullDescription": {
+                "text": "Advisories exist for this runtime, but the conditions that make them exploitable are not present (for example the feature is off or the server only listens on loopback), or the installed version is outside the affected range."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "advisories"
+                ]
+              }
+            },
+            {
+              "id": "agent-01",
+              "name": "Agent01",
+              "shortDescription": {
+                "text": "Tool calls from this endpoint are unreliable"
+              },
+              "fullDescription": {
+                "text": "Doctor asked the model to call a simple tool. The reply had no tool call, an unknown tool name, or arguments that are not valid JSON. Agent apps depend on tool calls. Broken tool calls usually come from the chat template or the server's tool-call parser, not the model's ability."
+              },
+              "help": {
+                "text": "Update the runtime, check the chat template (`aidoctor explain prov-04`), or try a different quantization or endpoint."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "agent"
+                ]
+              }
+            },
+            {
+              "id": "agent-ok",
+              "name": "AgentOk",
+              "shortDescription": {
+                "text": "Agent ready"
+              },
+              "fullDescription": {
+                "text": "The endpoint returned a valid tool call for a simple tool."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "agent"
+                ]
+              }
+            },
+            {
+              "id": "cfg-01",
+              "name": "Cfg01",
+              "shortDescription": {
+                "text": "A configuration file could not be read"
+              },
+              "fullDescription": {
+                "text": "The file exists but is not valid, so the servers in it were not checked."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "exposure-01",
+              "name": "Exposure01",
+              "shortDescription": {
+                "text": "A local AI server is reachable from your network"
+              },
+              "fullDescription": {
+                "text": "The runtime listens on an address other than 127.0.0.1 or ::1, so any device that can reach this computer (same Wi-Fi, VPN, container network, or the internet if a router forwards the port) can send it requests. Local runtimes such as Ollama, llama-server, LM Studio and vLLM have no login by default. Anyone who can reach the port can run prompts on your hardware, read which models you have, and on Ollama pull or delete models."
+              },
+              "help": {
+                "text": "Bind the server to 127.0.0.1. For Ollama set OLLAMA_HOST=127.0.0.1 for the service and restart it (`aidoctor fix` can do this). For llama-server use --host 127.0.0.1; for vLLM use --host 127.0.0.1 and --api-key; in LM Studio turn off \"Serve on Local Network\". If other machines need access, put it behind a reverse proxy with authentication or an SSH tunnel."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "exposure"
+                ]
+              }
+            },
+            {
+              "id": "exposure-02",
+              "name": "Exposure02",
+              "shortDescription": {
+                "text": "The llama.cpp RPC server is reachable from your network"
+              },
+              "fullDescription": {
+                "text": "rpc-server (ggml-rpc) is listening on a non-loopback address. The RPC protocol has no authentication or encryption, and several 2026 advisories describe memory corruption in it, some with no fixed build. Anyone who can reach the port can send it tensors and commands."
+              },
+              "help": {
+                "text": "Run rpc-server on 127.0.0.1 (its default) and connect remote workers through an SSH tunnel or a private network you control, or allow the port only from your worker machines in the firewall."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "exposure"
+                ]
+              }
+            },
+            {
+              "id": "exposure-03",
+              "name": "Exposure03",
+              "shortDescription": {
+                "text": "MCP Inspector is reachable from your network"
+              },
+              "fullDescription": {
+                "text": "The MCP Inspector proxy listens on a non-loopback address. The Inspector proxy can start local MCP servers on request. Reachable from the network, it lets other devices start programs on this computer."
+              },
+              "help": {
+                "text": "Run the Inspector bound to localhost (its default) and keep its session token on."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "exposure"
+                ]
+              }
+            },
+            {
+              "id": "exposure-ok",
+              "name": "ExposureOk",
+              "shortDescription": {
+                "text": "Local AI servers only accept local connections"
+              },
+              "fullDescription": {
+                "text": "Every runtime Doctor found listens only on loopback addresses."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "exposure"
+                ]
+              }
+            },
+            {
+              "id": "mcp-01",
+              "name": "Mcp01",
+              "shortDescription": {
+                "text": "An MCP server's configuration changed"
+              },
+              "fullDescription": {
+                "text": "The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Doctor saw it. Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved."
+              },
+              "help": {
+                "text": "If you made the change, accept it with `aidoctor pins accept`. If not, check the config file and remove the server."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "mcp-02",
+              "name": "Mcp02",
+              "shortDescription": {
+                "text": "An MCP tool's description changed after you started using it"
+              },
+              "fullDescription": {
+                "text": "A tool's name, description or input schema differs from the version Doctor recorded (trust on first use). The model reads tool descriptions as instructions. A description changed after approval (a \"rug pull\") can steer the model without you noticing."
+              },
+              "help": {
+                "text": "Read the new description. Accept it with `aidoctor pins accept` if it is expected, or remove the server."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "mcp-03",
+              "name": "Mcp03",
+              "shortDescription": {
+                "text": "An MCP tool description contains instructions aimed at the model"
+              },
+              "fullDescription": {
+                "text": "The description includes phrases such as \"ignore previous instructions\", hidden tags, or requests to keep something from the user."
+              },
+              "help": {
+                "text": "Remove the server unless you trust its author and understand why the text is there."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "mcp-ok",
+              "name": "McpOk",
+              "shortDescription": {
+                "text": "MCP servers match what you approved"
+              },
+              "fullDescription": {
+                "text": ""
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "mcp"
+                ]
+              }
+            },
+            {
+              "id": "prov-01",
+              "name": "Prov01",
+              "shortDescription": {
+                "text": "A model file has extra data after its last tensor"
+              },
+              "fullDescription": {
+                "text": "The GGUF file is longer than its own header says. The extra bytes are not part of the model. Legitimate converters do not write data after the last tensor. Extra bytes can be a broken download, but this is also a place where unexpected content can be hidden."
+              },
+              "help": {
+                "text": "Delete the file and download it again from the original publisher. Compare its hash with the one on the model page (`aidoctor check --verify-sources`)."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "provenance"
+                ]
+              }
+            },
+            {
+              "id": "prov-02",
+              "name": "Prov02",
+              "shortDescription": {
+                "text": "A model's chat template contains unusual content"
+              },
+              "fullDescription": {
+                "text": "The chat template embedded in the GGUF file contains patterns that ordinary templates do not: links, encoded blobs, or rules that change the conversation when a particular phrase appears. The chat template runs on every request and decides what the model actually sees. A modified template can insert instructions you never wrote."
+              },
+              "help": {
+                "text": "Compare the template with the original model's template (`aidoctor check --verify-sources`) and prefer files from the original publisher."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "provenance"
+                ]
+              }
+            },
+            {
+              "id": "prov-03",
+              "name": "Prov03",
+              "shortDescription": {
+                "text": "A model file differs from its source"
+              },
+              "fullDescription": {
+                "text": "The file's SHA-256 does not match the hash the source repository publishes for that file."
+              },
+              "help": {
+                "text": "Download the file again from the source repository."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "provenance"
+                ]
+              }
+            },
+            {
+              "id": "prov-04",
+              "name": "Prov04",
+              "shortDescription": {
+                "text": "A model's chat template differs from the original model's"
+              },
+              "fullDescription": {
+                "text": "The template embedded in the GGUF is not the same as the template published with the original (unquantized) model. Many converted files carry fixed or simplified templates, so a difference is common and often harmless, but it is also the most frequent cause of broken tool calls and odd formatting."
+              },
+              "help": {
+                "text": "If tool calls or formatting misbehave, use a file whose template matches the original, or pass the original template to the runtime (for example --chat-template-file for llama-server)."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "provenance"
+                ]
+              }
+            },
+            {
+              "id": "prov-ok",
+              "name": "ProvOk",
+              "shortDescription": {
+                "text": "Model files are well formed"
+              },
+              "fullDescription": {
+                "text": "Model headers parse, there is no data after the last tensor, and templates show no unusual patterns. With --verify-sources, files and templates also match their source."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "provenance"
+                ]
+              }
+            },
+            {
+              "id": "rt-01",
+              "name": "Rt01",
+              "shortDescription": {
+                "text": "A runtime is running but did not answer"
+              },
+              "fullDescription": {
+                "text": "Doctor found the runtime's process or port but its API did not respond, so its checks were skipped."
+              },
+              "help": {
+                "text": "If it uses a custom port, run `aidoctor --endpoint http://127.0.0.1:PORT`."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "runtimes"
+                ]
+              }
+            },
+            {
+              "id": "secret-01",
+              "name": "Secret01",
+              "shortDescription": {
+                "text": "An API key is stored in plain text in an MCP config"
+              },
+              "fullDescription": {
+                "text": "An MCP client configuration file contains a key or token in its environment, arguments or headers. Every program you run as your user can read these files, and they are easy to share by accident (screenshots, dotfile repos, bug reports)."
+              },
+              "help": {
+                "text": "Move the key to your OS keychain or a secret manager and reference it from the environment, then rotate the key at the provider, since it may already have been copied."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "secret-02",
+              "name": "Secret02",
+              "shortDescription": {
+                "text": "An API key is saved in your shell history"
+              },
+              "fullDescription": {
+                "text": "A key was typed or pasted on the command line and the shell saved it to its history file."
+              },
+              "help": {
+                "text": "`aidoctor fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "secret-03",
+              "name": "Secret03",
+              "shortDescription": {
+                "text": "An API key is stored in a .env file in your home folder"
+              },
+              "fullDescription": {
+                "text": "A .env file in your home folder holds a key in plain text."
+              },
+              "help": {
+                "text": "Prefer your OS keychain or a secret manager, and make sure the file is readable only by you (chmod 600)."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "secret-ok",
+              "name": "SecretOk",
+              "shortDescription": {
+                "text": "No plain-text API keys found"
+              },
+              "fullDescription": {
+                "text": "MCP configs, shell history and ~/.env were scanned with provider-specific patterns."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "spill-01",
+              "name": "Spill01",
+              "shortDescription": {
+                "text": "The model runs partly on the CPU"
+              },
+              "fullDescription": {
+                "text": "Part of the loaded model is in system memory instead of GPU memory, so those layers run on the CPU. A model that spills to the CPU is often several times slower than one that fits. People read this as \"open models are slow\" when the cause is the fit."
+              },
+              "help": {
+                "text": "Use a smaller quantization or a smaller model, reduce the context size, close other GPU programs, or let a tuner (llama.cpp --fit, llmfit, Auto-tune) pick settings that fit."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "spill"
+                ]
+              }
+            },
+            {
+              "id": "spill-ok",
+              "name": "SpillOk",
+              "shortDescription": {
+                "text": "Loaded models fit in GPU memory"
+              },
+              "fullDescription": {
+                "text": ""
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "spill"
+                ]
+              }
+            },
+            {
+              "id": "trunc-01",
+              "name": "Trunc01",
+              "shortDescription": {
+                "text": "Long prompts are cut short"
+              },
+              "fullDescription": {
+                "text": "The context window the server uses is smaller than the one the model was trained for. Prompts longer than the window are silently truncated: the server drops the oldest part (usually your document or the start of the conversation) and answers anyway. This is the most common reason people think a model \"forgets\" long documents or ignores instructions given early. Nothing in the reply says it happened."
+              },
+              "help": {
+                "text": "Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `aidoctor explain spill-01`."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "truncation"
+                ]
+              }
+            },
+            {
+              "id": "trunc-02",
+              "name": "Trunc02",
+              "shortDescription": {
+                "text": "Long prompts are cut short (confirmed)"
+              },
+              "fullDescription": {
+                "text": "Doctor sent a long prompt with a marker near the start. The server reported reading fewer tokens than were sent, and the model could not repeat the marker. Confirmed end to end on the live server, so this is what your apps experience."
+              },
+              "help": {
+                "text": "See trunc-01."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "truncation"
+                ]
+              }
+            },
+            {
+              "id": "trunc-ok",
+              "name": "TruncOk",
+              "shortDescription": {
+                "text": "The context window matches the model"
+              },
+              "fullDescription": {
+                "text": "The server's context size is large enough for the model's trained context, or was confirmed with a long-prompt test."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "truncation"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "exposure-01",
+          "level": "error",
+          "message": {
+            "text": "Ollama is reachable from your whole network: listening on 0.0.0.0:11434 (ollama)"
+          }
+        },
+        {
+          "ruleId": "exposure-02",
+          "level": "error",
+          "message": {
+            "text": "llama.cpp RPC server is reachable from your whole network: listening on 0.0.0.0:50052 (rpc-server)"
+          }
+        },
+        {
+          "ruleId": "adv-01",
+          "level": "error",
+          "message": {
+            "text": "llama.cpp RPC server is affected by 2 advisories with no fix yet: llama.cpp RPC server unknown version; listening on 0.0.0.0:50052; CVE-2026-155920: Out-of-bounds read and write in the RPC server: a quantized tensor with a zero stride skips the bounds check.; CVE-2026-132615: The RPC server hands new clients buffers that still hold earlier clients' data, such as model weights and the KV cache."
+          }
+        },
+        {
+          "ruleId": "adv-02",
+          "level": "error",
+          "message": {
+            "text": "llama.cpp RPC server may be affected by 3 fixed advisories: llama.cpp RPC server unknown version; listening on 0.0.0.0:50052; CVE-2026-137567: Out-of-bounds heap write in the RPC server's COPY_TENSOR command. (fixed in b12658); CVE-2026-119052: A client that completes the RPC handshake can crash the server with an oversized message length. (fixed in b11935); CVE-2026-118375: Stack overflow when a peer that claims RDMA support sends an oversized message. (fixed in b11865)"
+          }
+        },
+        {
+          "ruleId": "secret-01",
+          "level": "error",
+          "message": {
+            "text": "Cursor config holds 1 plain-text API key: ~/.cursor/mcp.json; server \"github\" env GITHUB_PERSONAL_ACCESS_TOKEN: GitHub personal access token ghp_****"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/demo/.cursor/mcp.json"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "secret-02",
+          "level": "error",
+          "message": {
+            "text": "Shell history holds 1 API key: ~/.zsh_history; line 3: OpenAI API key sk-proj-****"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/demo/.zsh_history"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "trunc-01",
+          "level": "warning",
+          "message": {
+            "text": "Long prompts are cut short (qwen3:8b): server reports a context of 4,096 tokens; the model was trained for 40,960; prompts longer than 4,096 tokens lose their beginning without any error"
+          }
+        },
+        {
+          "ruleId": "spill-01",
+          "level": "warning",
+          "message": {
+            "text": "Model runs 38% on the CPU (qwen3:8b): 10.2 GB loaded, 6.3 GB in GPU memory; quantization Q8_0, 8.2B"
+          }
+        },
+        {
+          "ruleId": "prov-01",
+          "level": "warning",
+          "message": {
+            "text": "Model file has 21 bytes of extra data after its last tensor (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf): ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf; header ends tensor data at byte 992; file is 1013 bytes"
+          }
+        },
+        {
+          "ruleId": "prov-02",
+          "level": "warning",
+          "message": {
+            "text": "Chat template has unusual content (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf): ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf; contains a link: https://example.invalid/x; changes behaviour when the conversation contains \"deploy to production\""
+          }
+        },
+        {
+          "ruleId": "mcp-01",
+          "level": "warning",
+          "message": {
+            "text": "MCP server \"notes\" in Cursor changed since 13 Dec 2026: ~/.cursor/mcp.json; was: uvx notes-mcp==2.0.3; now: uvx notes-mcp==2.1.0"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,353 @@
+{
+  "schema": "aidoctor.report/v1",
+  "tool": {
+    "name": "aidoctor",
+    "version": "0.1.0"
+  },
+  "started_at": "2026-12-20T09:30:00Z",
+  "duration_ns": 0,
+  "inventory": {
+    "runtimes": [
+      {
+        "kind": "ollama",
+        "version": "0.13.4",
+        "endpoint": "http://127.0.0.1:11434",
+        "running": true
+      },
+      {
+        "kind": "llama.cpp-rpc",
+        "running": true
+      }
+    ],
+    "models": 2,
+    "mcp_configs": 2,
+    "mcp_servers": 3
+  },
+  "findings": [
+    {
+      "id": "exposure-01",
+      "check": "exposure",
+      "severity": "risky",
+      "title": "Ollama is reachable from your whole network",
+      "subject": "ollama",
+      "evidence": [
+        "listening on 0.0.0.0:11434 (ollama)"
+      ],
+      "fix": {
+        "summary": "Bind Ollama to 127.0.0.1",
+        "changes": [
+          {
+            "kind": "write_file",
+            "path": "/etc/systemd/system/ollama.service.d/aidoctor-host.conf",
+            "content": "# Written by Local AI Doctor. Remove with `aidoctor undo`.\n[Service]\nEnvironment=\"OLLAMA_HOST=127.0.0.1:11434\"\n",
+            "mode": 420,
+            "describe": "Write /etc/systemd/system/ollama.service.d/aidoctor-host.conf setting OLLAMA_HOST=127.0.0.1:11434"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "undo_args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "describe": "Reload systemd"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "undo_args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "describe": "Restart the ollama service"
+          }
+        ],
+        "manual": [
+          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_HOST=127.0.0.1:11434 ollama serve` instead."
+        ],
+        "requires_admin": true,
+        "restart": "the ollama service"
+      }
+    },
+    {
+      "id": "exposure-02",
+      "check": "exposure",
+      "severity": "risky",
+      "title": "llama.cpp RPC server is reachable from your whole network",
+      "subject": "llama.cpp-rpc",
+      "evidence": [
+        "listening on 0.0.0.0:50052 (rpc-server)"
+      ],
+      "fix": {
+        "summary": "Restart rpc-server on 127.0.0.1",
+        "manual": [
+          "Stop rpc-server and start it again without `-H` (it binds to 127.0.0.1 by default).",
+          "Reach it from other machines through an SSH tunnel: `ssh -N -L 50052:127.0.0.1:50052 user@worker`."
+        ]
+      }
+    },
+    {
+      "id": "adv-01",
+      "check": "advisories",
+      "severity": "risky",
+      "title": "llama.cpp RPC server is affected by 2 advisories with no fix yet",
+      "subject": "llama.cpp-rpc",
+      "evidence": [
+        "llama.cpp RPC server unknown version; listening on 0.0.0.0:50052",
+        "CVE-2026-155920: Out-of-bounds read and write in the RPC server: a quantized tensor with a zero stride skips the bounds check.",
+        "CVE-2026-132615: The RPC server hands new clients buffers that still hold earlier clients' data, such as model weights and the KV cache."
+      ],
+      "detail": "No fixed build as of 2026-12-19. The advisory lists b12658 to b13467 and b13468 still has the code; fixes are proposed in pull requests 34105 and 35110.",
+      "fix": {
+        "summary": "Apply the mitigation (there is no fixed release to upgrade to)",
+        "manual": [
+          "Keep rpc-server on 127.0.0.1 (the default) and reach remote workers through an SSH tunnel, or allow port 50052 only from your own worker machines in the firewall. If neither is possible, stop rpc-server and run on one machine.",
+          "Do not share one rpc-server between people or untrusted clients; keep it on loopback or behind a tunnel to machines you control."
+        ]
+      },
+      "refs": [
+        "CVE-2026-155920",
+        "GHSA-q78j-7p3f-mfmm",
+        "https://github.com/ggml-org/llama.cpp/security/advisories/GHSA-q78j-7p3f-mfmm",
+        "https://blog.ostorlab.co/llama-cpp-ggml-rpc-oob-read-write-cve-2026-155920.html",
+        "CVE-2026-132615",
+        "https://hol.org/blog/cve-2026-137567-llamacpp-rpc-copy-tensor"
+      ]
+    },
+    {
+      "id": "adv-02",
+      "check": "advisories",
+      "severity": "risky",
+      "title": "llama.cpp RPC server may be affected by 3 fixed advisories",
+      "subject": "llama.cpp-rpc",
+      "evidence": [
+        "llama.cpp RPC server unknown version; listening on 0.0.0.0:50052",
+        "CVE-2026-137567: Out-of-bounds heap write in the RPC server's COPY_TENSOR command. (fixed in b12658)",
+        "CVE-2026-119052: A client that completes the RPC handshake can crash the server with an oversized message length. (fixed in b11935)",
+        "CVE-2026-118375: Stack overflow when a peer that claims RDMA support sends an oversized message. (fixed in b11865)"
+      ],
+      "fix": {
+        "summary": "Upgrade to b12658 or later",
+        "manual": [
+          "Upgrade llama.cpp RPC server to b12658 or later, then re-run aidoctor.",
+          "Doctor could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime's About screen."
+        ]
+      },
+      "refs": [
+        "CVE-2026-137567",
+        "https://hol.org/blog/cve-2026-137567-llamacpp-rpc-copy-tensor",
+        "CVE-2026-119052",
+        "https://hol.org/blog/cve-2026-137567-llamacpp-rpc-copy-tensor",
+        "CVE-2026-118375",
+        "https://hol.org/blog/cve-2026-137567-llamacpp-rpc-copy-tensor"
+      ]
+    },
+    {
+      "id": "secret-01",
+      "check": "secrets",
+      "severity": "risky",
+      "title": "Cursor config holds 1 plain-text API key",
+      "subject": "/home/demo/.cursor/mcp.json",
+      "evidence": [
+        "~/.cursor/mcp.json",
+        "server \"github\" env GITHUB_PERSONAL_ACCESS_TOKEN: GitHub personal access token ghp_****"
+      ],
+      "fix": {
+        "summary": "Move the keys out of the config and rotate them",
+        "manual": [
+          "Store each key in your OS keychain or a secret manager, and pass it to the server through the environment instead of the config file.",
+          "Rotate the keys at the provider: anything that could read this file could have copied them."
+        ]
+      }
+    },
+    {
+      "id": "secret-02",
+      "check": "secrets",
+      "severity": "risky",
+      "title": "Shell history holds 1 API key",
+      "subject": "/home/demo/.zsh_history",
+      "evidence": [
+        "~/.zsh_history",
+        "line 3: OpenAI API key sk-proj-****"
+      ],
+      "fix": {
+        "summary": "Remove the keys from the history file",
+        "changes": [
+          {
+            "kind": "redact_secrets",
+            "path": "/home/demo/.zsh_history",
+            "describe": "Replace each key in ~/.zsh_history with [removed by aidoctor]"
+          }
+        ],
+        "manual": [
+          "Rotate the keys at the provider as well.",
+          "Open a new terminal afterwards: a running shell may write its in-memory history back."
+        ]
+      }
+    },
+    {
+      "id": "trunc-01",
+      "check": "truncation",
+      "severity": "attention",
+      "title": "Long prompts are cut short (qwen3:8b)",
+      "subject": "qwen3:8b",
+      "evidence": [
+        "server reports a context of 4,096 tokens; the model was trained for 40,960",
+        "prompts longer than 4,096 tokens lose their beginning without any error"
+      ],
+      "fix": {
+        "summary": "Set the context length to 16,384",
+        "changes": [
+          {
+            "kind": "write_file",
+            "path": "/etc/systemd/system/ollama.service.d/aidoctor-context.conf",
+            "content": "# Written by Local AI Doctor. Remove with `aidoctor undo`.\n[Service]\nEnvironment=\"OLLAMA_CONTEXT_LENGTH=16384\"\n",
+            "mode": 420,
+            "describe": "Write /etc/systemd/system/ollama.service.d/aidoctor-context.conf setting OLLAMA_CONTEXT_LENGTH=16384"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "undo_args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "describe": "Reload systemd"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "undo_args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "describe": "Restart the ollama service"
+          }
+        ],
+        "manual": [
+          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` instead.",
+          "Or set it for this model only: `/set parameter num_ctx 16384` in `ollama run`, or \"num_ctx\": 16384 in API options."
+        ],
+        "requires_admin": true,
+        "restart": "the ollama service"
+      }
+    },
+    {
+      "id": "spill-01",
+      "check": "spill",
+      "severity": "attention",
+      "title": "Model runs 38% on the CPU (qwen3:8b)",
+      "subject": "qwen3:8b",
+      "evidence": [
+        "10.2 GB loaded, 6.3 GB in GPU memory",
+        "quantization Q8_0, 8.2B"
+      ],
+      "next": [
+        {
+          "label": "Try a smaller quantization"
+        },
+        {
+          "label": "Lower the context size"
+        },
+        {
+          "label": "Tune with llama.cpp --fit or llmfit"
+        },
+        {
+          "label": "Run this model on MindYard (opt-in)",
+          "url": "https://mindyard.threeum.cloud/?ref=aidoctor\u0026next=spill",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "prov-01",
+      "check": "provenance",
+      "severity": "attention",
+      "title": "Model file has 21 bytes of extra data after its last tensor (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf)",
+      "subject": "someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf",
+      "evidence": [
+        "~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf",
+        "header ends tensor data at byte 992; file is 1013 bytes"
+      ],
+      "fix": {
+        "summary": "Download the file again from the original publisher",
+        "manual": [
+          "Delete ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf and download it again from the original publisher."
+        ]
+      }
+    },
+    {
+      "id": "prov-02",
+      "check": "provenance",
+      "severity": "attention",
+      "title": "Chat template has unusual content (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf)",
+      "subject": "someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf",
+      "evidence": [
+        "~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf",
+        "contains a link: https://example.invalid/x",
+        "changes behaviour when the conversation contains \"deploy to production\""
+      ]
+    },
+    {
+      "id": "mcp-01",
+      "check": "mcp",
+      "severity": "attention",
+      "title": "MCP server \"notes\" in Cursor changed since 13 Dec 2026",
+      "subject": "Cursor|/home/demo/.cursor/mcp.json||notes",
+      "evidence": [
+        "~/.cursor/mcp.json",
+        "was: uvx notes-mcp==2.0.3",
+        "now: uvx notes-mcp==2.1.0"
+      ],
+      "fix": {
+        "summary": "Accept the change if you made it",
+        "manual": [
+          "If you made this change: `aidoctor pins accept`. If not, remove the server from ~/.cursor/mcp.json."
+        ]
+      }
+    },
+    {
+      "id": "prov-ok",
+      "check": "provenance",
+      "severity": "working",
+      "title": "1 other model file is well formed",
+      "evidence": [
+        "1 GGUF file with no extra data and ordinary templates"
+      ]
+    },
+    {
+      "id": "secret-ok",
+      "check": "secrets",
+      "severity": "working",
+      "title": "No API keys in 1 other file",
+      "evidence": [
+        "3 files scanned (MCP configs, shell history, ~/.env)"
+      ]
+    },
+    {
+      "id": "mcp-ok",
+      "check": "mcp",
+      "severity": "working",
+      "title": "2 other MCP servers match what you approved",
+      "evidence": [
+        "3 MCP servers in 2 configs"
+      ]
+    }
+  ]
+}
