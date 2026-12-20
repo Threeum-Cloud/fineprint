@@ -59,7 +59,7 @@ func Run(ctx context.Context, env *Env, checks []Check, tool ToolInfo) *Report {
 		}(i, c)
 	}
 	wg.Wait()
-	rep := &Report{Schema: ReportSchema, Tool: tool, StartedAt: start.UTC()}
+	rep := &Report{Schema: ReportSchema, Tool: tool, StartedAt: start.UTC(), Findings: []Finding{}}
 	for _, fs := range results {
 		rep.Findings = append(rep.Findings, fs...)
 	}
@@ -70,7 +70,7 @@ func Run(ctx context.Context, env *Env, checks []Check, tool ToolInfo) *Report {
 }
 
 func inventory(env *Env) Inventory {
-	inv := Inventory{Models: len(env.Models), MCPConfigs: len(env.MCP)}
+	inv := Inventory{Runtimes: []RuntimeSummary{}, Models: len(env.Models), MCPConfigs: len(env.MCP)}
 	for _, c := range env.MCP {
 		inv.MCPServers += len(c.Servers)
 	}
