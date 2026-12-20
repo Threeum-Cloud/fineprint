@@ -20,14 +20,14 @@ func (Exposure) Name() string { return "exposure" }
 // Run implements doctor.Check.
 func (Exposure) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	var out []doctor.Finding
-	checked := 0
+	var local []string
 	for _, r := range env.Runtimes {
 		if !r.Running() {
 			continue
 		}
-		checked++
 		exposed := exposedListeners(r)
 		if len(exposed) == 0 {
+			local = append(local, doctor.RuntimeDisplayName(r.Kind))
 			continue
 		}
 		id := "exposure-01"
@@ -56,9 +56,12 @@ func (Exposure) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		f.Fix = exposureFix(env, r)
 		out = append(out, f)
 	}
-	if len(out) == 0 && checked > 0 {
+	if len(local) > 0 {
 		f := finding("exposure-ok", doctor.Working, "")
-		f.Evidence = []string{commas(checked) + " running " + plural(checked, "server", "servers") + " checked"}
+		if len(out) > 0 {
+			f.Title = "Other local AI servers only accept local connections"
+		}
+		f.Evidence = []string{strings.Join(local, ", ")}
 		out = append(out, f)
 	}
 	return out

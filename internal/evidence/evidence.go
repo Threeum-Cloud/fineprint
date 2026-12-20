@@ -114,6 +114,8 @@ func FromReport(rep *doctor.Report, h hw.Info, deep bool, now time.Time) Record 
 			OS: pick(knownOS, h.OS), Arch: pick(knownArch, h.Arch), GPUVendor: pick(knownGPU, h.GPUVendor),
 			GPUMemory: hw.MemoryBucket(h.GPUMemoryBytes), RAM: hw.MemoryBucket(h.RAMBytes),
 		},
+		Runtimes: []RuntimeVersion{},
+		Findings: []FindingRef{},
 	}
 	if deep {
 		r.Method = "aidoctor check --deep"
@@ -141,7 +143,7 @@ func FromReport(rep *doctor.Report, h hw.Info, deep bool, now time.Time) Record 
 // paths).
 func findingRefs(rep *doctor.Report) []FindingRef {
 	seen := map[string]bool{}
-	var out []FindingRef
+	out := []FindingRef{}
 	for _, f := range rep.Findings {
 		if f.Severity == doctor.Working || f.Severity == doctor.NotChecked {
 			continue
@@ -191,7 +193,7 @@ func Confirm(orig Record, rep *doctor.Report, h hw.Info, now time.Time) Record {
 	}
 	cur.Kind = "confirm"
 	cur.RefersTo = orig.Hash()
-	cur.Findings = nil
+	cur.Findings = []FindingRef{}
 	resolved := 0
 	for _, f := range orig.Findings {
 		st := "resolved"

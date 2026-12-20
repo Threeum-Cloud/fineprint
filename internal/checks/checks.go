@@ -13,6 +13,12 @@ import (
 	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
 )
 
+func init() {
+	for _, c := range All() {
+		doctor.CheckOrder = append(doctor.CheckOrder, c.Name())
+	}
+}
+
 // All returns every check in report order.
 func All() []doctor.Check {
 	return []doctor.Check{
@@ -42,7 +48,7 @@ func finding(id string, sev doctor.Severity, subject string) doctor.Finding {
 func tilde(env *doctor.Env, p string) string {
 	if env.Home != "" {
 		if rel, err := filepath.Rel(env.Home, p); err == nil && !strings.HasPrefix(rel, "..") {
-			return filepath.Join("~", rel)
+			return filepath.ToSlash(filepath.Join("~", rel))
 		}
 	}
 	return p

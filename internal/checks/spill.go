@@ -65,12 +65,12 @@ func (Spill) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 
 func spillNext(env *doctor.Env) []doctor.Next {
 	next := []doctor.Next{
-		{Label: "Try a smaller quantization (for example Q4_K_M instead of Q8_0) or a smaller model"},
-		{Label: "Lower the context size, which also uses GPU memory"},
-		{Label: "Let a tuner pick settings that fit (llama.cpp --fit, llmfit, Auto-tune)"},
+		{Label: "Try a smaller quantization"},
+		{Label: "Lower the context size"},
+		{Label: "Tune with llama.cpp --fit or llmfit"},
 	}
 	if !env.Options.NoSuggestions {
-		next = append(next, doctor.Next{Label: "Run this model on MindYard (opt-in, opens your browser)", URL: MindYardURL + "&next=spill", Suggestion: true})
+		next = append(next, doctor.Next{Label: "Run this model on MindYard (opt-in)", URL: MindYardURL + "&next=spill", Suggestion: true})
 	}
 	return next
 }

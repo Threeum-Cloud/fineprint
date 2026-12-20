@@ -36,7 +36,7 @@ var HFBase = "https://huggingface.co"
 // Run implements doctor.Check.
 func (Provenance) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	var out []doctor.Finding
-	checked, matched := 0, 0
+	checked, matched, flagged := 0, 0, 0
 	for _, m := range env.Models {
 		if ctxDone(ctx) {
 			break
@@ -53,6 +53,7 @@ func (Provenance) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 			continue
 		}
 		checked++
+		before := len(out)
 		if n := f.Trailing(); n > 0 {
 			pf := finding("prov-01", doctor.Attention, m.Name)
 			pf.Title = "Model file has " + humanBytes(n) + " of extra data after its last tensor (" + m.Name + ")"
@@ -75,10 +76,16 @@ func (Provenance) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 			}
 			out = append(out, filterWorking(vs)...)
 		}
+		if len(out) > before {
+			flagged++
+		}
 	}
-	if checked > 0 && !hasID(out, "prov-01", "prov-02", "prov-03", "prov-04") {
+	if clean := checked - flagged; clean > 0 {
 		f := finding("prov-ok", doctor.Working, "")
-		f.Evidence = []string{commas(checked) + " GGUF " + plural(checked, "file", "files") + " read"}
+		if flagged > 0 {
+			f.Title = fmt.Sprintf("%d other model %s well formed", clean, plural(clean, "file is", "files are"))
+		}
+		f.Evidence = []string{commas(clean) + " GGUF " + plural(clean, "file", "files") + " with no extra data and ordinary templates"}
 		if env.Options.VerifySources {
 			f.Evidence = append(f.Evidence, commas(matched)+" matched their source")
 		}
