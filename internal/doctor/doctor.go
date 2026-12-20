@@ -194,13 +194,29 @@ func (r *Report) Counts() map[Severity]int {
 	return c
 }
 
-// Sort orders findings by severity, then ID, then subject, so that reports
-// are deterministic and golden tests are stable.
+// CheckOrder is the order checks appear in within a severity group. The
+// checks package sets it from its list.
+var CheckOrder []string
+
+func checkRank(name string) int {
+	for i, n := range CheckOrder {
+		if n == name {
+			return i
+		}
+	}
+	return len(CheckOrder)
+}
+
+// Sort orders findings by severity, then check, then ID, then subject, so
+// that reports are deterministic and golden tests are stable.
 func (r *Report) Sort() {
 	sort.SliceStable(r.Findings, func(i, j int) bool {
 		a, b := r.Findings[i], r.Findings[j]
 		if a.Severity.Rank() != b.Severity.Rank() {
 			return a.Severity.Rank() < b.Severity.Rank()
+		}
+		if ca, cb := checkRank(a.Check), checkRank(b.Check); ca != cb {
+			return ca < cb
 		}
 		if a.ID != b.ID {
 			return a.ID < b.ID

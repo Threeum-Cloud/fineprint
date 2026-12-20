@@ -167,8 +167,17 @@ func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	if changed {
 		_ = SavePins(env, pins)
 	}
-	if total > 0 && !hasID(out, "mcp-01", "mcp-02", "mcp-03") {
+	drifted := 0
+	for _, f := range out {
+		if f.ID == "mcp-01" {
+			drifted++
+		}
+	}
+	if same := total - drifted; same > 0 {
 		f := finding("mcp-ok", doctor.Working, "")
+		if drifted > 0 {
+			f.Title = fmt.Sprintf("%d other MCP %s match what you approved", same, plural(same, "server", "servers"))
+		}
 		f.Evidence = []string{fmt.Sprintf("%d MCP %s in %d %s", total, plural(total, "server", "servers"), len(env.MCP), plural(len(env.MCP), "config", "configs"))}
 		if firstSeen > 0 {
 			f.Evidence = append(f.Evidence, fmt.Sprintf("%d seen for the first time and pinned", firstSeen))

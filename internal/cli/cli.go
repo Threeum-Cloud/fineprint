@@ -1,0 +1,320 @@
+// Package cli implements the aidoctor command.
+package cli
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+	"golang.org/x/term"
+
+	"github.com/threeum-cloud/local-ai-doctor/internal/checks"
+	"github.com/threeum-cloud/local-ai-doctor/internal/discover"
+	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/local-ai-doctor/internal/render"
+	"github.com/threeum-cloud/local-ai-doctor/internal/state"
+)
+
+// Build information, set by the linker.
+var (
+	Version = "dev"
+	Commit  = ""
+)
+
+// app holds global flags and I/O.
+type app struct {
+	in     io.Reader
+	out    io.Writer
+	errOut io.Writer
+	isTTY  bool
+
+	opts     doctor.Options
+	format   string
+	output   string
+	noHTML   bool
+	yes      bool
+	noColor  bool
+	verbose  bool
+	stateDir string
+}
+
+// ExecuteContext runs the CLI and returns the process exit code:
+// 0 nothing to report, 1 something needs attention, 3 something is risky,
+// 2 Doctor itself failed.
+func ExecuteContext(ctx context.Context) int {
+	a := &app{in: os.Stdin, out: os.Stdout, errOut: os.Stderr, isTTY: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))}
+	root := a.rootCmd()
+	if err := root.ExecuteContext(ctx); err != nil {
+		var ee exitError
+		if errors.As(err, &ee) {
+			return ee.code
+		}
+		fmt.Fprintln(a.errOut, "aidoctor:", err)
+		return 2
+	}
+	return 0
+}
+
+type exitError struct{ code int }
+
+func (e exitError) Error() string { return fmt.Sprintf("exit %d", e.code) }
+
+func (a *app) rootCmd() *cobra.Command {
+	root := &cobra.Command{
+		Use:   "aidoctor",
+		Short: "Check your local AI setup and fix what's wrong",
+		Long: `Local AI Doctor checks the local AI runtimes, models and MCP configs on this
+computer (Ollama, llama.cpp, LM Studio, vLLM, MLX and MCP clients), explains
+each problem in plain words and offers a fix you can undo.
+
+Nothing leaves this computer. Doctor talks only to runtimes on 127.0.0.1
+unless you pass --verify-sources.`,
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Version:       Version,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.runCheck(cmd.Context())
+		},
+	}
+	root.SetVersionTemplate("aidoctor {{.Version}}\n")
+	a.checkFlags(root)
+	pf := root.PersistentFlags()
+	pf.BoolVar(&a.noColor, "no-color", false, "disable colors (NO_COLOR is also respected)")
+	pf.BoolVarP(&a.yes, "yes", "y", false, "answer yes to the first-run consent question")
+	pf.StringVar(&a.stateDir, "state-dir", "", "folder for Doctor's own files (default: ~/.local/state/aidoctor)")
+
+	check := &cobra.Command{
+		Use:   "check",
+		Short: "Run the checks (the default command)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.runCheck(cmd.Context())
+		},
+	}
+	a.checkFlags(check)
+	root.AddCommand(check, a.fixCmd(), a.undoCmd(), a.explainCmd(), a.reportCmd(), a.mcpCmd(), a.demoCmd(), a.pinsCmd(), a.updateCmd(), a.versionCmd())
+	return root
+}
+
+func (a *app) checkFlags(c *cobra.Command) {
+	f := c.Flags()
+	f.BoolVar(&a.opts.Deep, "deep", false, "also run active tests that send prompts to loaded models (long-prompt needle test, tool-call test)")
+	f.BoolVar(&a.opts.VerifySources, "verify-sources", false, "hash model files and compare them and their chat templates with Hugging Face (uses the network)")
+	f.BoolVar(&a.opts.MCPTools, "mcp-tools", false, "list MCP tools to pin their descriptions (asks first; starts each stdio server)")
+	f.BoolVar(&a.opts.Offline, "offline", false, "never use the network (overrides --verify-sources)")
+	f.BoolVar(&a.opts.NoSuggestions, "no-suggestions", false, "hide next steps that point to hosted services")
+	f.StringSliceVar(&a.opts.Endpoints, "endpoint", nil, "extra runtime URL on this computer to check, e.g. http://127.0.0.1:9000 (repeatable)")
+	f.StringVarP(&a.format, "format", "f", "text", "output format: text, json, sarif or html")
+	f.StringVarP(&a.output, "output", "o", "", "write the report to a file instead of standard output")
+	f.BoolVar(&a.noHTML, "no-html", false, "do not write the HTML report to the state folder")
+	f.BoolVarP(&a.verbose, "verbose", "v", false, "show all evidence for working checks")
+}
+
+func (a *app) home() string {
+	h, _ := os.UserHomeDir()
+	return h
+}
+
+func (a *app) state() string {
+	if a.stateDir != "" {
+		return a.stateDir
+	}
+	return state.Dir(os.Getenv, a.home())
+}
+
+func (a *app) color() bool {
+	return a.isTTY && !a.noColor && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+}
+
+func (a *app) tool() doctor.ToolInfo {
+	return doctor.ToolInfo{Name: "aidoctor", Version: Version, Commit: Commit}
+}
+
+// consent shows the first-run line. On a terminal it asks once and
+// remembers the answer; elsewhere it prints the line and continues, since
+// the default checks only read local files and loopback ports.
+func (a *app) consent() error {
+	path := filepath.Join(a.state(), "consent.json")
+	var c struct {
+		Version int       `json:"version"`
+		At      time.Time `json:"at"`
+	}
+	_ = state.ReadJSON(path, &c)
+	if c.Version >= 1 {
+		return nil
+	}
+	line := "aidoctor reads: running processes and listening ports, runtime APIs on 127.0.0.1, model file headers, MCP client configs, shell history and ~/.env (for API keys). Nothing leaves this computer."
+	if !a.isTTY || a.yes {
+		fmt.Fprintln(a.errOut, line)
+	} else {
+		fmt.Fprintln(a.out, line)
+		if !a.ask("Continue?", true) {
+			return exitError{1}
+		}
+	}
+	c.Version, c.At = 1, time.Now().UTC()
+	_ = state.WriteJSON(path, c)
+	return nil
+}
+
+// ask asks a yes/no question on the terminal.
+func (a *app) ask(q string, def bool) bool {
+	if !a.isTTY {
+		return false
+	}
+	hint := " [y/N] "
+	if def {
+		hint = " [Y/n] "
+	}
+	fmt.Fprint(a.out, q+hint)
+	line, _ := bufio.NewReader(a.in).ReadString('\n')
+	line = strings.ToLower(strings.TrimSpace(line))
+	if line == "" {
+		return def
+	}
+	return line == "y" || line == "yes"
+}
+
+func (a *app) confirmer() func(string, []string) bool {
+	return func(q string, details []string) bool {
+		if !a.isTTY {
+			fmt.Fprintln(a.errOut, "aidoctor: skipped (needs a terminal to ask): "+q)
+			return false
+		}
+		fmt.Fprintln(a.out, q)
+		for _, d := range details {
+			fmt.Fprintln(a.out, "  "+d)
+		}
+		return a.ask("Go ahead?", false)
+	}
+}
+
+// buildEnv runs discovery.
+func (a *app) buildEnv(ctx context.Context) (*doctor.Env, error) {
+	d, err := discover.New(a.opts)
+	if err != nil {
+		return nil, err
+	}
+	env, err := d.Run(ctx)
+	if err != nil {
+		return nil, err
+	}
+	env.StateDir = a.state()
+	env.Confirm = a.confirmer()
+	if !a.opts.Offline {
+		env.Remote = &http.Client{Timeout: 10 * time.Minute}
+	}
+	checks.AdvisoryCache = filepath.Join(env.StateDir, "advisories.json")
+	checks.Version = Version
+	return env, nil
+}
+
+func (a *app) check(ctx context.Context) (*doctor.Report, *doctor.Env, error) {
+	if err := a.consent(); err != nil {
+		return nil, nil, err
+	}
+	env, err := a.buildEnv(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	stop := a.spinner("Checking")
+	rep := doctor.Run(ctx, env, checks.All(), a.tool())
+	stop()
+	return rep, env, nil
+}
+
+func (a *app) runCheck(ctx context.Context) error {
+	rep, _, err := a.check(ctx)
+	if err != nil {
+		return err
+	}
+	if err := a.emit(rep); err != nil {
+		return err
+	}
+	if rep.Counts()[doctor.Risky] > 0 {
+		return exitError{3}
+	}
+	if rep.Counts()[doctor.Attention] > 0 {
+		return exitError{1}
+	}
+	return nil
+}
+
+// emit writes the report in the chosen format, and the HTML copy.
+func (a *app) emit(rep *doctor.Report) error {
+	w := a.out
+	if a.output != "" {
+		f, err := os.Create(a.output)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		w = f
+	}
+	var err error
+	switch a.format {
+	case "text", "":
+		render.Text(w, rep, render.Style{Color: a.color() && a.output == "", Verbose: a.verbose, NoSuggestions: a.opts.NoSuggestions})
+	case "json":
+		err = render.JSON(w, rep, a.opts.NoSuggestions)
+	case "sarif":
+		err = render.SARIF(w, rep)
+	case "html":
+		err = render.HTML(w, rep, a.opts.NoSuggestions)
+	default:
+		return fmt.Errorf("unknown format %q (use text, json, sarif or html)", a.format)
+	}
+	if err != nil {
+		return err
+	}
+	if !a.noHTML && (a.format == "text" || a.format == "") {
+		if p, err := a.writeHTML(rep); err == nil && a.output == "" {
+			fmt.Fprintf(a.out, "Report: %s\n", p)
+		}
+	}
+	return nil
+}
+
+func (a *app) writeHTML(rep *doctor.Report) (string, error) {
+	p := filepath.Join(a.state(), "reports", "latest.html")
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	if err := render.HTML(&b, rep, a.opts.NoSuggestions); err != nil {
+		return "", err
+	}
+	return p, state.WriteFileAtomic(p, []byte(b.String()), 0o600)
+}
+
+// spinner prints progress on a terminal and returns a stop function.
+func (a *app) spinner(label string) func() {
+	if !a.isTTY {
+		return func() {}
+	}
+	done := make(chan struct{})
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+		t := time.NewTicker(100 * time.Millisecond)
+		defer t.Stop()
+		for i := 0; ; i++ {
+			select {
+			case <-done:
+				fmt.Fprint(a.errOut, "\r\x1b[2K")
+				return
+			case <-t.C:
+				fmt.Fprintf(a.errOut, "\r%s %s…", frames[i%len(frames)], label)
+			}
+		}
+	}()
+	return func() { close(done); <-stopped }
+}

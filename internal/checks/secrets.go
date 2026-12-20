@@ -93,9 +93,12 @@ func (Secrets) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		f.Fix = &doctor.Fix{Summary: "Keep keys in a keychain, or at least make the file private", Manual: []string{"chmod 600 " + tilde(env, p)}}
 		out = append(out, f)
 	}
-	if len(out) == 0 && scanned > 0 {
+	if clean := scanned - len(out); clean > 0 {
 		f := finding("secret-ok", doctor.Working, "")
-		f.Evidence = []string{fmt.Sprintf("%d %s scanned", scanned, plural(scanned, "file", "files"))}
+		if len(out) > 0 {
+			f.Title = fmt.Sprintf("No API keys in %d other %s", clean, plural(clean, "file", "files"))
+		}
+		f.Evidence = []string{fmt.Sprintf("%d %s scanned (MCP configs, shell history, ~/.env)", scanned, plural(scanned, "file", "files"))}
 		out = append(out, f)
 	}
 	return out
