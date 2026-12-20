@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/threeum-cloud/local-ai-doctor/schemas/evidence-record-v1.schema.json",
+  "title": "evidence-record/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "tool", "created", "kind", "method", "hardware", "runtimes", "findings", "result"],
+  "properties": {
+    "schema": { "const": "evidence-record/v1" },
+    "tool": {
+      "type": "object", "additionalProperties": false, "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "created": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "kind": { "enum": ["issue", "confirm"] },
+    "method": { "enum": ["aidoctor check", "aidoctor check --deep"] },
+    "hardware": {
+      "type": "object", "additionalProperties": false,
+      "required": ["os", "arch", "gpu_vendor", "gpu_memory", "ram"],
+      "properties": {
+        "os": { "enum": ["linux", "darwin", "windows", "freebsd", "unknown"] },
+        "arch": { "enum": ["amd64", "arm64", "386", "arm", "unknown"] },
+        "gpu_vendor": { "enum": ["nvidia", "amd", "apple", "intel", "none", "unknown"] },
+        "gpu_memory": { "$ref": "#/$defs/bucket" },
+        "ram": { "$ref": "#/$defs/bucket" }
+      }
+    },
+    "runtimes": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["kind", "version"],
+        "properties": {
+          "kind": { "enum": ["ollama", "llama.cpp", "llama.cpp-rpc", "lmstudio", "vllm", "mlx", "mcp-inspector"] },
+          "version": { "$ref": "#/$defs/version" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "severity"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z]+-[a-z0-9]+$" },
+          "severity": { "enum": ["risky", "attention"] },
+          "status": { "enum": ["resolved", "present"] }
+        }
+      }
+    },
+    "result": { "type": "string", "maxLength": 64 },
+    "refers_to": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  },
+  "$defs": {
+    "version": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]{0,31}$" },
+    "bucket": { "enum": ["0-8GB", "8-16GB", "16-24GB", "24-48GB", "48-96GB", "96-192GB", "192GB+", "unknown"] }
+  }
+}

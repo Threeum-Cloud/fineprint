@@ -36,8 +36,9 @@ func TestKindOfProcess(t *testing.T) {
 
 func TestLoopbackClientRefusesOtherHosts(t *testing.T) {
 	c := LoopbackClient(time.Second)
-	_, err := c.Get("http://192.0.2.1:11434/api/version")
+	resp, err := c.Get("http://192.0.2.1:11434/api/version")
 	if err == nil {
+		resp.Body.Close()
 		t.Fatal("non-loopback request was allowed")
 	}
 }

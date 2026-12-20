@@ -42,7 +42,7 @@ func (e *Env) Close() {
 	if e.restore != nil {
 		e.restore()
 	}
-	os.RemoveAll(e.root)
+	_ = os.RemoveAll(e.root)
 }
 
 // FakeKey builds a provider-shaped key at run time so that no source file
@@ -72,8 +72,12 @@ func New(opts doctor.Options) (*Env, error) {
 	// finding carries its automatic fix. Paths point inside the demo
 	// folder; the demo never applies fixes.
 	unitDir := filepath.Join(root, "systemd")
-	os.MkdirAll(unitDir, 0o755)
-	os.WriteFile(filepath.Join(unitDir, "ollama.service"), []byte("[Service]\nExecStart=/usr/local/bin/ollama serve\n"), 0o644)
+	if err := os.MkdirAll(unitDir, 0o750); err != nil {
+		return fail(err)
+	}
+	if err := os.WriteFile(filepath.Join(unitDir, "ollama.service"), []byte("[Service]\nExecStart=/usr/local/bin/ollama serve\n"), 0o600); err != nil {
+		return fail(err)
+	}
 	oldUnits, oldDropIn := checks.SystemdUnitDirs, checks.SystemdDropInDir
 	checks.SystemdUnitDirs = []string{unitDir}
 	checks.SystemdDropInDir = "/etc/systemd/system/ollama.service.d"
@@ -85,11 +89,11 @@ func New(opts doctor.Options) (*Env, error) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/version":
-			w.Write([]byte(`{"version":"0.13.4"}`))
+			_, _ = w.Write([]byte(`{"version":"0.13.4"}`))
 		case "/api/ps":
-			w.Write([]byte(`{"models":[{"name":"qwen3:8b","model":"qwen3:8b","size":10200000000,"size_vram":6324000000,"context_length":4096,"details":{"parameter_size":"8.2B","quantization_level":"Q8_0","family":"qwen3"}}]}`))
+			_, _ = w.Write([]byte(`{"models":[{"name":"qwen3:8b","model":"qwen3:8b","size":10200000000,"size_vram":6324000000,"context_length":4096,"details":{"parameter_size":"8.2B","quantization_level":"Q8_0","family":"qwen3"}}]}`))
 		case "/api/show":
-			w.Write([]byte(`{"parameters":"","model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}`))
+			_, _ = w.Write([]byte(`{"parameters":"","model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -97,7 +101,7 @@ func New(opts doctor.Options) (*Env, error) {
 	e.servers = append(e.servers, ollama)
 
 	// --- fake home folder
-	mkdir := func(p string) { os.MkdirAll(p, 0o755) }
+	mkdir := func(p string) { _ = os.MkdirAll(p, 0o750) }
 	write := func(p, s string, mode os.FileMode) error {
 		mkdir(filepath.Dir(p))
 		return os.WriteFile(p, []byte(s), mode)
@@ -206,7 +210,7 @@ func newLoopbackServer(h http.Handler) *httptest.Server {
 	s := httptest.NewUnstartedServer(h)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err == nil {
-		s.Listener.Close()
+		_ = s.Listener.Close()
 		s.Listener = l
 	}
 	s.Start()

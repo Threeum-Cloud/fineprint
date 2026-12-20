@@ -3,6 +3,8 @@ package checks
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -131,7 +133,8 @@ func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 				f.Fix = &doctor.Fix{Summary: "Accept the change if you made it", Manual: []string{"If you made this change: `aidoctor pins accept`. If not, remove the server from " + tilde(env, cfg.Path) + "."}}
 				out = append(out, f)
 			}
-			if !s.Disabled && (s.Transport == mcpconf.TransportStdio || s.Transport == mcpconf.TransportHTTP) {
+			remote := s.Transport == mcpconf.TransportHTTP && !isLoopbackURL(s.URL)
+			if !s.Disabled && (s.Transport == mcpconf.TransportStdio || s.Transport == mcpconf.TransportHTTP) && (!remote || !env.Options.Offline) {
 				listable = append(listable, target{cfg, s})
 			}
 		}
@@ -159,7 +162,7 @@ func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 					out = append(out, f)
 					continue
 				}
-				out = append(out, compareTools(env, pins, key, t.cfg, t.s, tools, now())...)
+				out = append(out, compareTools(pins, key, t.cfg, t.s, tools, now())...)
 				changed = true
 			}
 		}
@@ -187,7 +190,7 @@ func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	return out
 }
 
-func compareTools(env *doctor.Env, pins *Pins, key string, cfg mcpconf.Config, s mcpconf.Server, tools []mcpclient.Tool, now time.Time) []doctor.Finding {
+func compareTools(pins *Pins, key string, cfg mcpconf.Config, s mcpconf.Server, tools []mcpclient.Tool, now time.Time) []doctor.Finding {
 	var out []doctor.Finding
 	pin := pins.Servers[key]
 	firstListing := pin.Tools == nil
@@ -288,4 +291,17 @@ func AcceptPins(env *doctor.Env, tools map[string][]mcpclient.Tool) (int, error)
 		}
 	}
 	return n, SavePins(env, pins)
+}
+
+func isLoopbackURL(u string) bool {
+	parsed, err := url.Parse(u)
+	if err != nil {
+		return false
+	}
+	h := parsed.Hostname()
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }

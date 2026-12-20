@@ -1,0 +1,108 @@
+# GoReleaser configuration: reproducible, signed, multi-platform releases.
+# https://goreleaser.com
+version: 2
+
+project_name: aidoctor
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: aidoctor
+    main: ./cmd/aidoctor
+    binary: aidoctor
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/threeum-cloud/local-ai-doctor/internal/cli.Version={{ .Version }}
+      - -X github.com/threeum-cloud/local-ai-doctor/internal/cli.Commit={{ .ShortCommit }}
+    # Reproducible builds: file times come from the commit.
+    mod_timestamp: '{{ .CommitTimestamp }}'
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+    files:
+      - LICENSE
+      - NOTICE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+sboms:
+  - artifacts: archive
+
+signs:
+  # Keyless Sigstore signature of the checksum file; every artifact is
+  # covered through its checksum.
+  - cmd: cosign
+    signature: '${artifact}.sigstore.json'
+    args: ['sign-blob', '--bundle=${signature}', '${artifact}', '--yes']
+    artifacts: checksum
+
+nfpms:
+  - id: packages
+    package_name: aidoctor
+    vendor: Threeum Cloud
+    homepage: https://github.com/threeum-cloud/local-ai-doctor
+    maintainer: Threeum Cloud
+    description: Checks your local AI setup (Ollama, llama.cpp, LM Studio, vLLM, MLX, MCP clients) and fixes what is wrong.
+    license: Apache-2.0
+    formats: [deb, rpm]
+    bindir: /usr/bin
+
+homebrew_casks:
+  - name: aidoctor
+    repository:
+      owner: threeum-cloud
+      name: homebrew-tap
+      token: '{{ .Env.TAP_GITHUB_TOKEN }}'
+    homepage: https://github.com/threeum-cloud/local-ai-doctor
+    description: Check your local AI setup and fix what is wrong
+    license: Apache-2.0
+    skip_upload: '{{ if .Env.TAP_GITHUB_TOKEN }}false{{ else }}true{{ end }}'
+
+winget:
+  - name: LocalAIDoctor
+    publisher: ThreeumCloud
+    package_identifier: ThreeumCloud.LocalAIDoctor
+    short_description: Check your local AI setup and fix what is wrong
+    license: Apache-2.0
+    publisher_url: https://github.com/threeum-cloud
+    homepage: https://github.com/threeum-cloud/local-ai-doctor
+    repository:
+      owner: threeum-cloud
+      name: winget-pkgs
+      branch: 'aidoctor-{{ .Version }}'
+      token: '{{ .Env.TAP_GITHUB_TOKEN }}'
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
+    skip_upload: '{{ if .Env.TAP_GITHUB_TOKEN }}false{{ else }}true{{ end }}'
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude: ['^docs:', '^test:', '^ci:']
+
+release:
+  draft: true
+  prerelease: auto
+  footer: |
+    Verify this release: see "Install" in the README (Sigstore signature and SLSA provenance).

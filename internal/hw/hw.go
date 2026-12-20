@@ -145,7 +145,7 @@ func MemoryBucket(b uint64) string {
 	case b == 0:
 		return "unknown"
 	case gib < 8.5:
-		return "<=8GB"
+		return "0-8GB"
 	case gib < 16.5:
 		return "8-16GB"
 	case gib < 24.5:
@@ -157,7 +157,7 @@ func MemoryBucket(b uint64) string {
 	case gib < 192.5:
 		return "96-192GB"
 	default:
-		return ">192GB"
+		return "192GB+"
 	}
 }
 

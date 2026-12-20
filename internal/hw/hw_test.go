@@ -36,7 +36,7 @@ func TestLinuxDRM(t *testing.T) {
 }
 
 func TestMemoryBucket(t *testing.T) {
-	cases := map[uint64]string{0: "unknown", 8 << 30: "<=8GB", 12 << 30: "8-16GB", 24 << 30: "16-24GB", 32 << 30: "24-48GB", 128 << 30: "96-192GB", 512 << 30: ">192GB"}
+	cases := map[uint64]string{0: "unknown", 8 << 30: "0-8GB", 12 << 30: "8-16GB", 24 << 30: "16-24GB", 32 << 30: "24-48GB", 128 << 30: "96-192GB", 512 << 30: "192GB+"}
 	for b, want := range cases {
 		if got := MemoryBucket(b); got != want {
 			t.Errorf("MemoryBucket(%d) = %s, want %s", b, got, want)

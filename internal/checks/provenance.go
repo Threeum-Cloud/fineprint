@@ -198,7 +198,7 @@ func hfFileSHA256(ctx context.Context, c *http.Client, repo, rev, file string) (
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("Hugging Face answered HTTP %d for %s", resp.StatusCode, repo)
+		return "", fmt.Errorf("huggingface.co answered HTTP %d for %s", resp.StatusCode, repo)
 	}
 	var infos []struct {
 		Path string `json:"path"`

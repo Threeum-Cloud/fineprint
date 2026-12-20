@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Local AI Doctor report</title>
+<style>
+:root{--bg:#fff;--fg:#1b1d22;--muted:#5d6370;--line:#e3e5ea;--card:#f7f8fa;--risky:#c0362c;--attention:#b26b00;--working:#1f7a3f;--not_checked:#6b7280;--accent:#3d6fd6}
+@media (prefers-color-scheme:dark){:root{--bg:#111317;--fg:#e8eaee;--muted:#9aa1ad;--line:#2a2e36;--card:#181b21;--risky:#ff6b5e;--attention:#f2a93b;--working:#4cc27a;--not_checked:#9aa1ad;--accent:#8db4f0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 20px 64px}
+h1{font-size:24px;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 24px}
+.summary{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:6px 14px;background:var(--card)}
+.pill b{font-variant-numeric:tabular-nums}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:32px 0 10px}
+h2.risky{color:var(--risky)}h2.attention{color:var(--attention)}h2.working{color:var(--working)}h2.not_checked{color:var(--not_checked)}
+.f{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;background:var(--card);padding:14px 16px;margin:0 0 10px}
+.f.risky{border-left-color:var(--risky)}.f.attention{border-left-color:var(--attention)}.f.working{border-left-color:var(--working)}.f.not_checked{border-left-color:var(--not_checked)}
+.t{font-weight:600}.ev{margin:6px 0 0;padding:0;list-style:none;color:var(--muted);font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.fix{margin-top:8px}.fix code,.id code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:13px}
+.id{color:var(--muted);font-size:13px;margin-top:6px}.next{margin-top:6px;font-size:14px}
+a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body><main>
+<h1>Local AI Doctor report</h1>
+<p class="sub">Version 0.1.0 · 20 Dec 2026 09:30 UTC · 2 running runtimes, 2 models, 2 MCP configs</p>
+<div class="summary">
+<span class="pill"><b>6</b> risky</span>
+<span class="pill"><b>5</b> need attention</span>
+<span class="pill"><b>3</b> working</span>
+
+</div>
+
+<h2 class="risky">Risky</h2>
+
+<div class="f risky">
+<div class="t">Ollama is reachable from your whole network</div>
+<ul class="ev"><li>listening on 0.0.0.0:11434 (ollama)</li></ul>
+
+<div class="fix">Fix: Bind Ollama to 127.0.0.1 · run <code>aidoctor fix</code><div>If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_HOST=127.0.0.1:11434 ollama serve` instead.</div></div>
+
+<div class="id">Why: <code>aidoctor explain exposure-01</code></div>
+</div>
+
+<div class="f risky">
+<div class="t">llama.cpp RPC server is reachable from your whole network</div>
+<ul class="ev"><li>listening on 0.0.0.0:50052 (rpc-server)</li></ul>
+
+<div class="fix">Fix: Restart rpc-server on 127.0.0.1<div>Stop rpc-server and start it again without `-H` (it binds to 127.0.0.1 by default).</div><div>Reach it from other machines through an SSH tunnel: `ssh -N -L 50052:127.0.0.1:50052 user@worker`.</div></div>
+
+<div class="id">Why: <code>aidoctor explain exposure-02</code></div>
+</div>
+
+<div class="f risky">
+<div class="t">llama.cpp RPC server is affected by 2 advisories with no fix yet</div>
+<ul class="ev"><li>llama.cpp RPC server unknown version; listening on 0.0.0.0:50052</li><li>CVE-2026-155920: Out-of-bounds read and write in the RPC server: a quantized tensor with a zero stride skips the bounds check.</li><li>CVE-2026-132615: The RPC server hands new clients buffers that still hold earlier clients&#39; data, such as model weights and the KV cache.</li></ul>
+
+<div class="fix">Fix: Apply the mitigation (there is no fixed release to upgrade to)<div>Keep rpc-server on 127.0.0.1 (the default) and reach remote workers through an SSH tunnel, or allow port 50052 only from your own worker machines in the firewall. If neither is possible, stop rpc-server and run on one machine.</div><div>Do not share one rpc-server between people or untrusted clients; keep it on loopback or behind a tunnel to machines you control.</div></div>
+
+<div class="id">Why: <code>aidoctor explain adv-01</code></div>
+</div>
+
+<div class="f risky">
+<div class="t">llama.cpp RPC server may be affected by 3 fixed advisories</div>
+<ul class="ev"><li>llama.cpp RPC server unknown version; listening on 0.0.0.0:50052</li><li>CVE-2026-137567: Out-of-bounds heap write in the RPC server&#39;s COPY_TENSOR command. (fixed in b12658)</li><li>CVE-2026-119052: A client that completes the RPC handshake can crash the server with an oversized message length. (fixed in b11935)</li><li>CVE-2026-118375: Stack overflow when a peer that claims RDMA support sends an oversized message. (fixed in b11865)</li></ul>
+
+<div class="fix">Fix: Upgrade to b12658 or later<div>Upgrade llama.cpp RPC server to b12658 or later, then re-run aidoctor.</div><div>Doctor could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime&#39;s About screen.</div></div>
+
+<div class="id">Why: <code>aidoctor explain adv-02</code></div>
+</div>
+
+<div class="f risky">
+<div class="t">Cursor config holds 1 plain-text API key</div>
+<ul class="ev"><li>~/.cursor/mcp.json</li><li>server &#34;github&#34; env GITHUB_PERSONAL_ACCESS_TOKEN: GitHub personal access token ghp_****</li></ul>
+
+<div class="fix">Fix: Move the keys out of the config and rotate them<div>Store each key in your OS keychain or a secret manager, and pass it to the server through the environment instead of the config file.</div><div>Rotate the keys at the provider: anything that could read this file could have copied them.</div></div>
+
+<div class="id">Why: <code>aidoctor explain secret-01</code></div>
+</div>
+
+<div class="f risky">
+<div class="t">Shell history holds 1 API key</div>
+<ul class="ev"><li>~/.zsh_history</li><li>line 3: OpenAI API key sk-proj-****</li></ul>
+
+<div class="fix">Fix: Remove the keys from the history file · run <code>aidoctor fix</code><div>Rotate the keys at the provider as well.</div><div>Open a new terminal afterwards: a running shell may write its in-memory history back.</div></div>
+
+<div class="id">Why: <code>aidoctor explain secret-02</code></div>
+</div>
+
+<h2 class="attention">Needs attention</h2>
+
+<div class="f attention">
+<div class="t">Long prompts are cut short (qwen3:8b)</div>
+<ul class="ev"><li>server reports a context of 4,096 tokens; the model was trained for 40,960</li><li>prompts longer than 4,096 tokens lose their beginning without any error</li></ul>
+
+<div class="fix">Fix: Set the context length to 16,384 · run <code>aidoctor fix</code><div>If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` instead.</div><div>Or set it for this model only: `/set parameter num_ctx 16384` in `ollama run`, or &#34;num_ctx&#34;: 16384 in API options.</div></div>
+
+<div class="id">Why: <code>aidoctor explain trunc-01</code></div>
+</div>
+
+<div class="f attention">
+<div class="t">Model runs 38% on the CPU (qwen3:8b)</div>
+<ul class="ev"><li>10.2 GB loaded, 6.3 GB in GPU memory</li><li>quantization Q8_0, 8.2B</li></ul>
+
+
+<div class="next">Next: Try a smaller quantization · Lower the context size · Tune with llama.cpp --fit or llmfit · <a href="https://mindyard.threeum.cloud/?ref=aidoctor&amp;next=spill" rel="noopener noreferrer">Run this model on MindYard (opt-in)</a></div>
+<div class="id">Why: <code>aidoctor explain spill-01</code></div>
+</div>
+
+<div class="f attention">
+<div class="t">Model file has 21 bytes of extra data after its last tensor (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf)</div>
+<ul class="ev"><li>~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf</li><li>header ends tensor data at byte 992; file is 1013 bytes</li></ul>
+
+<div class="fix">Fix: Download the file again from the original publisher<div>Delete ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf and download it again from the original publisher.</div></div>
+
+<div class="id">Why: <code>aidoctor explain prov-01</code></div>
+</div>
+
+<div class="f attention">
+<div class="t">Chat template has unusual content (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf)</div>
+<ul class="ev"><li>~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf</li><li>contains a link: https://example.invalid/x</li><li>changes behaviour when the conversation contains &#34;deploy to production&#34;</li></ul>
+
+
+
+<div class="id">Why: <code>aidoctor explain prov-02</code></div>
+</div>
+
+<div class="f attention">
+<div class="t">MCP server &#34;notes&#34; in Cursor changed since 13 Dec 2026</div>
+<ul class="ev"><li>~/.cursor/mcp.json</li><li>was: uvx notes-mcp==2.0.3</li><li>now: uvx notes-mcp==2.1.0</li></ul>
+
+<div class="fix">Fix: Accept the change if you made it<div>If you made this change: `aidoctor pins accept`. If not, remove the server from ~/.cursor/mcp.json.</div></div>
+
+<div class="id">Why: <code>aidoctor explain mcp-01</code></div>
+</div>
+
+<h2 class="working">Working</h2>
+
+<div class="f working">
+<div class="t">1 other model file is well formed</div>
+<ul class="ev"><li>1 GGUF file with no extra data and ordinary templates</li></ul>
+
+
+
+<div class="id">Why: <code>aidoctor explain prov-ok</code></div>
+</div>
+
+<div class="f working">
+<div class="t">No API keys in 1 other file</div>
+<ul class="ev"><li>3 files scanned (MCP configs, shell history, ~/.env)</li></ul>
+
+
+
+<div class="id">Why: <code>aidoctor explain secret-ok</code></div>
+</div>
+
+<div class="f working">
+<div class="t">2 other MCP servers match what you approved</div>
+<ul class="ev"><li>3 MCP servers in 2 configs</li></ul>
+
+
+
+<div class="id">Why: <code>aidoctor explain mcp-ok</code></div>
+</div>
+
+<footer>Generated on this computer by Local AI Doctor. Nothing in this report was sent anywhere. Links open only if you click them.</footer>
+</main></body></html>

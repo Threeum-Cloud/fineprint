@@ -1,0 +1,47 @@
+version: "2"
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    gosec:
+      excludes:
+        - G204 # the fix engine runs runtime-specific commands by design, after confirmation
+        - G304 # checks read files found during discovery by design
+    revive:
+      rules:
+        - name: unused-parameter
+          disabled: true
+    misspell:
+      locale: US
+      ignore-rules: [behaviour]
+  exclusions:
+    presets: [comments, std-error-handling]
+    rules:
+      - path: _test\.go
+        linters: [gosec, errcheck, unparam, bodyclose]
+      # GGUF values are reinterpreted bit for bit, and every count is
+      # bounded before use.
+      - path: internal/gguf/
+        text: G115
+        linters: [gosec]
+      # Fake, generated-at-runtime keys for the seeded-fault machine.
+      - path: internal/demo/
+        text: G101
+        linters: [gosec]
+      # Fix targets come from fix definitions, not from untrusted input;
+      # system config folders (systemd drop-ins) must be world-readable.
+      - path: internal/fix/
+        text: "G703|G301"
+        linters: [gosec]
+      # Generated docs are meant to be readable.
+      - path: tools/
+        text: G306
+        linters: [gosec]
+formatters:
+  enable: [gofmt, goimports]

@@ -37,16 +37,16 @@ func (Truncation) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		c := rt.New(r.Endpoint, env.HTTP)
 		switch r.Kind {
 		case doctor.KindOllama:
-			fs, n := ollamaTruncation(ctx, env, r, c)
+			fs, n := ollamaTruncation(ctx, env, c)
 			out = append(out, fs...)
 			ok += n
 		case doctor.KindLlamaServer:
-			fs, n := llamaTruncation(ctx, env, r, c)
+			fs, n := llamaTruncation(ctx, c)
 			out = append(out, fs...)
 			ok += n
 		}
 		if env.Options.Deep {
-			out = append(out, needleTest(ctx, env, r, c)...)
+			out = append(out, needleTest(ctx, r, c)...)
 		}
 	}
 	// Collapse: a confirmed finding replaces the settings-level one for the
@@ -60,7 +60,7 @@ func (Truncation) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	return out
 }
 
-func ollamaTruncation(ctx context.Context, env *doctor.Env, r *doctor.Runtime, c *rt.Client) ([]doctor.Finding, int) {
+func ollamaTruncation(ctx context.Context, env *doctor.Env, c *rt.Client) ([]doctor.Finding, int) {
 	running, err := c.OllamaPS(ctx)
 	if err != nil {
 		return nil, 0
@@ -100,7 +100,7 @@ func ollamaTruncation(ctx context.Context, env *doctor.Env, r *doctor.Runtime, c
 	return out, ok
 }
 
-func llamaTruncation(ctx context.Context, env *doctor.Env, r *doctor.Runtime, c *rt.Client) ([]doctor.Finding, int) {
+func llamaTruncation(ctx context.Context, c *rt.Client) ([]doctor.Finding, int) {
 	props, err := c.LlamaProps(ctx)
 	if err != nil {
 		return nil, 0
@@ -134,7 +134,7 @@ func llamaTruncation(ctx context.Context, env *doctor.Env, r *doctor.Runtime, c 
 // needleTest sends one long prompt with a random code near the start and
 // asks for it at the end. It is the end-to-end confirmation: what the
 // server reports evaluating, and whether the model could see the start.
-func needleTest(ctx context.Context, env *doctor.Env, r *doctor.Runtime, c *rt.Client) []doctor.Finding {
+func needleTest(ctx context.Context, r *doctor.Runtime, c *rt.Client) []doctor.Finding {
 	model := pickModel(ctx, r, c)
 	if model == "" {
 		return nil

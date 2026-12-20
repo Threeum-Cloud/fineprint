@@ -216,7 +216,7 @@ func (t *stdioTransport) call(ctx context.Context, id int, method string, params
 	}
 }
 
-func (t *stdioTransport) notify(ctx context.Context, method string) error {
+func (t *stdioTransport) notify(_ context.Context, method string) error {
 	return t.send(rpcMsg{Method: method})
 }
 
@@ -315,8 +315,7 @@ func (t *httpTransport) notify(ctx context.Context, method string) error {
 	if err != nil {
 		return err
 	}
-	resp.Body.Close()
-	return nil
+	return resp.Body.Close()
 }
 
 func (t *httpTransport) close() {}

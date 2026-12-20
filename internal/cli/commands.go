@@ -86,7 +86,7 @@ the ones you choose. Each change is shown first, everything is backed up, and
 				}
 				fmt.Fprint(a.out, "Apply which? (numbers like 1,3, \"all\", or Enter for none) ")
 				var line string
-				fmt.Fscanln(a.in, &line)
+				_, _ = fmt.Fscanln(a.in, &line)
 				chosen = pickByNumber(fixable, line)
 			}
 			if len(chosen) == 0 {

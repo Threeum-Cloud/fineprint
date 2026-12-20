@@ -1,0 +1,58 @@
+# Privacy
+
+Local AI Doctor is built to be safe to run on a machine you care about, and safe to share the output of.
+
+## What it reads
+
+| Source | Why | Default |
+|---|---|---|
+| Process list (names and command lines of AI runtimes only) | Find runtimes and the flags that make advisories apply | On |
+| Listening TCP sockets | Find servers reachable from the network | On |
+| Runtime APIs on `127.0.0.1` (`/api/ps`, `/props`, `/v1/models` …) | Context size, loaded models, versions | On |
+| Model folders (directory listing, small Ollama manifests, the header of each GGUF file) | Provenance checks | On |
+| MCP client config files | Drift and plain-text keys | On |
+| Shell history and `~/.env` | Plain-text keys | On |
+| Whole model files | Hashes for `--verify-sources` | Off |
+
+Doctor does not read your documents, browser data, chat history or source code.
+
+## What it sends
+
+Nothing by default. The HTTP client used for runtime checks refuses to connect to anything but loopback addresses, ignores proxy settings and refuses redirects away from loopback.
+
+Three opt-in features use the network:
+
+- `--verify-sources` asks Hugging Face for the published hash of each model file whose source repository is known, and for the original model's chat template. The request names the repository and file, as any download would.
+- `--mcp-tools` connects to remote (HTTP) MCP servers you configured, with the headers you configured, to list their tools.
+- `aidoctor update` downloads the advisory snapshot from this repository.
+
+`--offline` disables all three.
+
+There is **no telemetry**: no analytics, no crash reports, no update checks, no unique IDs.
+
+## What it writes
+
+Only its own state folder (`$XDG_STATE_HOME/aidoctor` or `~/.local/state/aidoctor`; `%LOCALAPPDATA%\aidoctor` on Windows; override with `AIDOCTOR_STATE_DIR` or `--state-dir`):
+
+| File | Contents |
+|---|---|
+| `consent.json` | That you accepted the first-run line, and when |
+| `mcp-pins.json` | Per MCP server: client, config path, name, a fingerprint, a description with secrets masked, and (with `--mcp-tools`) tool descriptions |
+| `reports/latest.html` | The last report |
+| `backups/` | One folder per applied fix: a manifest and copies of the files it changed |
+| `last-issue-record.json` | The last issue block, so `--confirm` can answer it |
+| `advisories.json` | The snapshot from `aidoctor update` |
+
+Every file is created with owner-only permissions. Files outside the state folder change only when you confirm a fix.
+
+## Secrets
+
+Secret values never enter reports, pins or issue blocks. Matches are masked to a provider prefix (`sk-proj-****`) before they leave the scanner. MCP pins hash the *names* of environment variables and headers, not their values, so rotating a key is not reported as drift. The one place a raw value is used is the history redaction fix, which replaces it in the file it came from.
+
+## Issue blocks
+
+The `evidence-record/v1` block is designed to be pasted in public. See [evidence-record-v1.md](evidence-record-v1.md) for the allowlist and how it is enforced.
+
+## Hosted suggestions
+
+Exactly one kind of finding (a model that does not fit your GPU) lists running the model on MindYard, Threeum Cloud's hosted service, as the last of its next steps. Nothing is sent unless you open that link, and `--no-suggestions` removes it from every output.

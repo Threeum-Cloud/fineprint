@@ -29,8 +29,8 @@ func (d *Discoverer) findModels() []doctor.Model {
 	var uniq []doctor.Model
 	for _, m := range out {
 		key := m.Path
-		if real, err := filepath.EvalSymlinks(m.Path); err == nil {
-			key = real
+		if resolved, err := filepath.EvalSymlinks(m.Path); err == nil {
+			key = resolved
 		}
 		if seen[key] {
 			continue
