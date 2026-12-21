@@ -24,12 +24,13 @@ func TestHasNVIDIADisplay(t *testing.T) {
 		os.WriteFile(filepath.Join(d, "vendor"), []byte(vendor+"\n"), 0o644)
 		os.WriteFile(filepath.Join(d, "class"), []byte(class+"\n"), 0o644)
 	}
-	dev("0000:01:00.1", "0x10de", "0x040300") // the GPU's audio function
-	dev("0000:00:02.0", "0x8086", "0x030000")
+	// Linux uses colons in these names, which Windows does not allow.
+	dev("0000-01-00.1", "0x10de", "0x040300") // the GPU's audio function
+	dev("0000-00-02.0", "0x8086", "0x030000")
 	if hasNVIDIADisplay(root) {
 		t.Fatal("no NVIDIA display device here")
 	}
-	dev("0000:01:00.0", "0x10de", "0x030000")
+	dev("0000-01-00.0", "0x10de", "0x030000")
 	if !hasNVIDIADisplay(root) {
 		t.Fatal("NVIDIA display device missed")
 	}
