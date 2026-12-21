@@ -104,7 +104,8 @@ func SARIF(w io.Writer, rep *core.Report) error {
 			msg += ": " + strings.Join(f.Evidence, "; ")
 		}
 		r := sarifResult{RuleID: f.ID, Level: level, Message: sarifText{msg}}
-		if filepath.IsAbs(f.Subject) {
+		// The demo report has Unix paths on every OS.
+		if filepath.IsAbs(f.Subject) || strings.HasPrefix(f.Subject, "/") {
 			r.Locations = []sarifLocation{{sarifPhysical{sarifArtifact{URI: fileURI(f.Subject)}}}}
 		}
 		run.Results = append(run.Results, r)
