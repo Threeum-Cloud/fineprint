@@ -20,13 +20,14 @@ Doctor does not read your documents, browser data, chat history or source code.
 
 Nothing by default. The HTTP client used for runtime checks refuses to connect to anything but loopback addresses, ignores proxy settings and refuses redirects away from loopback.
 
-Three opt-in features use the network:
+Four opt-in features use the network:
 
 - `--verify-sources` asks Hugging Face for the published hash of each model file whose source repository is known, and for the original model's chat template. The request names the repository and file, as any download would.
 - `--mcp-tools` connects to remote (HTTP) MCP servers you configured, with the headers you configured, to list their tools.
-- `aidoctor update` downloads the advisory snapshot from this repository.
+- `--router` asks your router, over UPnP on your local network, which ports it forwards from the internet. It only reads the list and never adds or removes a forward. It talks only to private and link-local addresses.
+- `aidoctor update` downloads the advisory snapshot from this repository and, unless you add `--no-osv`, queries [OSV](https://osv.dev) for advisories about the packages `github.com/ollama/ollama`, `vllm` and `mlx-lm`. The queries name those packages only, never your versions.
 
-`--offline` disables all three.
+`--offline` disables all four.
 
 There is **no telemetry**: no analytics, no crash reports, no update checks, no unique IDs.
 
@@ -41,7 +42,7 @@ Only its own state folder (`$XDG_STATE_HOME/aidoctor` or `~/.local/state/aidocto
 | `reports/latest.html` | The last report |
 | `backups/` | One folder per applied fix: a manifest and copies of the files it changed |
 | `last-issue-record.json` | The last issue block, so `--confirm` can answer it |
-| `advisories.json` | The snapshot from `aidoctor update` |
+| `advisories.json` | The advisories from `aidoctor update`, merged with the built-in ones |
 
 Every file is created with owner-only permissions. Files outside the state folder change only when you confirm a fix.
 

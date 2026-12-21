@@ -11,7 +11,7 @@ Local AI Doctor is a single static Go binary with no runtime dependencies and no
                      ▼
              ┌──────────────┐     each check: Run(ctx, *Env) []Finding
              │  checks      │──▶  runs concurrently, bounded by a timeout,
-             │  (9 checks)  │     a panic becomes a "not checked" finding
+             │ (10 + packs) │     a panic becomes a "not checked" finding
              └──────────────┘
                      │ Report (aidoctor.report/v1)
         ┌────────────┼───────────────┬──────────────┬──────────────┐
@@ -34,7 +34,9 @@ Local AI Doctor is a single static Go binary with no runtime dependencies and no
 | `internal/checks` | The checks, the Ollama fix builders and the MCP pin store |
 | `internal/doctor` | Core types (`Finding`, `Fix`, `Change`, `Report`, `Env`) and the concurrent runner |
 | `internal/catalog` | Every finding ID with its plain explanation; the source for `explain` and `docs/checks.md` |
-| `internal/advisory` | Advisory snapshot (embedded, updatable), version-range matching |
+| `internal/advisory` | Advisory snapshot (embedded, updatable, merged with OSV results), version-range matching |
+| `internal/packs` | Declarative check packs: loading, validation, evaluation and fixture tests |
+| `internal/upnp` | Read-only UPnP client for the `--router` check (private addresses only) |
 | `internal/gguf` | Bounded, fuzzed GGUF header and tensor-table reader; a builder for fixtures |
 | `internal/secrets` | Provider-shaped key rules (after gitleaks), masking and redaction |
 | `internal/evidence` | `evidence-record/v1` construction, hashing and parsing |

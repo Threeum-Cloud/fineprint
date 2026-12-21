@@ -8,6 +8,7 @@
 | [Privacy](privacy.md) | What Doctor reads, sends and writes |
 | [Threat model](threat-model.md) | What Doctor detects, what it does not, and its own attack surface |
 | [evidence-record/v1](evidence-record-v1.md) | The issue-block format and how redaction is enforced |
+| [Check packs](check-packs.md) | Writing and testing declarative checks |
 | [MCP](mcp.md) | MCP config checks, pinning, and `aidoctor mcp` |
 | [Architecture](architecture.md) | Packages, principles, adding a check |
 | [FAQ](faq.md) | Common questions |

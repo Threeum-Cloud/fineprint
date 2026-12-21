@@ -37,6 +37,33 @@ type Advisory struct {
 	Exposure      []string `json:"exposure"`
 	Mitigation    string   `json:"mitigation"`
 	Sources       []string `json:"sources"`
+	// Ranges, when present, replace Introduced/Fixed: the version is
+	// affected if it falls in any range (OSV style).
+	Ranges []Range `json:"ranges,omitempty"`
+	// NeedsVersion skips the advisory when the runtime's version is
+	// unknown (used for feeds with many entries, to avoid guessing).
+	NeedsVersion bool `json:"needs_version,omitempty"`
+}
+
+// Range is one affected version range: [Introduced, Fixed), or up to and
+// including LastAffected.
+type Range struct {
+	Introduced   string `json:"introduced,omitempty"`
+	Fixed        string `json:"fixed,omitempty"`
+	LastAffected string `json:"last_affected,omitempty"`
+}
+
+func (r Range) contains(v string) bool {
+	if r.Introduced != "" && r.Introduced != "0" && Compare(v, r.Introduced) < 0 {
+		return false
+	}
+	if r.Fixed != "" && Compare(v, r.Fixed) >= 0 {
+		return false
+	}
+	if r.LastAffected != "" && Compare(v, r.LastAffected) > 0 {
+		return false
+	}
+	return true
 }
 
 // Snapshot is a set of advisories.
@@ -49,9 +76,9 @@ type Snapshot struct {
 // SnapshotSchema is the expected schema name.
 const SnapshotSchema = "aidoctor.advisories/v1"
 
-// Load returns the newest snapshot: the cached one written by
-// `aidoctor update` if it is valid and newer, otherwise the one built into
-// the binary.
+// Load returns the advisories built into the binary merged with the cache
+// written by `aidoctor update`. When both hold the same advisory, the newer
+// snapshot's entry wins. An invalid or missing cache is ignored.
 func Load(cachePath string) (*Snapshot, string, error) {
 	base, err := Parse(embedded)
 	if err != nil {
@@ -65,10 +92,32 @@ func Load(cachePath string) (*Snapshot, string, error) {
 		return base, "built-in", nil
 	}
 	cached, err := Parse(data)
-	if err != nil || cached.Generated <= base.Generated {
+	if err != nil {
 		return base, "built-in", nil
 	}
-	return cached, "cache", nil
+	return Merge(base, cached), "built-in + update " + cached.Generated, nil
+}
+
+// Merge combines two snapshots. Entries are keyed by ID; the snapshot
+// generated later wins for an ID present in both.
+func Merge(a, b *Snapshot) *Snapshot {
+	older, newer := a, b
+	if b.Generated < a.Generated {
+		older, newer = b, a
+	}
+	out := &Snapshot{Schema: SnapshotSchema, Generated: newer.Generated}
+	idx := map[string]int{}
+	for _, s := range []*Snapshot{older, newer} {
+		for _, adv := range s.Advisories {
+			if i, ok := idx[adv.ID]; ok {
+				out.Advisories[i] = adv
+				continue
+			}
+			idx[adv.ID] = len(out.Advisories)
+			out.Advisories = append(out.Advisories, adv)
+		}
+	}
+	return out
 }
 
 // Parse validates and decodes a snapshot.
@@ -77,15 +126,24 @@ func Parse(data []byte) (*Snapshot, error) {
 	if err := json.Unmarshal(data, &s); err != nil {
 		return nil, err
 	}
+	if err := s.Validate(); err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// Validate checks the schema tag and that every advisory has an ID and a
+// runtime.
+func (s *Snapshot) Validate() error {
 	if s.Schema != SnapshotSchema {
-		return nil, fmt.Errorf("unexpected schema %q", s.Schema)
+		return fmt.Errorf("unexpected schema %q", s.Schema)
 	}
 	for _, a := range s.Advisories {
 		if a.ID == "" || a.Runtime == "" {
-			return nil, fmt.Errorf("advisory without id or runtime")
+			return fmt.Errorf("advisory without id or runtime")
 		}
 	}
-	return &s, nil
+	return nil
 }
 
 // Status is the outcome of matching one advisory against one runtime.
@@ -105,7 +163,18 @@ const (
 // as dotted numbers.
 func (a Advisory) VersionStatus(version string) Status {
 	if version == "" {
+		if a.NeedsVersion {
+			return NotAffected
+		}
 		return MaybeAffected
+	}
+	if len(a.Ranges) > 0 {
+		for _, r := range a.Ranges {
+			if r.contains(version) {
+				return Affected
+			}
+		}
+		return NotAffected
 	}
 	if a.Introduced != "" && Compare(version, a.Introduced) < 0 {
 		return NotAffected

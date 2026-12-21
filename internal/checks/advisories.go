@@ -148,6 +148,8 @@ func conditionMet(r *doctor.Runtime, c string) bool {
 	switch c {
 	case "rpc_running":
 		return r.Kind == doctor.KindLlamaRPC && r.Running()
+	case "runtime_running":
+		return r.Running()
 	case "rpc_reachable_from_network", "server_reachable_from_network", "nonloopback_bind":
 		return len(exposedListeners(r)) > 0
 	case "sleep_idle_seconds":

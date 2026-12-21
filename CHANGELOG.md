@@ -15,3 +15,6 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - `aidoctor demo`: seeded-fault machine.
 - Output as text, JSON (`aidoctor.report/v1`), HTML and SARIF 2.1.0.
 - Built-in advisory snapshot (llama.cpp RPC and llama-server advisories through 2026-12-19, including CVE-2026-155920) and `aidoctor update`.
+- `aidoctor update` also pulls OSV advisories for Ollama, vLLM and mlx-lm and merges them with the built-in snapshot (`--no-osv` to skip).
+- Check packs (`aidoctor.pack/v1`): declarative YAML checks with seeded-fault fixtures, `aidoctor pack list`, `aidoctor pack test` and `--pack DIR`; a built-in `runtime-config` pack for vLLM tool calling and request length.
+- `--router`: reads your router's UPnP port forwards and reports one that sends an internet port to a local AI server on this computer (`exposure-04`).

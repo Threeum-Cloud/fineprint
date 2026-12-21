@@ -1,9 +1,15 @@
 package advisory
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestEmbeddedSnapshotIsValid(t *testing.T) {
@@ -66,15 +72,78 @@ func TestVersionStatus(t *testing.T) {
 	}
 }
 
-func TestNewerCacheWins(t *testing.T) {
+func TestCacheMergesWithBuiltin(t *testing.T) {
+	base, _, _ := Load("")
 	p := filepath.Join(t.TempDir(), "advisories.json")
 	os.WriteFile(p, []byte(`{"schema":"aidoctor.advisories/v1","generated":"2099-01-01","advisories":[{"id":"X","runtime":"ollama","preconditions":["always"]}]}`), 0o600)
 	s, src, err := Load(p)
-	if err != nil || src != "cache" || s.Advisories[0].ID != "X" {
+	if err != nil || !strings.HasPrefix(src, "built-in + update") {
 		t.Fatalf("src=%s err=%v", src, err)
+	}
+	if len(s.Advisories) != len(base.Advisories)+1 {
+		t.Fatalf("merge kept %d advisories, want %d", len(s.Advisories), len(base.Advisories)+1)
 	}
 	os.WriteFile(p, []byte(`{"schema":"wrong"}`), 0o600)
 	if _, src, _ := Load(p); src != "built-in" {
 		t.Fatal("invalid cache should fall back to built-in")
+	}
+}
+
+func TestRanges(t *testing.T) {
+	a := Advisory{NeedsVersion: true, Ranges: []Range{{Introduced: "0", Fixed: "0.1.34"}, {Introduced: "0.3.0", LastAffected: "0.3.2"}}}
+	cases := map[string]Status{"0.1.20": Affected, "0.1.34": NotAffected, "0.2.0": NotAffected, "0.3.1": Affected, "0.3.2": Affected, "0.3.3": NotAffected, "": NotAffected}
+	for v, want := range cases {
+		if got := a.VersionStatus(v); got != want {
+			t.Errorf("%q: got %v want %v", v, got, want)
+		}
+	}
+}
+
+func TestFetchOSV(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			Package struct{ Ecosystem, Name string } `json:"package"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&q)
+		if q.Package.Name != "vllm" {
+			_, _ = w.Write([]byte(`{}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"vulns":[
+		 {"id":"GHSA-aaaa","aliases":["CVE-2099-1"],"summary":"Remote code execution in model loading","published":"2099-01-02T00:00:00Z",
+		  "affected":[{"package":{"ecosystem":"PyPI","name":"vllm"},"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"0.9.0"}]}]}]},
+		 {"id":"GHSA-gone","withdrawn":"2099-01-03T00:00:00Z","affected":[{"package":{"ecosystem":"PyPI","name":"vllm"},"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"}]}]}]},
+		 {"id":"GHSA-git","affected":[{"package":{"ecosystem":"PyPI","name":"vllm"},"ranges":[{"type":"GIT","events":[{"introduced":"abc"}]}]}]}
+		]}`))
+	}))
+	defer srv.Close()
+	old := OSVBase
+	OSVBase = srv.URL
+	defer func() { OSVBase = old }()
+	snap, err := FetchOSV(context.Background(), srv.Client(), time.Date(2099, 1, 5, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Advisories) != 1 {
+		t.Fatalf("got %d advisories, want 1 (withdrawn and git-only skipped)", len(snap.Advisories))
+	}
+	a := snap.Advisories[0]
+	if a.Runtime != "vllm" || a.Fixed != "0.9.0" || a.VersionStatus("0.8.5") != Affected || a.VersionStatus("0.9.0") != NotAffected {
+		t.Fatalf("bad advisory: %+v", a)
+	}
+	if a.Exposure[0] != "server_reachable_from_network" || a.Preconditions[0] != "runtime_running" {
+		t.Fatalf("bad conditions: %+v", a)
+	}
+	if err := snap.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOSVOpenRangeHasNoFix(t *testing.T) {
+	var v osvVuln
+	_ = json.Unmarshal([]byte(`{"id":"G","affected":[{"package":{"ecosystem":"Go","name":"m"},"ranges":[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"0.1.0"},{"introduced":"0.2.0"}]}]}]}`), &v)
+	a, ok := fromOSV(v, "ollama", "Go", "m")
+	if !ok || a.Fixed != "" || a.VersionStatus("0.3.0") != Affected || a.VersionStatus("0.1.5") != NotAffected {
+		t.Fatalf("%+v", a)
 	}
 }

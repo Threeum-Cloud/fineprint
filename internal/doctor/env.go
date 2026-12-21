@@ -61,6 +61,11 @@ type Options struct {
 	NoSuggestions bool
 	// Endpoints are extra runtime URLs to probe (for custom ports).
 	Endpoints []string
+	// PackDirs are folders holding check packs, one sub-folder per pack.
+	PackDirs []string
+	// Router asks the home router (UPnP) which ports it forwards to this
+	// computer. It uses the local network, so it is opt-in.
+	Router bool
 }
 
 // Process is a running process that discovery found relevant.

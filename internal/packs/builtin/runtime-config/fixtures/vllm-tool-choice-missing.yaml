@@ -1,0 +1,4 @@
+check: vllm-tool-choice
+cmdline: [vllm, serve, Qwen/Qwen3-8B, --port, "8000"]
+expect: finding
+evidence: "vLLM was started without --enable-auto-tool-choice"
