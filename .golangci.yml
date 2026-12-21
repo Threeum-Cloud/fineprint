@@ -30,6 +30,10 @@ linters:
       - path: internal/gguf/
         text: G115
         linters: [gosec]
+      # File sizes are never negative, and KVCacheBytes is capped at 1 PiB.
+      - path: internal/checks/fit\.go
+        text: G115
+        linters: [gosec]
       # Fake, generated-at-runtime keys for the seeded-fault machine.
       - path: internal/demo/
         text: G101

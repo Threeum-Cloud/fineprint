@@ -16,7 +16,7 @@ type Builder struct {
 }
 
 // Bytes encodes the file. Supported KV value types: string, uint32,
-// uint64, int32, float32, bool and []string.
+// uint64, int32, float32, bool, []uint32 and []string.
 func (b *Builder) Bytes() []byte {
 	var buf bytes.Buffer
 	w := func(v any) { _ = binary.Write(&buf, binary.LittleEndian, v) }
@@ -54,6 +54,13 @@ func (b *Builder) Bytes() []byte {
 				buf.WriteByte(1)
 			} else {
 				buf.WriteByte(0)
+			}
+		case []uint32:
+			w(tArray)
+			w(tUint32)
+			w(uint64(len(v)))
+			for _, n := range v {
+				w(n)
 			}
 		case []string:
 			w(tArray)

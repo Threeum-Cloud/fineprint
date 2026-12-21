@@ -34,6 +34,13 @@ type Info struct {
 	GPUVendor      string `json:"gpu_vendor"`
 	GPUName        string `json:"gpu_name,omitempty"`
 	GPUMemoryBytes uint64 `json:"gpu_memory_bytes,omitempty"`
+	// GPUTotalMemoryBytes is the memory of all NVIDIA GPUs together, since
+	// runtimes split a model across them.
+	GPUTotalMemoryBytes uint64 `json:"gpu_total_memory_bytes,omitempty"`
+	GPUDriver           string `json:"gpu_driver,omitempty"`
+	// NVIDIANoDriver is true when Linux lists an NVIDIA display device but
+	// nvidia-smi is missing or does not work.
+	NVIDIANoDriver bool `json:"nvidia_no_driver,omitempty"`
 	// UnifiedMemory is true on Apple Silicon, where the GPU shares RAM.
 	UnifiedMemory bool `json:"unified_memory,omitempty"`
 }
@@ -51,10 +58,12 @@ func Detect(ctx context.Context) Info {
 		info.UnifiedMemory = true
 		info.GPUMemoryBytes = info.RAMBytes
 	default:
-		if name, memBytes, ok := nvidiaSMI(ctx); ok {
-			info.GPUVendor, info.GPUName, info.GPUMemoryBytes = VendorNVIDIA, name, memBytes
+		if g, ok := nvidiaSMI(ctx); ok {
+			info.GPUVendor, info.GPUName, info.GPUMemoryBytes = VendorNVIDIA, g.name, g.memory
+			info.GPUTotalMemoryBytes, info.GPUDriver = g.total, g.driver
 		} else if runtime.GOOS == "linux" {
 			info.GPUVendor, info.GPUMemoryBytes = linuxDRM("/sys/class/drm")
+			info.NVIDIANoDriver = hasNVIDIADisplay("/sys/bus/pci/devices")
 		}
 	}
 	return info
@@ -62,31 +71,69 @@ func Detect(ctx context.Context) Info {
 
 // nvidiaSMI queries the first NVIDIA GPU. nvidia-smi is a read-only query
 // tool shipped with the driver.
-func nvidiaSMI(ctx context.Context) (string, uint64, bool) {
+func nvidiaSMI(ctx context.Context) (nvidiaGPU, bool) {
 	path, err := exec.LookPath("nvidia-smi")
 	if err != nil {
-		return "", 0, false
+		return nvidiaGPU{}, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, path, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits").Output()
+	out, err := exec.CommandContext(ctx, path, "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits").Output()
 	if err != nil {
-		return "", 0, false
+		return nvidiaGPU{}, false
 	}
 	return parseNvidiaSMI(string(out))
 }
 
-func parseNvidiaSMI(out string) (string, uint64, bool) {
-	line := strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
-	parts := strings.Split(line, ",")
-	if len(parts) != 2 {
-		return "", 0, false
+// nvidiaGPU is the first GPU's name and memory, the memory of all GPUs, and
+// the driver version they share.
+type nvidiaGPU struct {
+	name   string
+	memory uint64
+	total  uint64
+	driver string
+}
+
+func parseNvidiaSMI(out string) (nvidiaGPU, bool) {
+	var g nvidiaGPU
+	found := false
+	for _, line := range strings.Split(out, "\n") {
+		parts := strings.Split(line, ",")
+		if len(parts) != 3 {
+			continue
+		}
+		mib, err := strconv.ParseUint(strings.TrimSpace(parts[1]), 10, 32)
+		if err != nil {
+			continue
+		}
+		if !found {
+			found = true
+			g.name, g.memory, g.driver = strings.TrimSpace(parts[0]), mib<<20, strings.TrimSpace(parts[2])
+		}
+		g.total += mib << 20
 	}
-	mib, err := strconv.ParseUint(strings.TrimSpace(parts[1]), 10, 64)
-	if err != nil {
-		return "", 0, false
+	return g, found
+}
+
+// hasNVIDIADisplay looks for an NVIDIA display-class device (PCI vendor
+// 0x10de, class 0x03) under root.
+func hasNVIDIADisplay(root string) bool {
+	devs, _ := filepath.Glob(filepath.Join(root, "*"))
+	for _, d := range devs {
+		vendor, err := os.ReadFile(filepath.Join(d, "vendor"))
+		if err != nil || vendorFromPCI(strings.TrimSpace(string(vendor))) != VendorNVIDIA {
+			continue
+		}
+		// A GPU handed to a virtual machine is not meant to work here.
+		if drv, err := os.Readlink(filepath.Join(d, "driver")); err == nil && filepath.Base(drv) == "vfio-pci" {
+			continue
+		}
+		class, err := os.ReadFile(filepath.Join(d, "class"))
+		if err == nil && strings.HasPrefix(strings.ToLower(strings.TrimSpace(string(class))), "0x03") {
+			return true
+		}
 	}
-	return strings.TrimSpace(parts[0]), mib << 20, true
+	return false
 }
 
 // linuxDRM reads PCI vendor IDs from /sys/class/drm. It returns the vendor

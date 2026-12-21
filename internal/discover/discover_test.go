@@ -117,3 +117,63 @@ func TestRunFindsRuntimesAndModels(t *testing.T) {
 		t.Errorf("history = %v", env.HistoryFiles)
 	}
 }
+
+func TestKindOfSocketOnlyProcess(t *testing.T) {
+	yes := map[string]core.Process{
+		core.KindKoboldCpp:    {Name: "koboldcpp-linux-x64"},
+		core.KindLlamafile:    {Name: "llava-v1.5.llamafile"},
+		core.KindLocalAI:      {Name: "local-ai"},
+		core.KindJan:          {Name: "Jan"},
+		core.KindGPT4All:      {Name: "gpt4all"},
+		core.KindMistralRS:    {Name: "mistralrs-server"},
+		core.KindTGI:          {Name: "text-generation-launcher"},
+		core.KindSGLang:       {Name: "python3.12", Cmdline: []string{"python3", "-m", "sglang.launch_server", "--port", "30000"}},
+		core.KindTabbyAPI:     {Name: "python", Cmdline: []string{"python", "/home/x/tabbyAPI/main.py"}},
+		core.KindTextGenWebUI: {Name: "python", Cmdline: []string{"python", "/opt/text-generation-webui/server.py", "--listen"}},
+	}
+	for want, p := range yes {
+		if got := KindOfProcess(p); got != want {
+			t.Errorf("%+v: got %q, want %q", p, got, want)
+		}
+		if _, ok := core.SocketOnly[want]; !ok {
+			t.Errorf("%s has no entry in core.SocketOnly", want)
+		}
+	}
+	if len(yes) != len(core.SocketOnly) {
+		t.Errorf("%d kinds tested, %d known", len(yes), len(core.SocketOnly))
+	}
+	for _, p := range []core.Process{
+		{Name: "janitor"},
+		{Name: "chat"},
+		{Name: "python3", Cmdline: []string{"python3", "train.py", "--data", "/data/sglang/notes.txt"}},
+		{Name: "python3", Cmdline: []string{"python3", "/opt/text-generation-webui/download-model.py"}},
+		{Name: "vim", Cmdline: []string{"vim", "/home/x/koboldcpp.py"}},
+	} {
+		if got := KindOfProcess(p); got != "" {
+			t.Errorf("%+v taken for %q", p, got)
+		}
+	}
+}
+
+func TestAppsWithoutServerAreNotRuntimes(t *testing.T) {
+	d := &Discoverer{
+		OS: "linux", Home: t.TempDir(), Getenv: func(string) string { return "" }, HTTP: LoopbackClient(time.Second),
+		ListProcesses: func(context.Context) ([]core.Process, error) {
+			return []core.Process{{PID: 1, Name: "Jan"}, {PID: 2, Name: "koboldcpp"}}, nil
+		},
+		ListListeners: func(context.Context) ([]core.Listener, error) {
+			return []core.Listener{{IP: "0.0.0.0", Port: 5001, PID: 2}}, nil
+		},
+	}
+	env, err := d.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, r := range env.Runtimes {
+		found[r.Kind] = true
+	}
+	if found[core.KindJan] || !found[core.KindKoboldCpp] {
+		t.Errorf("runtimes = %v", found)
+	}
+}

@@ -6,6 +6,8 @@ import (
 	"runtime/debug"
 	"sync"
 	"time"
+
+	"github.com/threeum-cloud/fineprint/internal/sanitize"
 )
 
 // CheckTimeout bounds one check. Deep checks get DeepCheckTimeout.
@@ -55,6 +57,9 @@ func Run(ctx context.Context, env *Env, checks []Check, tool ToolInfo) *Report {
 				fs = append(fs, Finding{ID: c.Name() + "-timeout", Check: c.Name(), Severity: NotChecked,
 					Title: "The " + c.Name() + " check ran out of time", Evidence: []string{"stopped after " + timeout.String()}})
 			}
+			for j := range fs {
+				cleanFinding(&fs[j])
+			}
 			results[i] = fs
 		}(i, c)
 	}
@@ -67,6 +72,24 @@ func Run(ctx context.Context, env *Env, checks []Check, tool ToolInfo) *Report {
 	rep.Sort()
 	rep.Duration = now().Sub(start)
 	return rep
+}
+
+// cleanFinding makes the display text of a finding safe to print. Model
+// names, chat templates, MCP configs and server replies are untrusted and can
+// carry terminal escape sequences or text-direction overrides. Changes are
+// left alone: they are applied byte for byte.
+func cleanFinding(f *Finding) {
+	f.Title = sanitize.Line(f.Title)
+	f.Subject = sanitize.Line(f.Subject)
+	f.KnownIssue = sanitize.Line(f.KnownIssue)
+	f.Evidence = sanitize.Lines(f.Evidence)
+	f.Refs = sanitize.Lines(f.Refs)
+	if f.Fix != nil {
+		fix := *f.Fix
+		fix.Summary = sanitize.Line(fix.Summary)
+		fix.Manual = sanitize.Lines(fix.Manual)
+		f.Fix = &fix
+	}
 }
 
 func inventory(env *Env) Inventory {

@@ -44,7 +44,7 @@ func TestEverySeededFaultIsFound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"exposure-01", "exposure-02", "adv-01", "adv-02", "trunc-01", "spill-01", "prov-01", "prov-02", "secret-01", "secret-02", "mcp-01"}
+	want := []string{"exposure-01", "exposure-02", "adv-01", "adv-02", "trunc-01", "spill-01", "fit-01", "drv-01", "prov-01", "prov-02", "prov-05", "disk-01", "secret-01", "secret-02", "mcp-01"}
 	for _, id := range want {
 		if _, ok := rep.Find(id); !ok {
 			t.Errorf("seeded fault %s not found", id)

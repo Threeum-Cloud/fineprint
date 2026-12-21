@@ -1,5 +1,5 @@
-Fineprint test · 2 runtimes, 2 models, 2 MCP configs
-Summary: 3 working, 5 need attention, 6 risky
+Fineprint test · 2 runtimes, 4 models, 2 MCP configs
+Summary: 3 working, 9 need attention, 7 risky
 
 RISKY
  [!] Ollama is reachable from your whole network
@@ -19,6 +19,12 @@ RISKY
      CVE-2026-119052: A client that completes the RPC handshake can crash the server with an oversized message length. (fixed in b11935)
      CVE-2026-118375: Stack overflow when a peer that claims RDMA support sends an oversized message. (fixed in b11865)
      Fix: Upgrade to b12658 or later   Why: fineprint explain adv-02
+ [!] Ollama 0.13.4 is affected by 3 advisories
+     Ollama 0.13.4; listening on 0.0.0.0:11434
+     CVE-2025-63389: The API lets anyone who can reach the server manage models without logging in. (last version listed as affected: 0.13.5)
+     CVE-2026-7482: Out-of-bounds heap read when loading a crafted GGUF model. (fixed in 0.17.1)
+     CVE-2026-7020: Path traversal while transferring model files. (last version listed as affected: 0.20.2)
+     Fix: Upgrade to a version newer than 0.20.2   Why: fineprint explain adv-02
  [!] Cursor config holds 1 plain-text API key
      ~/.cursor/mcp.json
      server "github" env GITHUB_PERSONAL_ACCESS_TOKEN: GitHub personal access token ghp_****
@@ -38,6 +44,14 @@ NEEDS ATTENTION
      quantization Q8_0, 8.2B
      Why: fineprint explain spill-01
      Next: Try a smaller quantization | Lower the context size | Tune with llama.cpp --fit or llmfit | Run this model on MindYard (opt-in)
+ [~] 1 model does not fit in this computer's GPU memory
+     8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead
+     example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens
+     Why: fineprint explain fit-01
+     Next: Try a smaller quantization | Check another context size with `fineprint --context 4096` | Tune with llama.cpp --fit or llmfit
+ [~] NVIDIA driver 515.65.01 is too old for current AI runtimes
+     CUDA 12 needs driver 525.60.13 or newer
+     Fix: Update the NVIDIA driver   Why: fineprint explain drv-01
  [~] Model file has 21 bytes of extra data after its last tensor (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf)
      ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf
      header ends tensor data at byte 992; file is 1013 bytes
@@ -47,6 +61,17 @@ NEEDS ATTENTION
      contains a link: https://example.invalid/x
      changes behaviour when the conversation contains "deploy to production"
      Why: fineprint explain prov-02
+ [~] Chat model has no chat template (example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf)
+     ~/.lmstudio/models/example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf
+     the name contains "instruct", but the file has no tokenizer.chat_template
+     Fix: Use a file that includes the template   Why: fineprint explain prov-05
+ [~] Duplicate model files take up 896 bytes of extra space
+     2 copies of 896 bytes:
+     ~/.cache/llama.cpp/demo-clean-Q4_K_M.gguf
+     ~/.lmstudio/models/example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf
+     same size, and the first and last megabyte are identical
+     in total: 4 model files, 3.7 KB
+     Fix: Keep one copy of each model   Why: fineprint explain disk-01
  [~] MCP server "notes" in Cursor changed since 13 Dec 2026
      ~/.cursor/mcp.json
      was: uvx notes-mcp==2.0.3
@@ -54,8 +79,8 @@ NEEDS ATTENTION
      Fix: Accept the change if you made it   Why: fineprint explain mcp-01
 
 WORKING
- [✓] 1 other model file is well formed
-     1 GGUF file with no extra data and ordinary templates
+ [✓] 2 other model files are well formed
+     2 GGUF files with no extra data and ordinary templates
  [✓] No API keys in 1 other file
      3 files scanned (MCP configs, shell history, ~/.env)
  [✓] 2 other MCP servers match what you approved

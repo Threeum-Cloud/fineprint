@@ -19,7 +19,7 @@
         "running": true
       }
     ],
-    "models": 2,
+    "models": 4,
     "mcp_configs": 2,
     "mcp_servers": 3
   },
@@ -38,10 +38,10 @@
         "changes": [
           {
             "kind": "write_file",
-            "path": "/etc/systemd/system/ollama.service.d/fineprint-host.conf",
+            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-host.conf",
             "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_HOST=127.0.0.1:11434\"\n",
             "mode": 420,
-            "describe": "Write /etc/systemd/system/ollama.service.d/fineprint-host.conf setting OLLAMA_HOST=127.0.0.1:11434"
+            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-host.conf setting OLLAMA_HOST=127.0.0.1:11434"
           },
           {
             "kind": "run_command",
@@ -151,6 +151,37 @@
       ]
     },
     {
+      "id": "adv-02",
+      "check": "advisories",
+      "severity": "risky",
+      "title": "Ollama 0.13.4 is affected by 3 advisories",
+      "subject": "ollama",
+      "evidence": [
+        "Ollama 0.13.4; listening on 0.0.0.0:11434",
+        "CVE-2025-63389: The API lets anyone who can reach the server manage models without logging in. (last version listed as affected: 0.13.5)",
+        "CVE-2026-7482: Out-of-bounds heap read when loading a crafted GGUF model. (fixed in 0.17.1)",
+        "CVE-2026-7020: Path traversal while transferring model files. (last version listed as affected: 0.20.2)"
+      ],
+      "fix": {
+        "summary": "Upgrade to a version newer than 0.20.2",
+        "manual": [
+          "Upgrade Ollama to a version newer than 0.20.2, then re-run fineprint.",
+          "Keep Ollama on 127.0.0.1 and put a login in front of it if other machines need access."
+        ]
+      },
+      "refs": [
+        "CVE-2025-63389",
+        "GHSA-f6mr-38g8-39rg",
+        "https://github.com/advisories/GHSA-f6mr-38g8-39rg",
+        "CVE-2026-7482",
+        "GHSA-x8qc-fggm-mpqg",
+        "https://github.com/advisories/GHSA-x8qc-fggm-mpqg",
+        "CVE-2026-7020",
+        "GHSA-x99g-8v8j-25j2",
+        "https://github.com/advisories/GHSA-x99g-8v8j-25j2"
+      ]
+    },
+    {
       "id": "secret-01",
       "check": "secrets",
       "severity": "risky",
@@ -208,10 +239,10 @@
         "changes": [
           {
             "kind": "write_file",
-            "path": "/etc/systemd/system/ollama.service.d/fineprint-context.conf",
+            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-context.conf",
             "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_CONTEXT_LENGTH=16384\"\n",
             "mode": 420,
-            "describe": "Write /etc/systemd/system/ollama.service.d/fineprint-context.conf setting OLLAMA_CONTEXT_LENGTH=16384"
+            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-context.conf setting OLLAMA_CONTEXT_LENGTH=16384"
           },
           {
             "kind": "run_command",
@@ -276,6 +307,42 @@
       ]
     },
     {
+      "id": "fit-01",
+      "check": "fit",
+      "severity": "attention",
+      "title": "1 model does not fit in this computer's GPU memory",
+      "evidence": [
+        "8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead",
+        "example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens"
+      ],
+      "next": [
+        {
+          "label": "Try a smaller quantization"
+        },
+        {
+          "label": "Check another context size with `fineprint --context 4096`"
+        },
+        {
+          "label": "Tune with llama.cpp --fit or llmfit"
+        }
+      ]
+    },
+    {
+      "id": "drv-01",
+      "check": "drivers",
+      "severity": "attention",
+      "title": "NVIDIA driver 515.65.01 is too old for current AI runtimes",
+      "evidence": [
+        "CUDA 12 needs driver 525.60.13 or newer"
+      ],
+      "fix": {
+        "summary": "Update the NVIDIA driver",
+        "manual": [
+          "Install the current driver for your GPU from NVIDIA or your operating system's package manager, then restart the computer."
+        ]
+      }
+    },
+    {
       "id": "prov-01",
       "check": "provenance",
       "severity": "attention",
@@ -305,6 +372,42 @@
       ]
     },
     {
+      "id": "prov-05",
+      "check": "provenance",
+      "severity": "attention",
+      "title": "Chat model has no chat template (example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf)",
+      "subject": "example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf",
+      "evidence": [
+        "~/.lmstudio/models/example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf",
+        "the name contains \"instruct\", but the file has no tokenizer.chat_template"
+      ],
+      "fix": {
+        "summary": "Use a file that includes the template",
+        "manual": [
+          "Download a build that includes its chat template, or pass the original one to the runtime (for llama-server, `--chat-template-file`)."
+        ]
+      }
+    },
+    {
+      "id": "disk-01",
+      "check": "disk",
+      "severity": "attention",
+      "title": "Duplicate model files take up 896 bytes of extra space",
+      "evidence": [
+        "2 copies of 896 bytes:",
+        "~/.cache/llama.cpp/demo-clean-Q4_K_M.gguf",
+        "~/.lmstudio/models/example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf",
+        "same size, and the first and last megabyte are identical",
+        "in total: 4 model files, 3.7 KB"
+      ],
+      "fix": {
+        "summary": "Keep one copy of each model",
+        "manual": [
+          "Decide which app should keep the model and remove it in the other app. Fineprint never deletes models."
+        ]
+      }
+    },
+    {
       "id": "mcp-01",
       "check": "mcp",
       "severity": "attention",
@@ -326,9 +429,9 @@
       "id": "prov-ok",
       "check": "provenance",
       "severity": "working",
-      "title": "1 other model file is well formed",
+      "title": "2 other model files are well formed",
       "evidence": [
-        "1 GGUF file with no extra data and ordinary templates"
+        "2 GGUF files with no extra data and ordinary templates"
       ]
     },
     {

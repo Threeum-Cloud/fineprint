@@ -28,6 +28,7 @@ import (
 	"github.com/threeum-cloud/fineprint/internal/mcpserver"
 	"github.com/threeum-cloud/fineprint/internal/packs"
 	"github.com/threeum-cloud/fineprint/internal/render"
+	"github.com/threeum-cloud/fineprint/internal/sanitize"
 	"github.com/threeum-cloud/fineprint/internal/state"
 )
 
@@ -99,6 +100,9 @@ the ones you choose. Each change is shown first, everything is backed up, and
 				fmt.Fprintf(a.out, "  %s\n", f.Title)
 				for _, ch := range f.Fix.Changes {
 					fmt.Fprintf(a.out, "    - %s\n", ch.Describe)
+					for _, l := range fix.Preview(ch) {
+						fmt.Fprintf(a.out, "        %s\n", l)
+					}
 				}
 			}
 			if !a.yes && !a.ask("Back up and apply?", false) {
@@ -432,7 +436,7 @@ func (a *app) pinsCmd() *cobra.Command {
 				return nil
 			}
 			for _, s := range p.Servers {
-				fmt.Fprintf(a.out, "%-14s %-20s %s (%d tools pinned, since %s)\n", s.Client, s.Name, s.Describe, len(s.Tools), s.FirstSeen.Local().Format("2 Jan 2006"))
+				fmt.Fprintf(a.out, "%-14s %-20s %s (%d tools pinned, since %s)\n", s.Client, sanitize.Line(s.Name), sanitize.Line(s.Describe), len(s.Tools), s.FirstSeen.Local().Format("2 Jan 2006"))
 			}
 			return nil
 		},

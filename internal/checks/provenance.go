@@ -67,6 +67,16 @@ func (Provenance) Run(ctx context.Context, env *core.Env) []core.Finding {
 			pf.Evidence = append([]string{tilde(env, m.Path)}, reasons...)
 			out = append(out, pf)
 		}
+		// Ollama keeps the template outside the model file.
+		if m.Runtime != core.KindOllama && f.ChatTemplate() == "" && standaloneModel(m, f) {
+			if word := chatNamed(m, f); word != "" {
+				pf := finding("prov-05", core.Attention, m.Name)
+				pf.Title = "Chat model has no chat template (" + m.Name + ")"
+				pf.Evidence = []string{tilde(env, m.Path), fmt.Sprintf("the name contains %q, but the file has no tokenizer.chat_template", word)}
+				pf.Fix = &core.Fix{Summary: "Use a file that includes the template", Manual: []string{"Download a build that includes its chat template, or pass the original one to the runtime (for llama-server, `--chat-template-file`)."}}
+				out = append(out, pf)
+			}
+		}
 		if env.Options.VerifySources && !env.Options.Offline && env.Remote != nil {
 			vs := verifySource(ctx, env, m, f)
 			for _, v := range vs {
