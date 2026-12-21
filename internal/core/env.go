@@ -1,4 +1,4 @@
-package doctor
+package core
 
 import (
 	"net"
@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/hw"
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
+	"github.com/threeum-cloud/fineprint/internal/hw"
+	"github.com/threeum-cloud/fineprint/internal/mcpconf"
 )
 
-// Runtime kinds that Doctor knows about.
+// Runtime kinds that Fineprint knows about.
 const (
 	KindOllama       = "ollama"
 	KindLlamaServer  = "llama.cpp"
@@ -53,7 +53,7 @@ type Options struct {
 	// large files and uses the network, so it is opt-in.
 	VerifySources bool
 	// MCPTools starts configured stdio MCP servers to list their tools.
-	// Doctor asks before doing so.
+	// Fineprint asks before doing so.
 	MCPTools bool
 	// Offline disables every network request except to loopback.
 	Offline bool
@@ -124,7 +124,7 @@ func (l Listener) Addr() string { return net.JoinHostPort(l.IP, strconv.Itoa(l.P
 // Runtime is one local AI runtime that discovery found, running or not.
 type Runtime struct {
 	Kind string `json:"kind"`
-	// Endpoint is the loopback base URL Doctor used, e.g.
+	// Endpoint is the loopback base URL Fineprint used, e.g.
 	// http://127.0.0.1:11434.
 	Endpoint  string     `json:"endpoint,omitempty"`
 	Version   string     `json:"version,omitempty"`
@@ -179,7 +179,7 @@ type Env struct {
 	Now    func() time.Time
 	// Confirm asks the user a yes/no question. Nil means "no".
 	Confirm func(question string, details []string) bool
-	// Getenv reads the environment of the Doctor process.
+	// Getenv reads the environment of the Fineprint process.
 	Getenv func(string) string
 }
 

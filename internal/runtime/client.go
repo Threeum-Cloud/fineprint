@@ -2,7 +2,7 @@
 // local AI runtimes: Ollama, llama.cpp's llama-server, LM Studio, vLLM and
 // any OpenAI-compatible server (MLX, LocalAI and others).
 //
-// Only the fields Doctor needs are decoded, and every response is size
+// Only the fields Fineprint needs are decoded, and every response is size
 // limited. The only calls that do work on the server (generate, chat,
 // tokenize) are used by deep checks that the user opted into.
 package runtime
@@ -21,7 +21,7 @@ import (
 const maxBody = 8 << 20
 
 // ErrNotFound is returned for HTTP 404, which usually means the server is
-// not the runtime Doctor expected on that port.
+// not the runtime Fineprint expected on that port.
 var ErrNotFound = errors.New("endpoint not found")
 
 // Client wraps an *http.Client for one base URL.
@@ -55,7 +55,7 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "local-ai-doctor")
+	req.Header.Set("User-Agent", "fineprint")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return err
@@ -134,7 +134,7 @@ func (c *Client) OllamaPS(ctx context.Context) ([]OllamaRunning, error) {
 	return v.Models, err
 }
 
-// OllamaShow is the subset of POST /api/show that Doctor reads.
+// OllamaShow is the subset of POST /api/show that Fineprint reads.
 type OllamaShow struct {
 	Parameters string         `json:"parameters"`
 	ModelInfo  map[string]any `json:"model_info"`
@@ -180,7 +180,7 @@ func (c *Client) OllamaShowModel(ctx context.Context, model string) (OllamaShow,
 
 // ----- llama.cpp llama-server -----
 
-// LlamaProps is the subset of GET /props that Doctor reads.
+// LlamaProps is the subset of GET /props that Fineprint reads.
 type LlamaProps struct {
 	BuildInfo string `json:"build_info"`
 	ModelPath string `json:"model_path"`
@@ -315,7 +315,7 @@ type ChatMessage struct {
 	Content string `json:"content"`
 }
 
-// ChatResponse is the subset Doctor reads.
+// ChatResponse is the subset Fineprint reads.
 type ChatResponse struct {
 	Choices []struct {
 		Message struct {

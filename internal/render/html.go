@@ -4,20 +4,20 @@ import (
 	"html/template"
 	"io"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 var htmlTmpl = template.Must(template.New("report").Funcs(template.FuncMap{
-	"label": func(s doctor.Severity) string { return s.Label() },
-	"cls":   func(s doctor.Severity) string { return string(s) },
-	"auto":  func(f *doctor.Fix) bool { return f.Automatic() },
+	"label": func(s core.Severity) string { return s.Label() },
+	"cls":   func(s core.Severity) string { return string(s) },
+	"auto":  func(f *core.Fix) bool { return f.Automatic() },
 }).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Local AI Doctor report</title>
+<title>Fineprint report</title>
 <style>
 :root{--bg:#fff;--fg:#1b1d22;--muted:#5d6370;--line:#e3e5ea;--card:#f7f8fa;--risky:#c0362c;--attention:#b26b00;--working:#1f7a3f;--not_checked:#6b7280;--accent:#3d6fd6}
 @media (prefers-color-scheme:dark){:root{--bg:#111317;--fg:#e8eaee;--muted:#9aa1ad;--line:#2a2e36;--card:#181b21;--risky:#ff6b5e;--attention:#f2a93b;--working:#4cc27a;--not_checked:#9aa1ad;--accent:#8db4f0}}
@@ -38,7 +38,7 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 </style>
 </head>
 <body><main>
-<h1>Local AI Doctor report</h1>
+<h1>Fineprint report</h1>
 <p class="sub">Version {{.Rep.Tool.Version}} · {{.Rep.StartedAt.Format "2 Jan 2006 15:04 MST"}} · {{len .Running}} running runtimes, {{.Rep.Inventory.Models}} models, {{.Rep.Inventory.MCPConfigs}} MCP configs</p>
 <div class="summary">
 <span class="pill"><b>{{index .Counts "risky"}}</b> risky</span>
@@ -53,29 +53,29 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 <div class="t">{{.Title}}</div>
 {{if .Evidence}}<ul class="ev">{{range .Evidence}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{if .KnownIssue}}<div class="next">Known issue: {{.KnownIssue}}</div>{{end}}
-{{with .Fix}}<div class="fix">Fix: {{.Summary}}{{if auto .}} · run <code>aidoctor fix</code>{{end}}{{range .Manual}}<div>{{.}}</div>{{end}}</div>{{end}}
+{{with .Fix}}<div class="fix">Fix: {{.Summary}}{{if auto .}} · run <code>fineprint fix</code>{{end}}{{range .Manual}}<div>{{.}}</div>{{end}}</div>{{end}}
 {{if .Next}}<div class="next">Next: {{range $i, $n := .Next}}{{if $i}} · {{end}}{{if $n.URL}}<a href="{{$n.URL}}" rel="noopener noreferrer">{{$n.Label}}</a>{{else}}{{$n.Label}}{{end}}{{end}}</div>{{end}}
-<div class="id">Why: <code>aidoctor explain {{.ID}}</code></div>
+<div class="id">Why: <code>fineprint explain {{.ID}}</code></div>
 </div>
 {{end}}{{end}}{{end}}
-<footer>Generated on this computer by Local AI Doctor. Nothing in this report was sent anywhere. Links open only if you click them.</footer>
+<footer>Generated on this computer by Fineprint. Nothing in this report was sent anywhere. Links open only if you click them.</footer>
 </main></body></html>
 `))
 
 type htmlGroup struct {
-	Sev      doctor.Severity
-	Findings []doctor.Finding
+	Sev      core.Severity
+	Findings []core.Finding
 }
 
 // HTML writes a self-contained static report (no scripts, no external
 // resources).
-func HTML(w io.Writer, rep *doctor.Report, noSuggestions bool) error {
+func HTML(w io.Writer, rep *core.Report, noSuggestions bool) error {
 	counts := map[string]int{}
 	for s, n := range rep.Counts() {
 		counts[string(s)] = n
 	}
 	var groups []htmlGroup
-	for _, sev := range []doctor.Severity{doctor.Risky, doctor.Attention, doctor.NotChecked, doctor.Working} {
+	for _, sev := range []core.Severity{core.Risky, core.Attention, core.NotChecked, core.Working} {
 		g := htmlGroup{Sev: sev}
 		for _, f := range rep.Findings {
 			if f.Severity == sev {
@@ -85,7 +85,7 @@ func HTML(w io.Writer, rep *doctor.Report, noSuggestions bool) error {
 		}
 		groups = append(groups, g)
 	}
-	var running []doctor.RuntimeSummary
+	var running []core.RuntimeSummary
 	for _, r := range rep.Inventory.Runtimes {
 		if r.Running {
 			running = append(running, r)

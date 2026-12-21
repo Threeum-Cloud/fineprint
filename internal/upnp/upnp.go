@@ -4,7 +4,7 @@
 // adds or deletes a mapping.
 //
 // It talks only to private (RFC 1918) and link-local addresses on the local
-// network, and Doctor uses it only with --router.
+// network, and Fineprint uses it only with --router.
 package upnp
 
 import (

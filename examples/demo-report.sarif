@@ -5,9 +5,9 @@
     {
       "tool": {
         "driver": {
-          "name": "Local AI Doctor",
+          "name": "Fineprint",
           "version": "0.1.0",
-          "informationUri": "https://github.com/threeum-cloud/local-ai-doctor",
+          "informationUri": "https://github.com/threeum-cloud/fineprint",
           "rules": [
             {
               "id": "adv-01",
@@ -38,7 +38,7 @@
                 "text": "A published advisory applies to this runtime version and its preconditions are present. A fixed release exists."
               },
               "help": {
-                "text": "Upgrade to the fixed version shown, then re-run aidoctor."
+                "text": "Upgrade to the fixed version shown, then re-run fineprint."
               },
               "properties": {
                 "tags": [
@@ -73,10 +73,10 @@
                 "text": "Tool calls from this endpoint are unreliable"
               },
               "fullDescription": {
-                "text": "Doctor asked the model to call a simple tool. The reply had no tool call, an unknown tool name, or arguments that are not valid JSON. Agent apps depend on tool calls. Broken tool calls usually come from the chat template or the server's tool-call parser, not the model's ability."
+                "text": "Fineprint asked the model to call a simple tool. The reply had no tool call, an unknown tool name, or arguments that are not valid JSON. Agent apps depend on tool calls. Broken tool calls usually come from the chat template or the server's tool-call parser, not the model's ability."
               },
               "help": {
-                "text": "Update the runtime, check the chat template (`aidoctor explain prov-04`), or try a different quantization or endpoint."
+                "text": "Update the runtime, check the chat template (`fineprint explain prov-04`), or try a different quantization or endpoint."
               },
               "properties": {
                 "tags": [
@@ -133,7 +133,7 @@
                 "text": "The runtime listens on an address other than 127.0.0.1 or ::1, so any device that can reach this computer (same Wi-Fi, VPN, container network, or the internet if a router forwards the port) can send it requests. Local runtimes such as Ollama, llama-server, LM Studio and vLLM have no login by default. Anyone who can reach the port can run prompts on your hardware, read which models you have, and on Ollama pull or delete models."
               },
               "help": {
-                "text": "Bind the server to 127.0.0.1. For Ollama set OLLAMA_HOST=127.0.0.1 for the service and restart it (`aidoctor fix` can do this). For llama-server use --host 127.0.0.1; for vLLM use --host 127.0.0.1 and --api-key; in LM Studio turn off \"Serve on Local Network\". If other machines need access, put it behind a reverse proxy with authentication or an SSH tunnel."
+                "text": "Bind the server to 127.0.0.1. For Ollama set OLLAMA_HOST=127.0.0.1 for the service and restart it (`fineprint fix` can do this). For llama-server use --host 127.0.0.1; for vLLM use --host 127.0.0.1 and --api-key; in LM Studio turn off \"Serve on Local Network\". If other machines need access, put it behind a reverse proxy with authentication or an SSH tunnel."
               },
               "properties": {
                 "tags": [
@@ -206,7 +206,7 @@
                 "text": "Local AI servers only accept local connections"
               },
               "fullDescription": {
-                "text": "Every runtime Doctor found listens only on loopback addresses."
+                "text": "Every runtime Fineprint found listens only on loopback addresses."
               },
               "help": {
                 "text": ""
@@ -225,10 +225,10 @@
                 "text": "An MCP server's configuration changed"
               },
               "fullDescription": {
-                "text": "The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Doctor saw it. Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved."
+                "text": "The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Fineprint saw it. Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved."
               },
               "help": {
-                "text": "If you made the change, accept it with `aidoctor pins accept`. If not, check the config file and remove the server."
+                "text": "If you made the change, accept it with `fineprint pins accept`. If not, check the config file and remove the server."
               },
               "properties": {
                 "tags": [
@@ -244,10 +244,10 @@
                 "text": "An MCP tool's description changed after you started using it"
               },
               "fullDescription": {
-                "text": "A tool's name, description or input schema differs from the version Doctor recorded (trust on first use). The model reads tool descriptions as instructions. A description changed after approval (a \"rug pull\") can steer the model without you noticing."
+                "text": "A tool's name, description or input schema differs from the version Fineprint recorded (trust on first use). The model reads tool descriptions as instructions. A description changed after approval (a \"rug pull\") can steer the model without you noticing."
               },
               "help": {
-                "text": "Read the new description. Accept it with `aidoctor pins accept` if it is expected, or remove the server."
+                "text": "Read the new description. Accept it with `fineprint pins accept` if it is expected, or remove the server."
               },
               "properties": {
                 "tags": [
@@ -304,7 +304,7 @@
                 "text": "The GGUF file is longer than its own header says. The extra bytes are not part of the model. Legitimate converters do not write data after the last tensor. Extra bytes can be a broken download, but this is also a place where unexpected content can be hidden."
               },
               "help": {
-                "text": "Delete the file and download it again from the original publisher. Compare its hash with the one on the model page (`aidoctor check --verify-sources`)."
+                "text": "Delete the file and download it again from the original publisher. Compare its hash with the one on the model page (`fineprint check --verify-sources`)."
               },
               "properties": {
                 "tags": [
@@ -323,7 +323,7 @@
                 "text": "The chat template embedded in the GGUF file contains patterns that ordinary templates do not: links, encoded blobs, or rules that change the conversation when a particular phrase appears. The chat template runs on every request and decides what the model actually sees. A modified template can insert instructions you never wrote."
               },
               "help": {
-                "text": "Compare the template with the original model's template (`aidoctor check --verify-sources`) and prefer files from the original publisher."
+                "text": "Compare the template with the original model's template (`fineprint check --verify-sources`) and prefer files from the original publisher."
               },
               "properties": {
                 "tags": [
@@ -396,7 +396,7 @@
                 "text": "The router forwards no internet port to a local AI server"
               },
               "fullDescription": {
-                "text": "Doctor asked the router (UPnP) for its port forwards; none reaches an AI server on this computer."
+                "text": "Fineprint asked the router (UPnP) for its port forwards; none reaches an AI server on this computer."
               },
               "help": {
                 "text": ""
@@ -415,10 +415,10 @@
                 "text": "A runtime is running but did not answer"
               },
               "fullDescription": {
-                "text": "Doctor found the runtime's process or port but its API did not respond, so its checks were skipped."
+                "text": "Fineprint found the runtime's process or port but its API did not respond, so its checks were skipped."
               },
               "help": {
-                "text": "If it uses a custom port, run `aidoctor --endpoint http://127.0.0.1:PORT`."
+                "text": "If it uses a custom port, run `fineprint --endpoint http://127.0.0.1:PORT`."
               },
               "properties": {
                 "tags": [
@@ -456,7 +456,7 @@
                 "text": "A key was typed or pasted on the command line and the shell saved it to its history file."
               },
               "help": {
-                "text": "`aidoctor fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well."
+                "text": "`fineprint fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well."
               },
               "properties": {
                 "tags": [
@@ -551,7 +551,7 @@
                 "text": "The context window the server uses is smaller than the one the model was trained for. Prompts longer than the window are silently truncated: the server drops the oldest part (usually your document or the start of the conversation) and answers anyway. This is the most common reason people think a model \"forgets\" long documents or ignores instructions given early. Nothing in the reply says it happened."
               },
               "help": {
-                "text": "Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `aidoctor explain spill-01`."
+                "text": "Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `fineprint explain spill-01`."
               },
               "properties": {
                 "tags": [
@@ -567,7 +567,7 @@
                 "text": "Long prompts are cut short (confirmed)"
               },
               "fullDescription": {
-                "text": "Doctor sent a long prompt with a marker near the start. The server reported reading fewer tokens than were sent, and the model could not repeat the marker. Confirmed end to end on the live server, so this is what your apps experience."
+                "text": "Fineprint sent a long prompt with a marker near the start. The server reported reading fewer tokens than were sent, and the model could not repeat the marker. Confirmed end to end on the live server, so this is what your apps experience."
               },
               "help": {
                 "text": "See trunc-01."

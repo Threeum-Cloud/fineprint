@@ -4,24 +4,24 @@ import (
 	"context"
 	"strings"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/catalog"
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/packs"
+	"github.com/threeum-cloud/fineprint/internal/catalog"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/packs"
 )
 
 // Packs runs the built-in check packs and any packs in the user's pack
 // folders (see docs/check-packs.md).
 type Packs struct{}
 
-// Name implements doctor.Check.
+// Name implements core.Check.
 func (Packs) Name() string { return "packs" }
 
-// Run implements doctor.Check.
-func (Packs) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
+// Run implements core.Check.
+func (Packs) Run(ctx context.Context, env *core.Env) []core.Finding {
 	ps, errs := LoadPacks(env.Options.PackDirs)
-	var out []doctor.Finding
+	var out []core.Finding
 	for _, err := range errs {
-		out = append(out, doctor.Finding{ID: "packs-error", Check: "packs", Severity: doctor.NotChecked,
+		out = append(out, core.Finding{ID: "packs-error", Check: "packs", Severity: core.NotChecked,
 			Title: "A check pack could not be loaded", Evidence: strings.Split(err.Error(), "\n")})
 	}
 	for _, p := range ps {
@@ -30,7 +30,7 @@ func (Packs) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	return out
 }
 
-// LoadPacks loads packs and registers their checks so `aidoctor explain`
+// LoadPacks loads packs and registers their checks so `fineprint explain`
 // and the report can describe them.
 func LoadPacks(dirs []string) ([]*packs.Pack, []error) {
 	ps, errs := packs.Load(dirs...)

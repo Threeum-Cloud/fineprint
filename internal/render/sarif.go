@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/catalog"
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/catalog"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 // InformationURI is the project home used in SARIF output.
-const InformationURI = "https://github.com/threeum-cloud/local-ai-doctor"
+const InformationURI = "https://github.com/threeum-cloud/fineprint"
 
 type sarifLog struct {
 	Schema  string     `json:"$schema"`
@@ -72,12 +72,12 @@ type sarifArtifact struct {
 }
 
 // SARIF writes a SARIF 2.1.0 log. Working findings are omitted.
-func SARIF(w io.Writer, rep *doctor.Report) error {
+func SARIF(w io.Writer, rep *core.Report) error {
 	log := sarifLog{
 		Schema:  "https://json.schemastore.org/sarif-2.1.0.json",
 		Version: "2.1.0",
 	}
-	run := sarifRun{Tool: sarifTool{Driver: sarifDriver{Name: "Local AI Doctor", Version: rep.Tool.Version, InformationURI: InformationURI}}}
+	run := sarifRun{Tool: sarifTool{Driver: sarifDriver{Name: "Fineprint", Version: rep.Tool.Version, InformationURI: InformationURI}}}
 	for _, e := range catalog.All() {
 		run.Tool.Driver.Rules = append(run.Tool.Driver.Rules, sarifRule{
 			ID: e.ID, Name: ruleName(e.ID), ShortDescription: sarifText{e.Title},
@@ -90,11 +90,11 @@ func SARIF(w io.Writer, rep *doctor.Report) error {
 	for _, f := range rep.Findings {
 		level := ""
 		switch f.Severity {
-		case doctor.Risky:
+		case core.Risky:
 			level = "error"
-		case doctor.Attention:
+		case core.Attention:
 			level = "warning"
-		case doctor.NotChecked:
+		case core.NotChecked:
 			level = "note"
 		default:
 			continue

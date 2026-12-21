@@ -5,17 +5,17 @@ This page takes you from install to a clean report in a few minutes.
 ## 1. Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/threeum-cloud/local-ai-doctor/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.sh | sh
 ```
 
-On Windows run `irm https://raw.githubusercontent.com/threeum-cloud/local-ai-doctor/main/scripts/install.ps1 | iex` in PowerShell. Other options (Homebrew, winget, `.deb`, `.rpm`, `go install`) are in the [README](../README.md#install).
+On Windows run `irm https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.ps1 | iex` in PowerShell. Other options (Homebrew, winget, `.deb`, `.rpm`, `go install`) are in the [README](../README.md#install).
 
-The script downloads the release for your OS and CPU, checks its SHA-256 against the signed checksum file, and installs `aidoctor` into `~/.local/bin` (or `/usr/local/bin` when run as root). Read it first if you like: it is short.
+The script downloads the release for your OS and CPU, checks its SHA-256 against the signed checksum file, and installs `fineprint` into `~/.local/bin` (or `/usr/local/bin` when run as root). Read it first if you like: it is short.
 
 ## 2. See a report without touching anything
 
 ```sh
-aidoctor demo
+fineprint demo
 ```
 
 The demo builds a temporary fake machine (fake runtimes on `127.0.0.1`, a fake home folder) with known problems and shows the report. It reads nothing on your computer and deletes the fake machine afterwards.
@@ -23,13 +23,13 @@ The demo builds a temporary fake machine (fake runtimes on `127.0.0.1`, a fake h
 ## 3. Check your computer
 
 ```sh
-aidoctor
+fineprint
 ```
 
 The first run prints one line saying what will be read and asks you to continue. The checks take about a second. Findings are grouped as **Risky**, **Needs attention**, **Not checked** and **Working**; each has evidence, a fix and an ID you can look up:
 
 ```sh
-aidoctor explain trunc-01
+fineprint explain trunc-01
 ```
 
 A static HTML copy of the report is written to the state folder (the path is printed at the end).
@@ -48,18 +48,18 @@ A static HTML copy of the report is written to the state folder (the path is pri
 ## 4. Fix what you choose
 
 ```sh
-aidoctor fix
+fineprint fix
 ```
 
-You pick fixes from a numbered list, see every change, and confirm. Each fix is backed up. Some fixes change a system service and need `sudo aidoctor fix`. Re-run `aidoctor` to see the result, and `aidoctor undo` to reverse it.
+You pick fixes from a numbered list, see every change, and confirm. Each fix is backed up. Some fixes change a system service and need `sudo fineprint fix`. Re-run `fineprint` to see the result, and `fineprint undo` to reverse it.
 
 ## 5. If a problem remains
 
 ```sh
-aidoctor report --for-issue
+fineprint report --for-issue
 ```
 
-Paste the block into the runtime's GitHub issue. It contains only runtime versions, a hardware class in buckets and finding IDs. After the maintainers ship a fix, `aidoctor report --confirm` prints the matching re-run block.
+Paste the block into the runtime's GitHub issue. It contains only runtime versions, a hardware class in buckets and finding IDs. After the maintainers ship a fix, `fineprint report --confirm` prints the matching re-run block.
 
 ## Exit codes
 
@@ -68,6 +68,6 @@ Paste the block into the runtime's GitHub issue. It contains only runtime versio
 | 0 | Nothing needs attention |
 | 1 | Something needs attention |
 | 3 | Something is risky |
-| 2 | Doctor could not run |
+| 2 | Fineprint could not run |
 
-So `aidoctor --format sarif --output aidoctor.sarif` can gate a provisioning script or a CI job.
+So `fineprint --format sarif --output fineprint.sarif` can gate a provisioning script or a CI job.

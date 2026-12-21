@@ -1,7 +1,7 @@
 // Package gguf reads the header, metadata and tensor table of GGUF model
 // files (https://github.com/ggml-org/ggml/blob/master/docs/gguf.md).
 //
-// It never loads tensor data. Its job for Doctor is provenance: the
+// It never loads tensor data. Its job for Fineprint is provenance: the
 // embedded chat template, the declared source model, and whether any bytes
 // follow the last tensor (a place where unexpected content can hide).
 // Inputs are untrusted, so every count and length is bounded and the parser

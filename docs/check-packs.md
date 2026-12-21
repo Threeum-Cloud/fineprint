@@ -2,22 +2,22 @@
 
 A check pack is a folder of declarative checks, written in YAML, with a seeded-fault fixture for every check. Packs let a runtime or MCP client ship checks for its own settings without writing Go, and let you add checks for your own setup.
 
-Packs only read. A pack check can look at a runtime's command-line flags, ask the runtime's own API on loopback, or read a file in your home folder. It cannot run commands, change files or reach the network. Pack findings never appear in issue blocks (`aidoctor report --for-issue`), because their text is not part of Doctor's audited allowlist.
+Packs only read. A pack check can look at a runtime's command-line flags, ask the runtime's own API on loopback, or read a file in your home folder. It cannot run commands, change files or reach the network. Pack findings never appear in issue blocks (`fineprint report --for-issue`), because their text is not part of Fineprint's audited allowlist.
 
 ## Where packs come from
 
 | Source | Folder |
 |---|---|
 | Built in | `internal/packs/builtin/` in this repository |
-| Yours | `aidoctor/packs/` in your user config folder (`~/.config` on Linux, `~/Library/Application Support` on macOS, `%AppData%` on Windows) |
+| Yours | `fineprint/packs/` in your user config folder (`~/.config` on Linux, `~/Library/Application Support` on macOS, `%AppData%` on Windows) |
 | Per run | `--pack DIR` (repeatable) |
 
 A pack you install with the same `name` as a built-in one replaces it.
 
 ```sh
-aidoctor pack list                  # what is loaded, and from where
-aidoctor pack test ./my-pack        # run the pack's fixtures
-aidoctor explain my-pack.my-check   # explanation text for one check
+fineprint pack list                  # what is loaded, and from where
+fineprint pack test ./my-pack        # run the pack's fixtures
+fineprint explain my-pack.my-check   # explanation text for one check
 ```
 
 ## Layout
@@ -33,11 +33,11 @@ my-pack/
 ## `pack.yaml`
 
 ```yaml
-schema: aidoctor.pack/v1
+schema: fineprint.pack/v1
 name: runtime-config
 description: Settings that make local runtimes behave differently from what agent apps expect.
-maintainer: Local AI Doctor maintainers
-homepage: https://github.com/threeum-cloud/local-ai-doctor
+maintainer: Fineprint maintainers
+homepage: https://github.com/threeum-cloud/fineprint
 
 checks:
   - id: vllm-max-model-len
@@ -59,7 +59,7 @@ checks:
         - "Restart vLLM with a larger --max-model-len (for example 32768)..."
 ```
 
-Each finding's ID is `<pack>.<check>`, for example `runtime-config.vllm-max-model-len`. When a pack ran and nothing fired, Doctor reports one *working* finding, `<pack>.ok`.
+Each finding's ID is `<pack>.<check>`, for example `runtime-config.vllm-max-model-len`. When a pack ran and nothing fired, Fineprint reports one *working* finding, `<pack>.ok`.
 
 ### Sources
 
@@ -71,7 +71,7 @@ Each finding's ID is `<pack>.<check>`, for example `runtime-config.vllm-max-mode
 
 File paths must start with `~/`. Folders that hold credentials are refused: `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.docker`, `.netrc`, `.password-store`, `Library/Keychains`, `.config/gcloud` and `.local/share/keyrings`.
 
-Values are passed through Doctor's secret masking and cut to 120 characters before they reach a report.
+Values are passed through Fineprint's secret masking and cut to 120 characters before they reach a report.
 
 ### Conditions
 
@@ -79,7 +79,7 @@ Exactly one of: `missing`, `present`, `equals`, `differs`, `matches` (a regular 
 
 ### Fixes
 
-Pack fixes are instructions only (`fix.steps`). `aidoctor fix` never applies anything from a pack.
+Pack fixes are instructions only (`fix.steps`). `fineprint fix` never applies anything from a pack.
 
 ## Fixtures
 
@@ -92,10 +92,10 @@ expect: finding          # or none
 evidence: "vLLM was started with --max-model-len 4096"
 ```
 
-For `http` sources add `http: {"/v1/models": '{"data":[...]}'}`; Doctor serves it from a test server. For `file` sources add `files: {"~/.config/app/settings.json": "..."}`; Doctor writes it into a temporary home folder.
+For `http` sources add `http: {"/v1/models": '{"data":[...]}'}`; Fineprint serves it from a test server. For `file` sources add `files: {"~/.config/app/settings.json": "..."}`; Fineprint writes it into a temporary home folder.
 
-`aidoctor pack test DIR` runs every fixture and exits non-zero on the first failure, so you can run it in your own CI.
+`fineprint pack test DIR` runs every fixture and exits non-zero on the first failure, so you can run it in your own CI.
 
 ## Shipping a pack with your runtime
 
-Put the pack folder in your repository, run `aidoctor pack test` in CI, and tell users to copy it into their packs folder or run `aidoctor --pack path/to/pack`. To have a pack built into Doctor, open a pull request adding it under `internal/packs/builtin/`.
+Put the pack folder in your repository, run `fineprint pack test` in CI, and tell users to copy it into their packs folder or run `fineprint --pack path/to/pack`. To have a pack built into Fineprint, open a pull request adding it under `internal/packs/builtin/`.

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	rt "github.com/threeum-cloud/local-ai-doctor/internal/runtime"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	rt "github.com/threeum-cloud/fineprint/internal/runtime"
 )
 
 // Truncation finds servers whose context window is smaller than the
@@ -18,7 +18,7 @@ import (
 // long prompt.
 type Truncation struct{}
 
-// Name implements doctor.Check.
+// Name implements core.Check.
 func (Truncation) Name() string { return "truncation" }
 
 // smallContext is the size below which a mismatch is worth reporting: a
@@ -26,9 +26,9 @@ func (Truncation) Name() string { return "truncation" }
 // 4k is almost always a default nobody chose.
 const smallContext = 16384
 
-// Run implements doctor.Check.
-func (Truncation) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
-	var out []doctor.Finding
+// Run implements core.Check.
+func (Truncation) Run(ctx context.Context, env *core.Env) []core.Finding {
+	var out []core.Finding
 	ok := 0
 	for _, r := range env.Runtimes {
 		if !r.Reachable {
@@ -36,11 +36,11 @@ func (Truncation) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		}
 		c := rt.New(r.Endpoint, env.HTTP)
 		switch r.Kind {
-		case doctor.KindOllama:
+		case core.KindOllama:
 			fs, n := ollamaTruncation(ctx, env, c)
 			out = append(out, fs...)
 			ok += n
-		case doctor.KindLlamaServer:
+		case core.KindLlamaServer:
 			fs, n := llamaTruncation(ctx, c)
 			out = append(out, fs...)
 			ok += n
@@ -53,19 +53,19 @@ func (Truncation) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	// same subject.
 	out = dedupeTrunc(out)
 	if ok > 0 && !hasID(out, "trunc-01", "trunc-02") {
-		f := finding("trunc-ok", doctor.Working, "")
+		f := finding("trunc-ok", core.Working, "")
 		f.Evidence = []string{commas(ok) + " loaded " + plural(ok, "model", "models") + " checked"}
 		out = append(out, f)
 	}
 	return out
 }
 
-func ollamaTruncation(ctx context.Context, env *doctor.Env, c *rt.Client) ([]doctor.Finding, int) {
+func ollamaTruncation(ctx context.Context, env *core.Env, c *rt.Client) ([]core.Finding, int) {
 	running, err := c.OllamaPS(ctx)
 	if err != nil {
 		return nil, 0
 	}
-	var out []doctor.Finding
+	var out []core.Finding
 	ok := 0
 	for _, m := range running {
 		show, err := c.OllamaShowModel(ctx, m.Name)
@@ -87,20 +87,20 @@ func ollamaTruncation(ctx context.Context, env *doctor.Env, c *rt.Client) ([]doc
 			continue
 		}
 		suggest := min(trained, smallContext)
-		f := finding("trunc-01", doctor.Attention, m.Name)
+		f := finding("trunc-01", core.Attention, m.Name)
 		f.Title = "Long prompts are cut short (" + m.Name + ")"
 		f.Evidence = []string{
 			fmt.Sprintf("%s a context of %s tokens; the model was trained for %s", source, commas(active), commas(trained)),
 			"prompts longer than " + commas(active) + " tokens lose their beginning without any error",
 		}
-		f.Fix = ollamaEnvFix(env, "OLLAMA_CONTEXT_LENGTH", fmt.Sprint(suggest), fmt.Sprintf("Set the context length to %s", commas(suggest)), "aidoctor-context.conf")
+		f.Fix = ollamaEnvFix(env, "OLLAMA_CONTEXT_LENGTH", fmt.Sprint(suggest), fmt.Sprintf("Set the context length to %s", commas(suggest)), "fineprint-context.conf")
 		f.Fix.Manual = append(f.Fix.Manual, fmt.Sprintf("Or set it for this model only: `/set parameter num_ctx %d` in `ollama run`, or \"num_ctx\": %d in API options.", suggest, suggest))
 		out = append(out, f)
 	}
 	return out, ok
 }
 
-func llamaTruncation(ctx context.Context, c *rt.Client) ([]doctor.Finding, int) {
+func llamaTruncation(ctx context.Context, c *rt.Client) ([]core.Finding, int) {
 	props, err := c.LlamaProps(ctx)
 	if err != nil {
 		return nil, 0
@@ -114,7 +114,7 @@ func llamaTruncation(ctx context.Context, c *rt.Client) ([]doctor.Finding, int) 
 		return nil, 1
 	}
 	suggest := min(trained, smallContext)
-	f := finding("trunc-01", doctor.Attention, "llama-server")
+	f := finding("trunc-01", core.Attention, "llama-server")
 	f.Title = "Long prompts are cut short (llama-server)"
 	f.Evidence = []string{
 		fmt.Sprintf("each slot has a context of %s tokens; the model was trained for %s", commas(active), commas(trained)),
@@ -122,19 +122,19 @@ func llamaTruncation(ctx context.Context, c *rt.Client) ([]doctor.Finding, int) 
 	if props.TotalSlots > 1 {
 		f.Evidence = append(f.Evidence, fmt.Sprintf("the total context is shared by %d parallel slots", props.TotalSlots))
 	}
-	f.Fix = &doctor.Fix{
+	f.Fix = &core.Fix{
 		Summary: fmt.Sprintf("Restart llama-server with -c %d", suggest*max(props.TotalSlots, 1)),
 		Manual: []string{
 			fmt.Sprintf("Restart llama-server with `-c %d` (the total is divided between `--parallel` slots).", suggest*max(props.TotalSlots, 1)),
 		},
 	}
-	return []doctor.Finding{f}, 0
+	return []core.Finding{f}, 0
 }
 
 // needleTest sends one long prompt with a random code near the start and
 // asks for it at the end. It is the end-to-end confirmation: what the
 // server reports evaluating, and whether the model could see the start.
-func needleTest(ctx context.Context, r *doctor.Runtime, c *rt.Client) []doctor.Finding {
+func needleTest(ctx context.Context, r *core.Runtime, c *rt.Client) []core.Finding {
 	model := pickModel(ctx, r, c)
 	if model == "" {
 		return nil
@@ -144,7 +144,7 @@ func needleTest(ctx context.Context, r *doctor.Runtime, c *rt.Client) []doctor.F
 	prompt := needlePrompt(code, target)
 	sent := len(prompt) / 4 // rough: ~4 characters per token for English
 	method := "estimated at ~4 characters per token"
-	if r.Kind == doctor.KindLlamaServer {
+	if r.Kind == core.KindLlamaServer {
 		if n, err := c.LlamaTokenize(ctx, prompt); err == nil && n > 0 {
 			sent, method = n, "counted with the model's tokenizer"
 		}
@@ -159,10 +159,10 @@ func needleTest(ctx context.Context, r *doctor.Runtime, c *rt.Client) []doctor.F
 	})
 	subject := model
 	if err != nil {
-		f := finding("trunc-02", doctor.NotChecked, subject)
+		f := finding("trunc-02", core.NotChecked, subject)
 		f.Title = "Long-prompt test did not complete (" + model + ")"
 		f.Evidence = []string{err.Error()}
-		return []doctor.Finding{f}
+		return []core.Finding{f}
 	}
 	answer := ""
 	if len(resp.Choices) > 0 {
@@ -172,34 +172,34 @@ func needleTest(ctx context.Context, r *doctor.Runtime, c *rt.Client) []doctor.F
 	found := strings.Contains(strings.ToUpper(answer), code)
 	cut := read > 0 && float64(read) < 0.8*float64(sent)
 	if found && !cut {
-		f := finding("trunc-ok", doctor.Working, subject)
+		f := finding("trunc-ok", core.Working, subject)
 		f.Title = "Long prompts reach the model in full (" + model + ")"
 		f.Evidence = []string{fmt.Sprintf("sent ~%s tokens (%s), server read %s, marker recalled", commas(sent), method, commas(read))}
-		return []doctor.Finding{f}
+		return []core.Finding{f}
 	}
 	if !found && !cut {
 		// The model saw everything but did not answer; that is a model
 		// limitation, not truncation.
 		return nil
 	}
-	f := finding("trunc-02", doctor.Attention, subject)
+	f := finding("trunc-02", core.Attention, subject)
 	f.Title = "Long prompts are cut short (" + model + ", confirmed)"
 	f.Evidence = []string{fmt.Sprintf("sent %s tokens (%s), model read %s", commas(sent), method, commas(read))}
 	if !found {
 		f.Evidence = append(f.Evidence, "the marker placed near the start of the prompt could not be recalled")
 	}
-	f.Fix = &doctor.Fix{Summary: "Raise the context size", Manual: []string{"See `aidoctor explain trunc-01` for how to raise the context size for " + doctor.RuntimeDisplayName(r.Kind) + "."}}
-	return []doctor.Finding{f}
+	f.Fix = &core.Fix{Summary: "Raise the context size", Manual: []string{"See `fineprint explain trunc-01` for how to raise the context size for " + core.RuntimeDisplayName(r.Kind) + "."}}
+	return []core.Finding{f}
 }
 
-func pickModel(ctx context.Context, r *doctor.Runtime, c *rt.Client) string {
-	if r.Kind == doctor.KindOllama {
+func pickModel(ctx context.Context, r *core.Runtime, c *rt.Client) string {
+	if r.Kind == core.KindOllama {
 		if ps, err := c.OllamaPS(ctx); err == nil && len(ps) > 0 {
 			return ps[0].Name
 		}
 		return ""
 	}
-	if r.Kind == doctor.KindLMStudio {
+	if r.Kind == core.KindLMStudio {
 		if ms, err := c.LMStudioModels(ctx); err == nil {
 			for _, m := range ms {
 				if m.State == "loaded" && m.Type != "embeddings" {
@@ -235,14 +235,14 @@ func randomCode() string {
 	return fmt.Sprintf("%s-%d", words[w.Int64()], 1000+n.Int64())
 }
 
-func dedupeTrunc(fs []doctor.Finding) []doctor.Finding {
+func dedupeTrunc(fs []core.Finding) []core.Finding {
 	confirmed := map[string]bool{}
 	for _, f := range fs {
-		if f.ID == "trunc-02" && f.Severity == doctor.Attention {
+		if f.ID == "trunc-02" && f.Severity == core.Attention {
 			confirmed[f.Subject] = true
 		}
 	}
-	var out []doctor.Finding
+	var out []core.Finding
 	for _, f := range fs {
 		if f.ID == "trunc-01" && confirmed[f.Subject] {
 			continue
@@ -252,7 +252,7 @@ func dedupeTrunc(fs []doctor.Finding) []doctor.Finding {
 	return out
 }
 
-func hasID(fs []doctor.Finding, ids ...string) bool {
+func hasID(fs []core.Finding, ids ...string) bool {
 	for _, f := range fs {
 		for _, id := range ids {
 			if f.ID == id {

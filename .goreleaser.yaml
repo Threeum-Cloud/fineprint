@@ -2,7 +2,7 @@
 # https://goreleaser.com
 version: 2
 
-project_name: aidoctor
+project_name: fineprint
 
 before:
   hooks:
@@ -10,9 +10,9 @@ before:
     - go test ./...
 
 builds:
-  - id: aidoctor
-    main: ./cmd/aidoctor
-    binary: aidoctor
+  - id: fineprint
+    main: ./cmd/fineprint
+    binary: fineprint
     env:
       - CGO_ENABLED=0
     goos: [linux, darwin, windows]
@@ -21,8 +21,8 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-      - -X github.com/threeum-cloud/local-ai-doctor/internal/cli.Version={{ .Version }}
-      - -X github.com/threeum-cloud/local-ai-doctor/internal/cli.Commit={{ .ShortCommit }}
+      - -X github.com/threeum-cloud/fineprint/internal/cli.Version={{ .Version }}
+      - -X github.com/threeum-cloud/fineprint/internal/cli.Commit={{ .ShortCommit }}
     # Reproducible builds: file times come from the commit.
     mod_timestamp: '{{ .CommitTimestamp }}'
 
@@ -54,9 +54,9 @@ signs:
 
 nfpms:
   - id: packages
-    package_name: aidoctor
+    package_name: fineprint
     vendor: Threeum Cloud
-    homepage: https://github.com/threeum-cloud/local-ai-doctor
+    homepage: https://github.com/threeum-cloud/fineprint
     maintainer: Threeum Cloud
     description: Checks your local AI setup (Ollama, llama.cpp, LM Studio, vLLM, MLX, MCP clients) and fixes what is wrong.
     license: Apache-2.0
@@ -64,28 +64,28 @@ nfpms:
     bindir: /usr/bin
 
 homebrew_casks:
-  - name: aidoctor
+  - name: fineprint
     repository:
       owner: threeum-cloud
       name: homebrew-tap
       token: '{{ .Env.TAP_GITHUB_TOKEN }}'
-    homepage: https://github.com/threeum-cloud/local-ai-doctor
+    homepage: https://github.com/threeum-cloud/fineprint
     description: Check your local AI setup and fix what is wrong
     license: Apache-2.0
     skip_upload: '{{ if .Env.TAP_GITHUB_TOKEN }}false{{ else }}true{{ end }}'
 
 winget:
-  - name: LocalAIDoctor
+  - name: Fineprint
     publisher: ThreeumCloud
-    package_identifier: ThreeumCloud.LocalAIDoctor
+    package_identifier: ThreeumCloud.Fineprint
     short_description: Check your local AI setup and fix what is wrong
     license: Apache-2.0
     publisher_url: https://github.com/threeum-cloud
-    homepage: https://github.com/threeum-cloud/local-ai-doctor
+    homepage: https://github.com/threeum-cloud/fineprint
     repository:
       owner: threeum-cloud
       name: winget-pkgs
-      branch: 'aidoctor-{{ .Version }}'
+      branch: 'fineprint-{{ .Version }}'
       token: '{{ .Env.TAP_GITHUB_TOKEN }}'
       pull_request:
         enabled: true

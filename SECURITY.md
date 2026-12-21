@@ -12,9 +12,9 @@ Include what you found, how to reproduce it and the impact you expect. We aim to
 
 ## Scope
 
-In scope: the `aidoctor` binary and its install scripts, the release pipeline, the evidence-record format and anything that makes Doctor leak data, change the machine without confirmation, or misreport a risk.
+In scope: the `fineprint` binary and its install scripts, the release pipeline, the evidence-record format and anything that makes Fineprint leak data, change the machine without confirmation, or misreport a risk.
 
-Out of scope: vulnerabilities in the runtimes Doctor inspects (report those to their projects; Doctor's job is to surface them).
+Out of scope: vulnerabilities in the runtimes Fineprint inspects (report those to their projects; Fineprint's job is to surface them).
 
 ## Verifying releases
 

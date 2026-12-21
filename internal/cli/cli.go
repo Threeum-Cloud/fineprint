@@ -1,4 +1,4 @@
-// Package cli implements the aidoctor command.
+// Package cli implements the fineprint command.
 package cli
 
 import (
@@ -16,11 +16,11 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/checks"
-	"github.com/threeum-cloud/local-ai-doctor/internal/discover"
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/render"
-	"github.com/threeum-cloud/local-ai-doctor/internal/state"
+	"github.com/threeum-cloud/fineprint/internal/checks"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/discover"
+	"github.com/threeum-cloud/fineprint/internal/render"
+	"github.com/threeum-cloud/fineprint/internal/state"
 )
 
 // Build information, set by the linker.
@@ -36,7 +36,7 @@ type app struct {
 	errOut io.Writer
 	isTTY  bool
 
-	opts     doctor.Options
+	opts     core.Options
 	format   string
 	output   string
 	noHTML   bool
@@ -50,7 +50,7 @@ type app struct {
 
 // ExecuteContext runs the CLI and returns the process exit code:
 // 0 nothing to report, 1 something needs attention, 3 something is risky,
-// 2 Doctor itself failed.
+// 2 Fineprint itself failed.
 func ExecuteContext(ctx context.Context) int {
 	a := &app{in: os.Stdin, out: os.Stdout, errOut: os.Stderr, isTTY: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))}
 	root := a.rootCmd()
@@ -59,7 +59,7 @@ func ExecuteContext(ctx context.Context) int {
 		if errors.As(err, &ee) {
 			return ee.code
 		}
-		fmt.Fprintln(a.errOut, "aidoctor:", err)
+		fmt.Fprintln(a.errOut, "fineprint:", err)
 		return 2
 	}
 	return 0
@@ -71,13 +71,13 @@ func (e exitError) Error() string { return fmt.Sprintf("exit %d", e.code) }
 
 func (a *app) rootCmd() *cobra.Command {
 	root := &cobra.Command{
-		Use:   "aidoctor",
+		Use:   "fineprint",
 		Short: "Check your local AI setup and fix what's wrong",
-		Long: `Local AI Doctor checks the local AI runtimes, models and MCP configs on this
+		Long: `Fineprint checks the local AI runtimes, models and MCP configs on this
 computer (Ollama, llama.cpp, LM Studio, vLLM, MLX and MCP clients), explains
 each problem in plain words and offers a fix you can undo.
 
-Nothing leaves this computer. Doctor talks only to runtimes on 127.0.0.1
+Nothing leaves this computer. Fineprint talks only to runtimes on 127.0.0.1
 unless you pass --verify-sources.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -86,12 +86,12 @@ unless you pass --verify-sources.`,
 			return a.runCheck(cmd.Context())
 		},
 	}
-	root.SetVersionTemplate("aidoctor {{.Version}}\n")
+	root.SetVersionTemplate("fineprint {{.Version}}\n")
 	a.checkFlags(root)
 	pf := root.PersistentFlags()
 	pf.BoolVar(&a.noColor, "no-color", false, "disable colors (NO_COLOR is also respected)")
 	pf.BoolVarP(&a.yes, "yes", "y", false, "answer yes to the first-run consent question")
-	pf.StringVar(&a.stateDir, "state-dir", "", "folder for Doctor's own files (default: ~/.local/state/aidoctor)")
+	pf.StringVar(&a.stateDir, "state-dir", "", "folder for Fineprint's own files (default: ~/.local/state/fineprint)")
 
 	check := &cobra.Command{
 		Use:   "check",
@@ -137,8 +137,8 @@ func (a *app) color() bool {
 	return a.isTTY && !a.noColor && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 }
 
-func (a *app) tool() doctor.ToolInfo {
-	return doctor.ToolInfo{Name: "aidoctor", Version: Version, Commit: Commit}
+func (a *app) tool() core.ToolInfo {
+	return core.ToolInfo{Name: "fineprint", Version: Version, Commit: Commit}
 }
 
 // consent shows the first-run line. On a terminal it asks once and
@@ -154,7 +154,7 @@ func (a *app) consent() error {
 	if c.Version >= 1 {
 		return nil
 	}
-	line := "aidoctor reads: running processes and listening ports, runtime APIs on 127.0.0.1, model file headers, MCP client configs, shell history and ~/.env (for API keys). Nothing leaves this computer."
+	line := "fineprint reads: running processes and listening ports, runtime APIs on 127.0.0.1, model file headers, MCP client configs, shell history and ~/.env (for API keys). Nothing leaves this computer."
 	if !a.isTTY || a.yes {
 		fmt.Fprintln(a.errOut, line)
 	} else {
@@ -189,7 +189,7 @@ func (a *app) ask(q string, def bool) bool {
 func (a *app) confirmer() func(string, []string) bool {
 	return func(q string, details []string) bool {
 		if !a.isTTY {
-			fmt.Fprintln(a.errOut, "aidoctor: skipped (needs a terminal to ask): "+q)
+			fmt.Fprintln(a.errOut, "fineprint: skipped (needs a terminal to ask): "+q)
 			return false
 		}
 		fmt.Fprintln(a.out, q)
@@ -204,13 +204,13 @@ func (a *app) confirmer() func(string, []string) bool {
 func (a *app) packDirs() []string {
 	var dirs []string
 	if d, err := os.UserConfigDir(); err == nil {
-		dirs = append(dirs, filepath.Join(d, "aidoctor", "packs"))
+		dirs = append(dirs, filepath.Join(d, "fineprint", "packs"))
 	}
 	return append(dirs, a.extraPacks...)
 }
 
 // buildEnv runs discovery.
-func (a *app) buildEnv(ctx context.Context) (*doctor.Env, error) {
+func (a *app) buildEnv(ctx context.Context) (*core.Env, error) {
 	a.opts.PackDirs = a.packDirs()
 	d, err := discover.New(a.opts)
 	if err != nil {
@@ -230,7 +230,7 @@ func (a *app) buildEnv(ctx context.Context) (*doctor.Env, error) {
 	return env, nil
 }
 
-func (a *app) check(ctx context.Context) (*doctor.Report, *doctor.Env, error) {
+func (a *app) check(ctx context.Context) (*core.Report, *core.Env, error) {
 	if err := a.consent(); err != nil {
 		return nil, nil, err
 	}
@@ -239,7 +239,7 @@ func (a *app) check(ctx context.Context) (*doctor.Report, *doctor.Env, error) {
 		return nil, nil, err
 	}
 	stop := a.spinner("Checking")
-	rep := doctor.Run(ctx, env, checks.All(), a.tool())
+	rep := core.Run(ctx, env, checks.All(), a.tool())
 	stop()
 	return rep, env, nil
 }
@@ -252,17 +252,17 @@ func (a *app) runCheck(ctx context.Context) error {
 	if err := a.emit(rep); err != nil {
 		return err
 	}
-	if rep.Counts()[doctor.Risky] > 0 {
+	if rep.Counts()[core.Risky] > 0 {
 		return exitError{3}
 	}
-	if rep.Counts()[doctor.Attention] > 0 {
+	if rep.Counts()[core.Attention] > 0 {
 		return exitError{1}
 	}
 	return nil
 }
 
 // emit writes the report in the chosen format, and the HTML copy.
-func (a *app) emit(rep *doctor.Report) error {
+func (a *app) emit(rep *core.Report) error {
 	w := a.out
 	if a.output != "" {
 		f, err := os.Create(a.output)
@@ -296,7 +296,7 @@ func (a *app) emit(rep *doctor.Report) error {
 	return nil
 }
 
-func (a *app) writeHTML(rep *doctor.Report) (string, error) {
+func (a *app) writeHTML(rep *core.Report) (string, error) {
 	p := filepath.Join(a.state(), "reports", "latest.html")
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return "", err

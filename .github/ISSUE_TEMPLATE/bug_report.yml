@@ -1,25 +1,25 @@
 name: Bug report
-description: Doctor reported something wrong, missed a problem, or failed to run
+description: Fineprint reported something wrong, missed a problem, or failed to run
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: What did you expect, and what did Doctor say or do instead?
+      description: What did you expect, and what did Fineprint say or do instead?
     validations:
       required: true
   - type: textarea
     id: block
     attributes:
-      label: Doctor block
-      description: Paste the output of `aidoctor report --for-issue`. It contains no paths, host names or secrets; read it before pasting.
+      label: Fineprint block
+      description: Paste the output of `fineprint report --for-issue`. It contains no paths, host names or secrets; read it before pasting.
       render: markdown
   - type: input
     id: version
     attributes:
-      label: aidoctor version
-      description: Output of `aidoctor --version`
+      label: fineprint version
+      description: Output of `fineprint --version`
     validations:
       required: true
   - type: textarea

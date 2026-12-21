@@ -7,27 +7,27 @@ import (
 	"testing"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/hw"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/hw"
 )
 
 // hostileReport is a report whose free-text fields are full of things that
 // must never reach an issue block.
-func hostileReport() *doctor.Report {
-	return &doctor.Report{
-		Tool: doctor.ToolInfo{Name: "aidoctor", Version: "0.1.0"},
-		Inventory: doctor.Inventory{Runtimes: []doctor.RuntimeSummary{
-			{Kind: doctor.KindOllama, Version: "0.13.1", Endpoint: "http://192.168.1.44:11434", Running: true},
-			{Kind: doctor.KindLlamaServer, Version: "/home/alice/llama.cpp/build/bin/llama-server", Running: true},
+func hostileReport() *core.Report {
+	return &core.Report{
+		Tool: core.ToolInfo{Name: "fineprint", Version: "0.1.0"},
+		Inventory: core.Inventory{Runtimes: []core.RuntimeSummary{
+			{Kind: core.KindOllama, Version: "0.13.1", Endpoint: "http://192.168.1.44:11434", Running: true},
+			{Kind: core.KindLlamaServer, Version: "/home/alice/llama.cpp/build/bin/llama-server", Running: true},
 			{Kind: "custom-thing-on-alices-laptop", Version: "1", Running: true},
 		}},
-		Findings: []doctor.Finding{
-			{ID: "exposure-01", Severity: doctor.Risky, Subject: "ollama", Title: "Ollama on alice-macbook.local", Evidence: []string{"listening on 0.0.0.0:11434", "user alice"}},
-			{ID: "secret-02", Severity: doctor.Risky, Subject: "/home/alice/.zsh_history", Evidence: []string{"line 3: ghp_****"}},
-			{ID: "trunc-01", Severity: doctor.Attention, Subject: "secret-project-model:latest"},
-			{ID: "trunc-01", Severity: doctor.Attention, Subject: "another-model"},
-			{ID: "not-in-catalog", Severity: doctor.Risky, Subject: "x"},
-			{ID: "prov-ok", Severity: doctor.Working},
+		Findings: []core.Finding{
+			{ID: "exposure-01", Severity: core.Risky, Subject: "ollama", Title: "Ollama on alice-macbook.local", Evidence: []string{"listening on 0.0.0.0:11434", "user alice"}},
+			{ID: "secret-02", Severity: core.Risky, Subject: "/home/alice/.zsh_history", Evidence: []string{"line 3: ghp_****"}},
+			{ID: "trunc-01", Severity: core.Attention, Subject: "secret-project-model:latest"},
+			{ID: "trunc-01", Severity: core.Attention, Subject: "another-model"},
+			{ID: "not-in-catalog", Severity: core.Risky, Subject: "x"},
+			{ID: "prov-ok", Severity: core.Working},
 		},
 	}
 }
@@ -59,7 +59,7 @@ func TestBlockContainsOnlyAllowlistedData(t *testing.T) {
 		t.Errorf("findings = %+v", rec.Findings)
 	}
 	for _, rt := range rec.Runtimes {
-		if rt.Kind == doctor.KindLlamaServer && rt.Version != "unknown" {
+		if rt.Kind == core.KindLlamaServer && rt.Version != "unknown" {
 			t.Errorf("path-like version kept: %q", rt.Version)
 		}
 	}

@@ -2,7 +2,7 @@
 // Streamable HTTP. It implements only initialize and tools/list.
 //
 // Listing tools of a stdio server means starting the server the way its
-// client would, so Doctor asks the user first and shows the exact command.
+// client would, so Fineprint asks the user first and shows the exact command.
 package mcpclient
 
 import (
@@ -22,10 +22,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
+	"github.com/threeum-cloud/fineprint/internal/mcpconf"
 )
 
-// ProtocolVersion is the MCP protocol version Doctor offers.
+// ProtocolVersion is the MCP protocol version Fineprint offers.
 const ProtocolVersion = "2025-06-18"
 
 // Tool is one tool as the server describes it.
@@ -64,7 +64,7 @@ func initParams(version string) map[string]any {
 	return map[string]any{
 		"protocolVersion": ProtocolVersion,
 		"capabilities":    map[string]any{},
-		"clientInfo":      map[string]any{"name": "local-ai-doctor", "version": version},
+		"clientInfo":      map[string]any{"name": "fineprint", "version": version},
 	}
 }
 

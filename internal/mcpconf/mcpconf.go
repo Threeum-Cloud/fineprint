@@ -3,7 +3,7 @@
 // Windsurf, Zed, Gemini CLI, LM Studio, OpenCode, Goose and Codex).
 //
 // It only reads files. It never starts a server; see package mcpclient for
-// listing tools, which Doctor does only after asking.
+// listing tools, which Fineprint does only after asking.
 package mcpconf
 
 import (
@@ -19,7 +19,7 @@ import (
 	"github.com/BurntSushi/toml"
 	"gopkg.in/yaml.v3"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/jsonc"
+	"github.com/threeum-cloud/fineprint/internal/jsonc"
 )
 
 // Transports.

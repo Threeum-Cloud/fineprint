@@ -1,10 +1,10 @@
 .PHONY: build test race lint fuzz docs demo snapshot clean
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -s -w -X github.com/threeum-cloud/local-ai-doctor/internal/cli.Version=$(VERSION)
+LDFLAGS := -s -w -X github.com/threeum-cloud/fineprint/internal/cli.Version=$(VERSION)
 
 build:
-	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/aidoctor ./cmd/aidoctor
+	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/fineprint ./cmd/fineprint
 
 test:
 	go test ./...
@@ -25,7 +25,7 @@ docs:
 	go run ./tools/gendocs
 
 demo:
-	go run ./cmd/aidoctor demo
+	go run ./cmd/fineprint demo
 
 snapshot:
 	goreleaser release --snapshot --clean

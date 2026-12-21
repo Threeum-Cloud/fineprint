@@ -1,6 +1,6 @@
 # Privacy
 
-Local AI Doctor is built to be safe to run on a machine you care about, and safe to share the output of.
+Fineprint is built to be safe to run on a machine you care about, and safe to share the output of.
 
 ## What it reads
 
@@ -14,7 +14,7 @@ Local AI Doctor is built to be safe to run on a machine you care about, and safe
 | Shell history and `~/.env` | Plain-text keys | On |
 | Whole model files | Hashes for `--verify-sources` | Off |
 
-Doctor does not read your documents, browser data, chat history or source code.
+Fineprint does not read your documents, browser data, chat history or source code.
 
 ## What it sends
 
@@ -25,7 +25,7 @@ Four opt-in features use the network:
 - `--verify-sources` asks Hugging Face for the published hash of each model file whose source repository is known, and for the original model's chat template. The request names the repository and file, as any download would.
 - `--mcp-tools` connects to remote (HTTP) MCP servers you configured, with the headers you configured, to list their tools.
 - `--router` asks your router, over UPnP on your local network, which ports it forwards from the internet. It only reads the list and never adds or removes a forward. It talks only to private and link-local addresses.
-- `aidoctor update` downloads the advisory snapshot from this repository and, unless you add `--no-osv`, queries [OSV](https://osv.dev) for advisories about the packages `github.com/ollama/ollama`, `vllm` and `mlx-lm`. The queries name those packages only, never your versions.
+- `fineprint update` downloads the advisory snapshot from this repository and, unless you add `--no-osv`, queries [OSV](https://osv.dev) for advisories about the packages `github.com/ollama/ollama`, `vllm` and `mlx-lm`. The queries name those packages only, never your versions.
 
 `--offline` disables all four.
 
@@ -33,7 +33,7 @@ There is **no telemetry**: no analytics, no crash reports, no update checks, no 
 
 ## What it writes
 
-Only its own state folder (`$XDG_STATE_HOME/aidoctor` or `~/.local/state/aidoctor`; `%LOCALAPPDATA%\aidoctor` on Windows; override with `AIDOCTOR_STATE_DIR` or `--state-dir`):
+Only its own state folder (`$XDG_STATE_HOME/fineprint` or `~/.local/state/fineprint`; `%LOCALAPPDATA%\fineprint` on Windows; override with `FINEPRINT_STATE_DIR` or `--state-dir`):
 
 | File | Contents |
 |---|---|
@@ -42,7 +42,7 @@ Only its own state folder (`$XDG_STATE_HOME/aidoctor` or `~/.local/state/aidocto
 | `reports/latest.html` | The last report |
 | `backups/` | One folder per applied fix: a manifest and copies of the files it changed |
 | `last-issue-record.json` | The last issue block, so `--confirm` can answer it |
-| `advisories.json` | The advisories from `aidoctor update`, merged with the built-in ones |
+| `advisories.json` | The advisories from `fineprint update`, merged with the built-in ones |
 
 Every file is created with owner-only permissions. Files outside the state folder change only when you confirm a fix.
 

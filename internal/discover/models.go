@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 const maxModels = 2000
@@ -18,15 +18,15 @@ const maxModels = 2000
 // llama.cpp and the Hugging Face cache use. It reads directory entries and
 // small manifests only; model files themselves are opened later, and only
 // their headers are read.
-func (d *Discoverer) findModels() []doctor.Model {
-	var out []doctor.Model
+func (d *Discoverer) findModels() []core.Model {
+	var out []core.Model
 	out = append(out, d.ollamaModels()...)
 	out = append(out, d.lmstudioModels()...)
 	out = append(out, d.hfCacheModels()...)
 	out = append(out, d.llamaCacheModels()...)
 	// de-duplicate by resolved path (HF cache snapshots are symlinks)
 	seen := map[string]bool{}
-	var uniq []doctor.Model
+	var uniq []core.Model
 	for _, m := range out {
 		key := m.Path
 		if resolved, err := filepath.EvalSymlinks(m.Path); err == nil {
@@ -64,8 +64,8 @@ func (d *Discoverer) ollamaModelDirs() []string {
 
 // ollamaModels reads manifests/<registry>/<namespace>/<model>/<tag> and
 // maps each to its model blob.
-func (d *Discoverer) ollamaModels() []doctor.Model {
-	var out []doctor.Model
+func (d *Discoverer) ollamaModels() []core.Model {
+	var out []core.Model
 	for _, root := range d.ollamaModelDirs() {
 		manifests := filepath.Join(root, "manifests")
 		_ = filepath.WalkDir(manifests, func(p string, de fs.DirEntry, err error) error {
@@ -103,7 +103,7 @@ func (d *Discoverer) ollamaModels() []doctor.Model {
 					continue
 				}
 				blob := filepath.Join(root, "blobs", strings.Replace(l.Digest, ":", "-", 1))
-				out = append(out, doctor.Model{Runtime: doctor.KindOllama, Name: name, Path: blob, Size: l.Size})
+				out = append(out, core.Model{Runtime: core.KindOllama, Name: name, Path: blob, Size: l.Size})
 			}
 			return nil
 		})
@@ -114,8 +114,8 @@ func (d *Discoverer) ollamaModels() []doctor.Model {
 // lmstudioModels walks <models>/<publisher>/<repo>/<file>.gguf. The
 // publisher/repo folders are the Hugging Face repository the file came
 // from.
-func (d *Discoverer) lmstudioModels() []doctor.Model {
-	var out []doctor.Model
+func (d *Discoverer) lmstudioModels() []core.Model {
+	var out []core.Model
 	for _, root := range []string{
 		filepath.Join(d.Home, ".lmstudio", "models"),
 		filepath.Join(d.Home, ".cache", "lm-studio", "models"),
@@ -132,7 +132,7 @@ func (d *Discoverer) lmstudioModels() []doctor.Model {
 			}
 			rel, _ := filepath.Rel(root, p)
 			parts := strings.Split(filepath.ToSlash(rel), "/")
-			m := doctor.Model{Runtime: doctor.KindLMStudio, Name: rel, Path: p, Size: size(p)}
+			m := core.Model{Runtime: core.KindLMStudio, Name: rel, Path: p, Size: size(p)}
 			if len(parts) >= 3 {
 				m.Repo = parts[0] + "/" + parts[1]
 				m.File = strings.Join(parts[2:], "/")
@@ -146,7 +146,7 @@ func (d *Discoverer) lmstudioModels() []doctor.Model {
 }
 
 // hfCacheModels walks hub/models--org--name/snapshots/<rev>/**.gguf.
-func (d *Discoverer) hfCacheModels() []doctor.Model {
+func (d *Discoverer) hfCacheModels() []core.Model {
 	root := d.Getenv("HF_HUB_CACHE")
 	if root == "" {
 		if hfHome := d.Getenv("HF_HOME"); hfHome != "" {
@@ -159,7 +159,7 @@ func (d *Discoverer) hfCacheModels() []doctor.Model {
 	if err != nil {
 		return nil
 	}
-	var out []doctor.Model
+	var out []core.Model
 	for _, e := range entries {
 		if !e.IsDir() || !strings.HasPrefix(e.Name(), "models--") {
 			continue
@@ -174,7 +174,7 @@ func (d *Discoverer) hfCacheModels() []doctor.Model {
 					return nil
 				}
 				rel, _ := filepath.Rel(base, p)
-				out = append(out, doctor.Model{
+				out = append(out, core.Model{
 					Runtime: "huggingface", Name: repo + "/" + filepath.ToSlash(rel), Path: p,
 					Size: size(p), Repo: repo, Revision: rev.Name(), File: filepath.ToSlash(rel),
 				})
@@ -186,7 +186,7 @@ func (d *Discoverer) hfCacheModels() []doctor.Model {
 }
 
 // llamaCacheModels lists files downloaded by llama.cpp's -hf option.
-func (d *Discoverer) llamaCacheModels() []doctor.Model {
+func (d *Discoverer) llamaCacheModels() []core.Model {
 	root := d.Getenv("LLAMA_CACHE")
 	if root == "" {
 		switch d.OS {
@@ -202,13 +202,13 @@ func (d *Discoverer) llamaCacheModels() []doctor.Model {
 	if err != nil {
 		return nil
 	}
-	var out []doctor.Model
+	var out []core.Model
 	for _, e := range entries {
 		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".gguf") {
 			continue
 		}
 		p := filepath.Join(root, e.Name())
-		out = append(out, doctor.Model{Runtime: doctor.KindLlamaServer, Name: e.Name(), Path: p, Size: size(p)})
+		out = append(out, core.Model{Runtime: core.KindLlamaServer, Name: e.Name(), Path: p, Size: size(p)})
 	}
 	return out
 }

@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 func TestServe(t *testing.T) {
-	s := &Server{Version: "test", Check: func(context.Context) (*doctor.Report, error) {
-		return &doctor.Report{Schema: doctor.ReportSchema, Tool: doctor.ToolInfo{Version: "test"}, Findings: []doctor.Finding{{ID: "spill-01", Severity: doctor.Attention, Title: "Model runs 40% on the CPU"}}}, nil
+	s := &Server{Version: "test", Check: func(context.Context) (*core.Report, error) {
+		return &core.Report{Schema: core.ReportSchema, Tool: core.ToolInfo{Version: "test"}, Findings: []core.Finding{{ID: "spill-01", Severity: core.Attention, Title: "Model runs 40% on the CPU"}}}, nil
 	}}
 	in := strings.Join([]string{
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,

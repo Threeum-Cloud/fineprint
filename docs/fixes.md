@@ -1,23 +1,23 @@
 # Fixes and undo
 
-`aidoctor fix` applies only the fixes you choose, shows every change first, and backs everything up so `aidoctor undo` can reverse it.
+`fineprint fix` applies only the fixes you choose, shows every change first, and backs everything up so `fineprint undo` can reverse it.
 
 ## The rules every fix follows
 
 1. **Shown before applied.** Each change is listed in plain words (the file it writes, the command it runs, the variable it sets).
 2. **Confirmed.** Nothing is applied without a yes, or `--yes` together with explicit finding IDs or `--all`.
 3. **Backed up first.** Files are copied, previous environment values recorded, into `backups/<time>-<finding>/` in the state folder, with a `manifest.json`.
-4. **All or nothing.** If a step fails, the steps already applied are rolled back before Doctor reports the error.
-5. **Undoable.** `aidoctor undo` restores the most recent fix; `aidoctor undo <id>` a specific one; `aidoctor undo --list` lists them.
-6. **The runtime's own documented method.** Doctor does not invent configuration mechanisms.
+4. **All or nothing.** If a step fails, the steps already applied are rolled back before Fineprint reports the error.
+5. **Undoable.** `fineprint undo` restores the most recent fix; `fineprint undo <id>` a specific one; `fineprint undo --list` lists them.
+6. **The runtime's own documented method.** Fineprint does not invent configuration mechanisms.
 
 ## Automatic fixes
 
 | Finding | Linux | macOS | Windows |
 |---|---|---|---|
-| `exposure-01` (Ollama on the network) | systemd drop-in `/etc/systemd/system/ollama.service.d/aidoctor-host.conf` setting `OLLAMA_HOST=127.0.0.1:11434`, then `systemctl daemon-reload` and `systemctl restart ollama` (needs `sudo`) | `launchctl setenv OLLAMA_HOST 127.0.0.1:11434`, then quit and reopen Ollama | user environment variable `OLLAMA_HOST`, then quit and restart Ollama |
-| `trunc-01` (Ollama context too small) | same, `aidoctor-context.conf` setting `OLLAMA_CONTEXT_LENGTH` | `launchctl setenv OLLAMA_CONTEXT_LENGTH …` | user environment variable `OLLAMA_CONTEXT_LENGTH` |
-| `secret-02` (keys in shell history) | replaces each key in the history file with `[removed by aidoctor]`, keeping file permissions | same | same (PowerShell history) |
+| `exposure-01` (Ollama on the network) | systemd drop-in `/etc/systemd/system/ollama.service.d/fineprint-host.conf` setting `OLLAMA_HOST=127.0.0.1:11434`, then `systemctl daemon-reload` and `systemctl restart ollama` (needs `sudo`) | `launchctl setenv OLLAMA_HOST 127.0.0.1:11434`, then quit and reopen Ollama | user environment variable `OLLAMA_HOST`, then quit and restart Ollama |
+| `trunc-01` (Ollama context too small) | same, `fineprint-context.conf` setting `OLLAMA_CONTEXT_LENGTH` | `launchctl setenv OLLAMA_CONTEXT_LENGTH …` | user environment variable `OLLAMA_CONTEXT_LENGTH` |
+| `secret-02` (keys in shell history) | replaces each key in the history file with `[removed by fineprint]`, keeping file permissions | same | same (PowerShell history) |
 
 The Linux fixes apply when Ollama runs as the `ollama` systemd service installed by Ollama's script. If you start `ollama serve` yourself, the fix is shown as the exact command to use instead.
 
@@ -25,14 +25,14 @@ The history fix is computed when it is applied, so lines your shell added after 
 
 ## Manual fixes
 
-Everything else (llama-server and vLLM flags, LM Studio settings, moving keys out of MCP configs, rotating keys, replacing a model file) is shown as exact steps. These depend on how you start the program, so Doctor tells you what to change rather than guessing.
+Everything else (llama-server and vLLM flags, LM Studio settings, moving keys out of MCP configs, rotating keys, replacing a model file) is shown as exact steps. These depend on how you start the program, so Fineprint tells you what to change rather than guessing.
 
 ## Undo in detail
 
 | Change | Undo |
 |---|---|
-| A file Doctor created | Deleted |
-| A file Doctor changed | Restored byte for byte, with its original permissions |
+| A file Fineprint created | Deleted |
+| A file Fineprint changed | Restored byte for byte, with its original permissions |
 | An environment variable | Restored to its previous value, or removed if it was not set |
 | A command (reload, restart) | Its paired undo command runs after the files are restored |
 

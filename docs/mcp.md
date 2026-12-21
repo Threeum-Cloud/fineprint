@@ -1,10 +1,10 @@
-# Doctor and MCP
+# Fineprint and MCP
 
-Doctor relates to the Model Context Protocol in two ways: it checks your MCP client configs, and it can run as an MCP server so agent apps can ask it about the machine.
+Fineprint relates to the Model Context Protocol in two ways: it checks your MCP client configs, and it can run as an MCP server so agent apps can ask it about the machine.
 
 ## Checking MCP configs
 
-Doctor reads the MCP configuration of these clients (paths shown for Linux; macOS and Windows use their usual application folders):
+Fineprint reads the MCP configuration of these clients (paths shown for Linux; macOS and Windows use their usual application folders):
 
 | Client | File |
 |---|---|
@@ -25,18 +25,18 @@ Comments and trailing commas (JSONC) are accepted. A file that does not parse is
 
 ### Trust on first use
 
-The first time Doctor sees a server it records a fingerprint of its transport, command, arguments, URL and the **names** of its environment variables and headers. On later runs a different fingerprint is reported as `mcp-01`. Secret values are not part of the fingerprint, so rotating a key does not raise a finding.
+The first time Fineprint sees a server it records a fingerprint of its transport, command, arguments, URL and the **names** of its environment variables and headers. On later runs a different fingerprint is reported as `mcp-01`. Secret values are not part of the fingerprint, so rotating a key does not raise a finding.
 
-With `--mcp-tools`, Doctor also lists each server's tools (after asking, because listing a stdio server's tools means starting it) and pins each tool's name, description and input schema. A changed or added tool is reported as `mcp-02`; a description that addresses the model (hidden "important" tags, "ignore previous instructions", requests to read SSH keys) as `mcp-03`.
+With `--mcp-tools`, Fineprint also lists each server's tools (after asking, because listing a stdio server's tools means starting it) and pins each tool's name, description and input schema. A changed or added tool is reported as `mcp-02`; a description that addresses the model (hidden "important" tags, "ignore previous instructions", requests to read SSH keys) as `mcp-03`.
 
-When the change is yours: `aidoctor pins accept` (add `--mcp-tools` to re-pin tools). `aidoctor pins list` shows what is pinned.
+When the change is yours: `fineprint pins accept` (add `--mcp-tools` to re-pin tools). `fineprint pins list` shows what is pinned.
 
 The approach follows Trail of Bits' mcp-context-protector, applied across every client config at once.
 
-## Running Doctor as an MCP server
+## Running Fineprint as an MCP server
 
 ```json
-{ "mcpServers": { "local-ai-doctor": { "command": "aidoctor", "args": ["mcp"] } } }
+{ "mcpServers": { "fineprint": { "command": "fineprint", "args": ["mcp"] } } }
 ```
 
 | Tool | Input | Output |
@@ -44,4 +44,4 @@ The approach follows Trail of Bits' mcp-context-protector, applied across every 
 | `run_checks` | none | The text report, plus the JSON report as structured content |
 | `explain` | `{ "id": "trunc-01" }` | The plain explanation of one finding |
 
-Both are annotated read-only. In server mode Doctor never applies fixes, never runs deep checks, never lists MCP tools (which would start other servers) and never uses the network. The first-run consent line is not shown; adding the server to your client is the consent.
+Both are annotated read-only. In server mode Fineprint never applies fixes, never runs deep checks, never lists MCP tools (which would start other servers) and never uses the network. The first-run consent line is not shown; adding the server to your client is the consent.

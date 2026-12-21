@@ -1,4 +1,4 @@
-// Package checks implements Doctor's checks. Each check reads the Env built
+// Package checks implements Fineprint's checks. Each check reads the Env built
 // by discovery and returns findings; none of them changes the machine.
 // Checks that send prompts to a model run only with --deep.
 package checks
@@ -9,19 +9,19 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/catalog"
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/catalog"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 func init() {
 	for _, c := range All() {
-		doctor.CheckOrder = append(doctor.CheckOrder, c.Name())
+		core.CheckOrder = append(core.CheckOrder, c.Name())
 	}
 }
 
 // All returns every check in report order.
-func All() []doctor.Check {
-	return []doctor.Check{
+func All() []core.Check {
+	return []core.Check{
 		Runtimes{},
 		Exposure{},
 		Router{},
@@ -39,15 +39,15 @@ func All() []doctor.Check {
 // MindYardURL is the opt-in next step shown when local hardware cannot do
 // the job. It is only opened if the user chooses it, and hidden by
 // --no-suggestions.
-const MindYardURL = "https://mindyard.threeum.cloud/?ref=aidoctor"
+const MindYardURL = "https://mindyard.threeum.cloud/?ref=fineprint"
 
-func finding(id string, sev doctor.Severity, subject string) doctor.Finding {
+func finding(id string, sev core.Severity, subject string) core.Finding {
 	e, _ := catalog.Get(id)
-	return doctor.Finding{ID: id, Check: e.Check, Severity: sev, Title: e.Title, Subject: subject}
+	return core.Finding{ID: id, Check: e.Check, Severity: sev, Title: e.Title, Subject: subject}
 }
 
 // tilde shortens a path under the home folder for display.
-func tilde(env *doctor.Env, p string) string {
+func tilde(env *core.Env, p string) string {
 	if env.Home != "" {
 		if rel, err := filepath.Rel(env.Home, p); err == nil && !strings.HasPrefix(rel, "..") {
 			return filepath.ToSlash(filepath.Join("~", rel))

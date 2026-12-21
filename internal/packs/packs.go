@@ -1,6 +1,6 @@
 // Package packs loads and runs check packs: declarative checks that
 // runtime and MCP-client maintainers can ship as plain files, without
-// writing Go or waiting for a Doctor release.
+// writing Go or waiting for a Fineprint release.
 //
 // A pack is a folder with a pack.yaml and, for each check, a seeded-fault
 // fixture under fixtures/. Packs are data, never code: a check can read one
@@ -25,11 +25,11 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 // Schema is the pack format name.
-const Schema = "aidoctor.pack/v1"
+const Schema = "fineprint.pack/v1"
 
 //go:embed builtin
 var builtinFS embed.FS
@@ -54,7 +54,7 @@ type Check struct {
 	ID       string `yaml:"id"`
 	Title    string `yaml:"title"`
 	Severity string `yaml:"severity"` // attention or risky
-	// Runtime selects the runtime the check applies to (doctor.Kind*).
+	// Runtime selects the runtime the check applies to (core.Kind*).
 	// Required for http and flag sources.
 	Runtime string `yaml:"runtime"`
 	Source  Source `yaml:"source"`
@@ -91,7 +91,7 @@ type When struct {
 	Above   *float64 `yaml:"above"`
 }
 
-// Explain is the text shown by `aidoctor explain`.
+// Explain is the text shown by `fineprint explain`.
 type Explain struct {
 	What   string `yaml:"what"`
 	Why    string `yaml:"why"`
@@ -112,7 +112,7 @@ var (
 	reCheckID  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,39}$`)
 	reHTTPPath = regexp.MustCompile(`^/[A-Za-z0-9/_.\-]*$`)
 	reFlag     = regexp.MustCompile(`^--?[A-Za-z0-9][A-Za-z0-9\-]*$`)
-	knownKinds = map[string]bool{doctor.KindOllama: true, doctor.KindLlamaServer: true, doctor.KindLlamaRPC: true, doctor.KindLMStudio: true, doctor.KindVLLM: true, doctor.KindMLX: true, doctor.KindMCPInspector: true}
+	knownKinds = map[string]bool{core.KindOllama: true, core.KindLlamaServer: true, core.KindLlamaRPC: true, core.KindLMStudio: true, core.KindVLLM: true, core.KindMLX: true, core.KindMCPInspector: true}
 	// Folders a pack may never read, even under the home folder.
 	deniedDirs = []string{".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".netrc", ".password-store", "Library/Keychains", ".config/gcloud", ".local/share/keyrings"}
 )
@@ -142,7 +142,7 @@ func (p *Pack) Validate() error {
 		if c.Title == "" || c.Explain.What == "" {
 			errs = append(errs, fmt.Errorf("%s: title and explain.what are required", where))
 		}
-		if c.Severity != string(doctor.Attention) && c.Severity != string(doctor.Risky) {
+		if c.Severity != string(core.Attention) && c.Severity != string(core.Risky) {
 			errs = append(errs, fmt.Errorf("%s: severity must be attention or risky", where))
 		}
 		n := 0

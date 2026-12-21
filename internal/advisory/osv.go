@@ -90,7 +90,7 @@ func queryOSV(ctx context.Context, c *http.Client, ecosystem, name string) ([]os
 			return nil, err
 		}
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("User-Agent", "local-ai-doctor")
+		req.Header.Set("User-Agent", "fineprint")
 		resp, err := c.Do(req)
 		if err != nil {
 			return nil, err

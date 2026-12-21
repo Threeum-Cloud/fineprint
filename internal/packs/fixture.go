@@ -16,7 +16,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 // Fixture is a seeded fault (or a healthy case) for one check, stored as
@@ -107,7 +107,7 @@ func runFixture(ctx context.Context, p *Pack, c Check, f Fixture) Result {
 		res.Detail = `expect must be "finding" or "none"`
 		return res
 	}
-	home, err := os.MkdirTemp("", "aidoctor-pack-")
+	home, err := os.MkdirTemp("", "fineprint-pack-")
 	if err != nil {
 		res.Detail = err.Error()
 		return res
@@ -128,11 +128,11 @@ func runFixture(ctx context.Context, p *Pack, c Check, f Fixture) Result {
 			return res
 		}
 	}
-	env := &doctor.Env{Home: home, HTTP: http.DefaultClient, Now: time.Now, Getenv: func(string) string { return "" }}
+	env := &core.Env{Home: home, HTTP: http.DefaultClient, Now: time.Now, Getenv: func(string) string { return "" }}
 	if c.Runtime != "" {
-		rtm := &doctor.Runtime{Kind: c.Runtime}
+		rtm := &core.Runtime{Kind: c.Runtime}
 		if len(f.Cmdline) > 0 {
-			rtm.Process = &doctor.Process{Name: f.Cmdline[0], Cmdline: f.Cmdline}
+			rtm.Process = &core.Process{Name: f.Cmdline[0], Cmdline: f.Cmdline}
 		}
 		if f.HTTP != nil {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -147,12 +147,12 @@ func runFixture(ctx context.Context, p *Pack, c Check, f Fixture) Result {
 			defer srv.Close()
 			rtm.Endpoint, rtm.Reachable = srv.URL, true
 		}
-		env.Runtimes = []*doctor.Runtime{rtm}
+		env.Runtimes = []*core.Runtime{rtm}
 	}
 	one := &Pack{Schema: p.Schema, Name: p.Name, Checks: []Check{c}, Dir: p.Dir}
-	var found []doctor.Finding
+	var found []core.Finding
 	for _, x := range Evaluate(ctx, env, one) {
-		if x.ID == p.FindingID(c) && x.Severity != doctor.NotChecked {
+		if x.ID == p.FindingID(c) && x.Severity != core.NotChecked {
 			found = append(found, x)
 		}
 	}

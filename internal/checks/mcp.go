@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpclient"
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
-	"github.com/threeum-cloud/local-ai-doctor/internal/secrets"
-	"github.com/threeum-cloud/local-ai-doctor/internal/state"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/mcpclient"
+	"github.com/threeum-cloud/fineprint/internal/mcpconf"
+	"github.com/threeum-cloud/fineprint/internal/secrets"
+	"github.com/threeum-cloud/fineprint/internal/state"
 )
 
 // MCP pins every configured MCP server (trust on first use, following
@@ -25,7 +25,7 @@ import (
 // that address the model.
 type MCP struct{}
 
-// Name implements doctor.Check.
+// Name implements core.Check.
 func (MCP) Name() string { return "mcp" }
 
 // Version is reported to MCP servers as the client version.
@@ -57,10 +57,10 @@ type ToolPin struct {
 }
 
 // PinsPath returns the pins file in the state folder.
-func PinsPath(env *doctor.Env) string { return filepath.Join(env.StateDir, "mcp-pins.json") }
+func PinsPath(env *core.Env) string { return filepath.Join(env.StateDir, "mcp-pins.json") }
 
 // LoadPins reads the pins file.
-func LoadPins(env *doctor.Env) (*Pins, error) {
+func LoadPins(env *core.Env) (*Pins, error) {
 	p := &Pins{Version: 1, Servers: map[string]ServerPin{}}
 	if env.StateDir == "" {
 		return p, nil
@@ -75,7 +75,7 @@ func LoadPins(env *doctor.Env) (*Pins, error) {
 }
 
 // SavePins writes the pins file.
-func SavePins(env *doctor.Env, p *Pins) error {
+func SavePins(env *core.Env, p *Pins) error {
 	if env.StateDir == "" {
 		return nil
 	}
@@ -87,15 +87,15 @@ func PinKey(cfg mcpconf.Config, s mcpconf.Server) string {
 	return cfg.Client + "|" + cfg.Path + "|" + s.Scope + "|" + s.Name
 }
 
-// Run implements doctor.Check.
-func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
-	var out []doctor.Finding
+// Run implements core.Check.
+func (MCP) Run(ctx context.Context, env *core.Env) []core.Finding {
+	var out []core.Finding
 	pins, err := LoadPins(env)
 	if err != nil {
-		f := finding("mcp-ok", doctor.NotChecked, "")
+		f := finding("mcp-ok", core.NotChecked, "")
 		f.Title = "MCP pins could not be read"
 		f.Evidence = []string{err.Error()}
-		return []doctor.Finding{f}
+		return []core.Finding{f}
 	}
 	now := time.Now
 	if env.Now != nil {
@@ -109,7 +109,7 @@ func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	var listable []target
 	for _, cfg := range env.MCP {
 		if cfg.Error != "" {
-			f := finding("cfg-01", doctor.NotChecked, cfg.Path)
+			f := finding("cfg-01", core.NotChecked, cfg.Path)
 			f.Title = cfg.Client + " config could not be read"
 			f.Evidence = []string{tilde(env, cfg.Path), cfg.Error}
 			out = append(out, f)
@@ -127,10 +127,10 @@ func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 				firstSeen++
 				changed = true
 			case pin.Fingerprint != fp:
-				f := finding("mcp-01", doctor.Attention, key)
+				f := finding("mcp-01", core.Attention, key)
 				f.Title = fmt.Sprintf("MCP server %q in %s changed since %s", s.Name, cfg.Client, pin.FirstSeen.Format("2 Jan 2006"))
 				f.Evidence = []string{tilde(env, cfg.Path), "was: " + pin.Describe, "now: " + desc}
-				f.Fix = &doctor.Fix{Summary: "Accept the change if you made it", Manual: []string{"If you made this change: `aidoctor pins accept`. If not, remove the server from " + tilde(env, cfg.Path) + "."}}
+				f.Fix = &core.Fix{Summary: "Accept the change if you made it", Manual: []string{"If you made this change: `fineprint pins accept`. If not, remove the server from " + tilde(env, cfg.Path) + "."}}
 				out = append(out, f)
 			}
 			remote := s.Transport == mcpconf.TransportHTTP && !isLoopbackURL(s.URL)
@@ -156,7 +156,7 @@ func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 				key := PinKey(t.cfg, t.s)
 				tools, err := mcpclient.ListTools(ctx, t.s, Version, 20*time.Second)
 				if err != nil {
-					f := finding("mcp-02", doctor.NotChecked, key)
+					f := finding("mcp-02", core.NotChecked, key)
 					f.Title = fmt.Sprintf("Tools of %q (%s) could not be listed", t.s.Name, t.cfg.Client)
 					f.Evidence = []string{err.Error()}
 					out = append(out, f)
@@ -177,7 +177,7 @@ func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		}
 	}
 	if same := total - drifted; same > 0 {
-		f := finding("mcp-ok", doctor.Working, "")
+		f := finding("mcp-ok", core.Working, "")
 		if drifted > 0 {
 			f.Title = fmt.Sprintf("%d other MCP %s match what you approved", same, plural(same, "server", "servers"))
 		}
@@ -190,8 +190,8 @@ func (MCP) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	return out
 }
 
-func compareTools(pins *Pins, key string, cfg mcpconf.Config, s mcpconf.Server, tools []mcpclient.Tool, now time.Time) []doctor.Finding {
-	var out []doctor.Finding
+func compareTools(pins *Pins, key string, cfg mcpconf.Config, s mcpconf.Server, tools []mcpclient.Tool, now time.Time) []core.Finding {
+	var out []core.Finding
 	pin := pins.Servers[key]
 	firstListing := pin.Tools == nil
 	if firstListing {
@@ -212,7 +212,7 @@ func compareTools(pins *Pins, key string, cfg mcpconf.Config, s mcpconf.Server, 
 			changedEv = append(changedEv, fmt.Sprintf("tool %q changed; now: %s", t.Name, truncate(oneLine(t.Description), 120)))
 		}
 		if reasons := injectionSignals(t.Description); len(reasons) > 0 {
-			f := finding("mcp-03", doctor.Attention, key+"|"+t.Name)
+			f := finding("mcp-03", core.Attention, key+"|"+t.Name)
 			f.Title = fmt.Sprintf("Tool %q of %q addresses the model directly", t.Name, s.Name)
 			f.Evidence = append([]string{cfg.Client + " / " + s.Name}, reasons...)
 			out = append(out, f)
@@ -232,10 +232,10 @@ func compareTools(pins *Pins, key string, cfg mcpconf.Config, s mcpconf.Server, 
 	}
 	pins.Servers[key] = pin
 	if len(changedEv) > 0 {
-		f := finding("mcp-02", doctor.Attention, key)
+		f := finding("mcp-02", core.Attention, key)
 		f.Title = fmt.Sprintf("Tools of %q (%s) changed after you started using them", s.Name, cfg.Client)
 		f.Evidence = changedEv
-		f.Fix = &doctor.Fix{Summary: "Review the new descriptions", Manual: []string{"If the changes are expected: `aidoctor pins accept --mcp-tools`. If not, remove the server."}}
+		f.Fix = &core.Fix{Summary: "Review the new descriptions", Manual: []string{"If the changes are expected: `fineprint pins accept --mcp-tools`. If not, remove the server."}}
 		out = append(out, f)
 	}
 	return out
@@ -266,7 +266,7 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // AcceptPins records the current state of every server (and, when tools
 // are given, their tools) as approved.
-func AcceptPins(env *doctor.Env, tools map[string][]mcpclient.Tool) (int, error) {
+func AcceptPins(env *core.Env, tools map[string][]mcpclient.Tool) (int, error) {
 	pins, err := LoadPins(env)
 	if err != nil {
 		return 0, err

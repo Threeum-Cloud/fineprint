@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/secrets"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/secrets"
 )
 
 const (
@@ -25,22 +25,22 @@ const (
 
 // Evaluate runs every check of p against env. Checks whose source does not
 // exist on this machine (runtime not running, file absent) produce nothing.
-func Evaluate(ctx context.Context, env *doctor.Env, p *Pack) []doctor.Finding {
-	var out []doctor.Finding
+func Evaluate(ctx context.Context, env *core.Env, p *Pack) []core.Finding {
+	var out []core.Finding
 	ran, fired := 0, 0
 	for _, c := range p.Checks {
 		fs, n := evalCheck(ctx, env, p, c)
 		ran += n
 		for _, f := range fs {
-			if f.Severity != doctor.NotChecked {
+			if f.Severity != core.NotChecked {
 				fired++
 			}
 		}
 		out = append(out, fs...)
 	}
 	if ran > 0 && fired == 0 {
-		out = append(out, doctor.Finding{
-			ID: p.Name + ".ok", Check: "packs", Severity: doctor.Working,
+		out = append(out, core.Finding{
+			ID: p.Name + ".ok", Check: "packs", Severity: core.Working,
 			Title:    fmt.Sprintf("Check pack %s: %d %s passed", p.Name, ran, plural(ran, "check", "checks")),
 			Evidence: []string{packSource(p)},
 		})
@@ -50,29 +50,29 @@ func Evaluate(ctx context.Context, env *doctor.Env, p *Pack) []doctor.Finding {
 
 func packSource(p *Pack) string {
 	if strings.HasPrefix(p.Dir, "builtin:") {
-		return "built into aidoctor"
+		return "built into fineprint"
 	}
 	return "from " + p.Dir
 }
 
 // evalCheck returns findings and how many subjects were evaluated.
-func evalCheck(ctx context.Context, env *doctor.Env, p *Pack, c Check) ([]doctor.Finding, int) {
-	var out []doctor.Finding
+func evalCheck(ctx context.Context, env *core.Env, p *Pack, c Check) ([]core.Finding, int) {
+	var out []core.Finding
 	n := 0
 	emit := func(subject string, values []string, found bool) {
 		n++
 		if !c.When.fires(values, found) {
 			return
 		}
-		f := doctor.Finding{
-			ID: p.FindingID(c), Check: "packs", Severity: doctor.Severity(c.Severity),
+		f := core.Finding{
+			ID: p.FindingID(c), Check: "packs", Severity: core.Severity(c.Severity),
 			Title: c.Title, Subject: subject,
 		}
 		shown := firstMatching(c.When, values)
 		f.Evidence = append(f.Evidence, expand(c.Evidence, shown, subject))
 		f.Evidence = append(f.Evidence, "check pack "+p.Name+" ("+packSource(p)+")")
 		if c.Fix.Summary != "" || len(c.Fix.Steps) > 0 {
-			f.Fix = &doctor.Fix{Summary: c.Fix.Summary, Manual: c.Fix.Steps}
+			f.Fix = &core.Fix{Summary: c.Fix.Summary, Manual: c.Fix.Steps}
 		}
 		out = append(out, f)
 	}
@@ -87,7 +87,7 @@ func evalCheck(ctx context.Context, env *doctor.Env, p *Pack, c Check) ([]doctor
 			if ok {
 				vals = []string{v}
 			}
-			emit(doctor.RuntimeDisplayName(r.Kind), vals, ok)
+			emit(core.RuntimeDisplayName(r.Kind), vals, ok)
 		}
 	case c.Source.HTTP != "":
 		for _, r := range env.RuntimesOf(c.Runtime) {
@@ -97,18 +97,18 @@ func evalCheck(ctx context.Context, env *doctor.Env, p *Pack, c Check) ([]doctor
 			body, err := get(ctx, env.HTTP, r.Endpoint+c.Source.HTTP)
 			if err != nil {
 				n++
-				out = append(out, doctor.Finding{ID: p.FindingID(c), Check: "packs", Severity: doctor.NotChecked,
+				out = append(out, core.Finding{ID: p.FindingID(c), Check: "packs", Severity: core.NotChecked,
 					Title: c.Title + " (not checked)", Subject: r.Kind, Evidence: []string{err.Error()}})
 				continue
 			}
 			vals, found, err := extract(body, c.Source.JSON)
 			if err != nil {
 				n++
-				out = append(out, doctor.Finding{ID: p.FindingID(c), Check: "packs", Severity: doctor.NotChecked,
+				out = append(out, core.Finding{ID: p.FindingID(c), Check: "packs", Severity: core.NotChecked,
 					Title: c.Title + " (not checked)", Subject: r.Kind, Evidence: []string{err.Error()}})
 				continue
 			}
-			emit(doctor.RuntimeDisplayName(r.Kind), vals, found)
+			emit(core.RuntimeDisplayName(r.Kind), vals, found)
 		}
 	case c.Source.File != "":
 		if checkFilePath(c.Source.File) != nil || env.Home == "" {
@@ -121,7 +121,7 @@ func evalCheck(ctx context.Context, env *doctor.Env, p *Pack, c Check) ([]doctor
 		}
 		vals, found, err := extract(data, c.Source.JSON)
 		if err != nil {
-			return []doctor.Finding{{ID: p.FindingID(c), Check: "packs", Severity: doctor.NotChecked,
+			return []core.Finding{{ID: p.FindingID(c), Check: "packs", Severity: core.NotChecked,
 				Title: c.Title + " (not checked)", Subject: c.Source.File, Evidence: []string{err.Error()}}}, 1
 		}
 		emit(c.Source.File, vals, found)
@@ -199,7 +199,7 @@ func get(ctx context.Context, c *http.Client, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "local-ai-doctor")
+	req.Header.Set("User-Agent", "fineprint")
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err

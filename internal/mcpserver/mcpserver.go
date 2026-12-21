@@ -1,4 +1,4 @@
-// Package mcpserver exposes Doctor's read-only checks to agent apps over
+// Package mcpserver exposes Fineprint's read-only checks to agent apps over
 // MCP (stdio). It offers two tools: run_checks and explain. It never
 // applies fixes, never runs deep checks and never starts other MCP servers.
 package mcpserver
@@ -11,16 +11,16 @@ import (
 	"io"
 	"strings"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/catalog"
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/render"
+	"github.com/threeum-cloud/fineprint/internal/catalog"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/render"
 )
 
 // Server answers MCP requests.
 type Server struct {
 	Version string
 	// Check runs the passive checks and returns the report.
-	Check func(ctx context.Context) (*doctor.Report, error)
+	Check func(ctx context.Context) (*core.Report, error)
 }
 
 type request struct {
@@ -91,8 +91,8 @@ func (s *Server) handle(ctx context.Context, req request) (any, *rpcError) {
 		return map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "local-ai-doctor", "version": s.Version},
-			"instructions":    "Local AI Doctor checks this computer's local AI setup (runtimes, models, MCP configs). Tools are read-only; fixes are applied only by the user with `aidoctor fix`.",
+			"serverInfo":      map[string]any{"name": "fineprint", "version": s.Version},
+			"instructions":    "Fineprint checks this computer's local AI setup (runtimes, models, MCP configs). Tools are read-only; fixes are applied only by the user with `fineprint fix`.",
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
@@ -106,7 +106,7 @@ func (s *Server) handle(ctx context.Context, req request) (any, *rpcError) {
 			},
 			{
 				"name":        "explain",
-				"description": "Explain one Local AI Doctor finding by its ID (for example trunc-01): what it means, why it matters and how to fix it.",
+				"description": "Explain one Fineprint finding by its ID (for example trunc-01): what it means, why it matters and how to fix it.",
 				"inputSchema": map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}}, "required": []string{"id"}},
 				"annotations": map[string]any{"readOnlyHint": true, "openWorldHint": false},
 			},
@@ -150,7 +150,7 @@ func toolText(text string, isErr bool) map[string]any {
 	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isErr}
 }
 
-// ExplainText formats a catalog entry for `aidoctor explain` and the MCP
+// ExplainText formats a catalog entry for `fineprint explain` and the MCP
 // explain tool.
 func ExplainText(e catalog.Entry) string {
 	var b strings.Builder

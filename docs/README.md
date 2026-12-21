@@ -4,12 +4,12 @@
 |---|---|
 | [Getting started](getting-started.md) | Install, first run, flags, exit codes |
 | [Checks and findings](checks.md) | Every finding ID with its explanation (generated) |
-| [Fixes and undo](fixes.md) | What `aidoctor fix` changes on each OS and how undo works |
-| [Privacy](privacy.md) | What Doctor reads, sends and writes |
-| [Threat model](threat-model.md) | What Doctor detects, what it does not, and its own attack surface |
+| [Fixes and undo](fixes.md) | What `fineprint fix` changes on each OS and how undo works |
+| [Privacy](privacy.md) | What Fineprint reads, sends and writes |
+| [Threat model](threat-model.md) | What Fineprint detects, what it does not, and its own attack surface |
 | [evidence-record/v1](evidence-record-v1.md) | The issue-block format and how redaction is enforced |
 | [Check packs](check-packs.md) | Writing and testing declarative checks |
-| [MCP](mcp.md) | MCP config checks, pinning, and `aidoctor mcp` |
+| [MCP](mcp.md) | MCP config checks, pinning, and `fineprint mcp` |
 | [Architecture](architecture.md) | Packages, principles, adding a check |
 | [FAQ](faq.md) | Common questions |
-| [Design: Doctor Triage](design/doctor-triage.md) | The planned GitHub App for runtime maintainers |
+| [Design: Fineprint Triage](design/triage.md) | The planned GitHub App for runtime maintainers |

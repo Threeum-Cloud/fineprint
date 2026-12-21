@@ -16,19 +16,19 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/advisory"
-	"github.com/threeum-cloud/local-ai-doctor/internal/catalog"
-	"github.com/threeum-cloud/local-ai-doctor/internal/checks"
-	"github.com/threeum-cloud/local-ai-doctor/internal/demo"
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/evidence"
-	"github.com/threeum-cloud/local-ai-doctor/internal/fix"
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpclient"
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpserver"
-	"github.com/threeum-cloud/local-ai-doctor/internal/packs"
-	"github.com/threeum-cloud/local-ai-doctor/internal/render"
-	"github.com/threeum-cloud/local-ai-doctor/internal/state"
+	"github.com/threeum-cloud/fineprint/internal/advisory"
+	"github.com/threeum-cloud/fineprint/internal/catalog"
+	"github.com/threeum-cloud/fineprint/internal/checks"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/demo"
+	"github.com/threeum-cloud/fineprint/internal/evidence"
+	"github.com/threeum-cloud/fineprint/internal/fix"
+	"github.com/threeum-cloud/fineprint/internal/mcpclient"
+	"github.com/threeum-cloud/fineprint/internal/mcpconf"
+	"github.com/threeum-cloud/fineprint/internal/mcpserver"
+	"github.com/threeum-cloud/fineprint/internal/packs"
+	"github.com/threeum-cloud/fineprint/internal/render"
+	"github.com/threeum-cloud/fineprint/internal/state"
 )
 
 func (a *app) engine() *fix.Engine {
@@ -44,7 +44,7 @@ func (a *app) fixCmd() *cobra.Command {
 		Short: "Apply fixes you choose, with a backup for undo",
 		Long: `Runs the checks, lists the findings that have an automatic fix, and applies
 the ones you choose. Each change is shown first, everything is backed up, and
-` + "`aidoctor undo`" + ` reverses it.`,
+` + "`fineprint undo`" + ` reverses it.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a.noHTML = true
 			rep, _, err := a.check(cmd.Context())
@@ -53,10 +53,10 @@ the ones you choose. Each change is shown first, everything is backed up, and
 			}
 			fixable := render.Fixable(rep)
 			if len(fixable) == 0 {
-				fmt.Fprintln(a.out, "Nothing to fix automatically. Run `aidoctor` to see manual fixes.")
+				fmt.Fprintln(a.out, "Nothing to fix automatically. Run `fineprint` to see manual fixes.")
 				return nil
 			}
-			var chosen []doctor.Finding
+			var chosen []core.Finding
 			switch {
 			case len(args) > 0:
 				for _, id := range args {
@@ -75,7 +75,7 @@ the ones you choose. Each change is shown first, everything is backed up, and
 				chosen = fixable
 			default:
 				if !a.isTTY {
-					return errors.New("choose fixes by ID (aidoctor fix exposure-01) or run in a terminal")
+					return errors.New("choose fixes by ID (fineprint fix exposure-01) or run in a terminal")
 				}
 				fmt.Fprintln(a.out, "Fixes available:")
 				for i, f := range fixable {
@@ -119,7 +119,7 @@ the ones you choose. Each change is shown first, everything is backed up, and
 					fmt.Fprintf(a.out, "    then: %s\n", m)
 				}
 			}
-			fmt.Fprintln(a.out, "\nUndo any of these with `aidoctor undo`. Re-run `aidoctor` to confirm.")
+			fmt.Fprintln(a.out, "\nUndo any of these with `fineprint undo`. Re-run `fineprint` to confirm.")
 			if failed {
 				return exitError{1}
 			}
@@ -131,12 +131,12 @@ the ones you choose. Each change is shown first, everything is backed up, and
 	return c
 }
 
-func pickByNumber(fs []doctor.Finding, line string) []doctor.Finding {
+func pickByNumber(fs []core.Finding, line string) []core.Finding {
 	line = strings.TrimSpace(strings.ToLower(line))
 	if line == "all" {
 		return fs
 	}
-	var out []doctor.Finding
+	var out []core.Finding
 	for _, p := range strings.Split(line, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(p))
 		if err == nil && n >= 1 && n <= len(fs) {
@@ -181,7 +181,7 @@ func (a *app) undoCmd() *cobra.Command {
 					}
 				}
 				if target == nil {
-					return fmt.Errorf("no backup %q (see aidoctor undo --list)", args[0])
+					return fmt.Errorf("no backup %q (see fineprint undo --list)", args[0])
 				}
 			} else {
 				for _, r := range recs {
@@ -236,7 +236,7 @@ func (a *app) explainCmd() *cobra.Command {
 			checks.LoadPacks(a.packDirs())
 			e, ok := catalog.Get(args[0])
 			if !ok {
-				return fmt.Errorf("unknown finding %q (run `aidoctor explain` for the list)", args[0])
+				return fmt.Errorf("unknown finding %q (run `fineprint explain` for the list)", args[0])
 			}
 			fmt.Fprint(a.out, mcpserver.ExplainText(e))
 			return nil
@@ -253,7 +253,7 @@ func (a *app) reportCmd() *cobra.Command {
 		Short: "Write the redacted block to paste into a runtime's GitHub issue",
 		Long: `--for-issue prints an evidence-record/v1 block: runtime versions, hardware
 class in buckets and finding IDs. No paths, host names, user names, IP
-addresses, ports or secrets. Doctor never posts anything; you paste it.
+addresses, ports or secrets. Fineprint never posts anything; you paste it.
 
 --confirm prints the matching re-run record after a fix, marking each
 original finding resolved or still present.`,
@@ -271,7 +271,7 @@ original finding resolved or still present.`,
 			if confirm {
 				var orig evidence.Record
 				if err := state.ReadJSON(last, &orig); err != nil || orig.Schema == "" {
-					return errors.New("no earlier issue record on this computer; run `aidoctor report --for-issue` first")
+					return errors.New("no earlier issue record on this computer; run `fineprint report --for-issue` first")
 				}
 				rec = evidence.Confirm(orig, rep, env.Hardware, time.Now())
 			} else {
@@ -336,7 +336,7 @@ func (a *app) mcpCmd() *cobra.Command {
 		Use:   "mcp",
 		Short: "Serve the read-only checks to agent apps over MCP (stdio)",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			srv := &mcpserver.Server{Version: Version, Check: func(ctx context.Context) (*doctor.Report, error) {
+			srv := &mcpserver.Server{Version: Version, Check: func(ctx context.Context) (*core.Report, error) {
 				opts := a.opts
 				opts.Deep, opts.MCPTools, opts.VerifySources = false, false, false
 				a.opts = opts
@@ -345,7 +345,7 @@ func (a *app) mcpCmd() *cobra.Command {
 					return nil, err
 				}
 				env.Confirm = nil
-				return doctor.Run(ctx, env, checks.All(), a.tool()), nil
+				return core.Run(ctx, env, checks.All(), a.tool()), nil
 			}}
 			return srv.Serve(cmd.Context(), a.in, a.out)
 		},
@@ -422,13 +422,13 @@ func (a *app) pinsCmd() *cobra.Command {
 		Use:   "list",
 		Short: "Show pinned MCP servers",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			env := &doctor.Env{StateDir: a.state()}
+			env := &core.Env{StateDir: a.state()}
 			p, err := checks.LoadPins(env)
 			if err != nil {
 				return err
 			}
 			if len(p.Servers) == 0 {
-				fmt.Fprintln(a.out, "No MCP servers pinned yet. Run `aidoctor` once.")
+				fmt.Fprintln(a.out, "No MCP servers pinned yet. Run `fineprint` once.")
 				return nil
 			}
 			for _, s := range p.Servers {
@@ -443,8 +443,8 @@ func (a *app) pinsCmd() *cobra.Command {
 
 // ----- update -----
 
-// AdvisoryURL is where `aidoctor update` fetches the advisory snapshot.
-var AdvisoryURL = "https://raw.githubusercontent.com/threeum-cloud/local-ai-doctor/main/internal/advisory/data/advisories.json"
+// AdvisoryURL is where `fineprint update` fetches the advisory snapshot.
+var AdvisoryURL = "https://raw.githubusercontent.com/threeum-cloud/fineprint/main/internal/advisory/data/advisories.json"
 
 func (a *app) updateCmd() *cobra.Command {
 	var noOSV bool
@@ -507,7 +507,7 @@ func fetchCurated(ctx context.Context, client *http.Client) (*advisory.Snapshot,
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "local-ai-doctor/"+Version)
+	req.Header.Set("User-Agent", "fineprint/"+Version)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

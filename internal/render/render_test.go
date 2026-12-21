@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
-func report() *doctor.Report {
-	return &doctor.Report{Schema: doctor.ReportSchema, Tool: doctor.ToolInfo{Version: "1.0.0"}, Findings: []doctor.Finding{
-		{ID: "secret-02", Severity: doctor.Risky, Title: "Shell history holds 1 API key", Subject: "/home/u/.zsh_history", Evidence: []string{`<script>alert(1)</script>`}},
-		{ID: "spill-01", Severity: doctor.Attention, Title: "Model runs 40% on the CPU", Next: []doctor.Next{{Label: "Smaller quant"}, {Label: "Run this on MindYard", URL: "https://mindyard.threeum.cloud/?ref=aidoctor", Suggestion: true}}},
-		{ID: "prov-ok", Severity: doctor.Working, Title: "Model files are well formed"},
+func report() *core.Report {
+	return &core.Report{Schema: core.ReportSchema, Tool: core.ToolInfo{Version: "1.0.0"}, Findings: []core.Finding{
+		{ID: "secret-02", Severity: core.Risky, Title: "Shell history holds 1 API key", Subject: "/home/u/.zsh_history", Evidence: []string{`<script>alert(1)</script>`}},
+		{ID: "spill-01", Severity: core.Attention, Title: "Model runs 40% on the CPU", Next: []core.Next{{Label: "Smaller quant"}, {Label: "Run this on MindYard", URL: "https://mindyard.threeum.cloud/?ref=fineprint", Suggestion: true}}},
+		{ID: "prov-ok", Severity: core.Working, Title: "Model files are well formed"},
 	}}
 }
 
