@@ -44,7 +44,7 @@ jobs:
       - name: go vet (all platforms)
         run: |
           for os in linux darwin windows; do GOOS=$os go vet ./...; done
-      - uses: golangci/golangci-lint-action@v8
+      - uses: golangci/golangci-lint-action@v9
         with:
           version: latest
       - name: Docs and examples are up to date
