@@ -1,5 +1,5 @@
-// Package state manages Doctor's own files: consent, MCP pins, the
-// advisory cache, reports and fix backups. Doctor writes nowhere else
+// Package state manages Fineprint's own files: consent, MCP pins, the
+// advisory cache, reports and fix backups. Fineprint writes nowhere else
 // unless the user confirms a fix.
 package state
 
@@ -11,28 +11,28 @@ import (
 	"runtime"
 )
 
-// Dir returns the state folder: $AIDOCTOR_STATE_DIR, else
-// $XDG_STATE_HOME/aidoctor, else ~/.local/state/aidoctor on Linux and
-// macOS, and %LOCALAPPDATA%\aidoctor on Windows. When run with sudo, the
+// Dir returns the state folder: $FINEPRINT_STATE_DIR, else
+// $XDG_STATE_HOME/fineprint, else ~/.local/state/fineprint on Linux and
+// macOS, and %LOCALAPPDATA%\fineprint on Windows. When run with sudo, the
 // invoking user's folder is used so backups stay with them.
 func Dir(getenv func(string) string, home string) string {
-	if d := getenv("AIDOCTOR_STATE_DIR"); d != "" {
+	if d := getenv("FINEPRINT_STATE_DIR"); d != "" {
 		return d
 	}
 	if runtime.GOOS == "windows" {
 		if d := getenv("LOCALAPPDATA"); d != "" {
-			return filepath.Join(d, "aidoctor")
+			return filepath.Join(d, "fineprint")
 		}
-		return filepath.Join(home, "AppData", "Local", "aidoctor")
+		return filepath.Join(home, "AppData", "Local", "fineprint")
 	}
 	if u := getenv("SUDO_USER"); u != "" && os.Geteuid() == 0 {
 		if h := sudoHome(u); h != "" {
 			home = h
 		}
 	} else if d := getenv("XDG_STATE_HOME"); d != "" {
-		return filepath.Join(d, "aidoctor")
+		return filepath.Join(d, "fineprint")
 	}
-	return filepath.Join(home, ".local", "state", "aidoctor")
+	return filepath.Join(home, ".local", "state", "fineprint")
 }
 
 func sudoHome(user string) string {

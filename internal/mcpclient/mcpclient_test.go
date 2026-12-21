@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
+	"github.com/threeum-cloud/fineprint/internal/mcpconf"
 )
 
-// When AIDOCTOR_FAKE_MCP is set, the test binary acts as a stdio MCP
+// When FINEPRINT_FAKE_MCP is set, the test binary acts as a stdio MCP
 // server. This lets the test start a real child process the way a client
 // would, on every OS, without other tools installed.
 func TestMain(m *testing.M) {
-	if os.Getenv("AIDOCTOR_FAKE_MCP") == "1" {
+	if os.Getenv("FINEPRINT_FAKE_MCP") == "1" {
 		fakeServer(os.Stdin, os.Stdout)
 		os.Exit(0)
 	}
@@ -58,7 +58,7 @@ func fakeServer(in io.Reader, out io.Writer) {
 
 func TestListToolsStdio(t *testing.T) {
 	exe, _ := os.Executable()
-	s := mcpconf.Server{Name: "fake", Transport: mcpconf.TransportStdio, Command: exe, Env: map[string]string{"AIDOCTOR_FAKE_MCP": "1", "FAKE_DESC": "List files."}}
+	s := mcpconf.Server{Name: "fake", Transport: mcpconf.TransportStdio, Command: exe, Env: map[string]string{"FINEPRINT_FAKE_MCP": "1", "FAKE_DESC": "List files."}}
 	tools, err := ListTools(context.Background(), s, "test", 10*time.Second)
 	if err != nil {
 		t.Fatal(err)

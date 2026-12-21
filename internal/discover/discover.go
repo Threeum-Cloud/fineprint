@@ -18,21 +18,21 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/hw"
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
-	rt "github.com/threeum-cloud/local-ai-doctor/internal/runtime"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/hw"
+	"github.com/threeum-cloud/fineprint/internal/mcpconf"
+	rt "github.com/threeum-cloud/fineprint/internal/runtime"
 )
 
 // Default ports per runtime.
 var defaultPorts = map[string][]int{
-	doctor.KindOllama:       {11434},
-	doctor.KindLlamaServer:  {8080},
-	doctor.KindLlamaRPC:     {50052},
-	doctor.KindLMStudio:     {1234},
-	doctor.KindVLLM:         {8000},
-	doctor.KindMLX:          {8080},
-	doctor.KindMCPInspector: {6274, 6277},
+	core.KindOllama:       {11434},
+	core.KindLlamaServer:  {8080},
+	core.KindLlamaRPC:     {50052},
+	core.KindLMStudio:     {1234},
+	core.KindVLLM:         {8000},
+	core.KindMLX:          {8080},
+	core.KindMCPInspector: {6274, 6277},
 }
 
 // Discoverer gathers the environment. Its function fields let tests
@@ -43,15 +43,15 @@ type Discoverer struct {
 	Home    string
 	Getenv  func(string) string
 	HTTP    *http.Client
-	Options doctor.Options
+	Options core.Options
 
-	ListProcesses func(ctx context.Context) ([]doctor.Process, error)
-	ListListeners func(ctx context.Context) ([]doctor.Listener, error)
+	ListProcesses func(ctx context.Context) ([]core.Process, error)
+	ListListeners func(ctx context.Context) ([]core.Listener, error)
 	DetectHW      func(ctx context.Context) hw.Info
 }
 
 // New returns a Discoverer for the current machine.
-func New(opts doctor.Options) (*Discoverer, error) {
+func New(opts core.Options) (*Discoverer, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
@@ -87,7 +87,7 @@ func LoopbackClient(timeout time.Duration) *http.Client {
 				addr = net.JoinHostPort(ip.String(), addr[strings.LastIndexByte(addr, ':')+1:])
 			}
 			if ip == nil || !ip.IsLoopback() {
-				return nil, errors.New("aidoctor only connects to loopback addresses for runtime checks")
+				return nil, errors.New("fineprint only connects to loopback addresses for runtime checks")
 			}
 			return dialer.DialContext(ctx, network, addr)
 		},
@@ -108,8 +108,8 @@ func LoopbackClient(timeout time.Duration) *http.Client {
 }
 
 // Run builds the Env.
-func (d *Discoverer) Run(ctx context.Context) (*doctor.Env, error) {
-	env := &doctor.Env{
+func (d *Discoverer) Run(ctx context.Context) (*core.Env, error) {
+	env := &core.Env{
 		OS:      d.OS,
 		Arch:    d.Arch,
 		Home:    d.Home,
@@ -122,7 +122,7 @@ func (d *Discoverer) Run(ctx context.Context) (*doctor.Env, error) {
 	lis, _ := d.ListListeners(ctx)
 	env.Processes = relevantProcesses(procs)
 	env.Listeners = lis
-	byPID := map[int32]*doctor.Process{}
+	byPID := map[int32]*core.Process{}
 	for i := range env.Processes {
 		byPID[env.Processes[i].PID] = &env.Processes[i]
 	}
@@ -145,30 +145,30 @@ func (d *Discoverer) Run(ctx context.Context) (*doctor.Env, error) {
 }
 
 // KindOfProcess classifies a process by name and command line.
-func KindOfProcess(p doctor.Process) string {
+func KindOfProcess(p core.Process) string {
 	name := strings.ToLower(strings.TrimSuffix(p.Name, ".exe"))
 	cmd := strings.ToLower(strings.Join(p.Cmdline, " "))
 	switch {
 	case name == "ollama" || name == "ollama app" || strings.HasPrefix(name, "ollama_llama_server"):
-		return doctor.KindOllama
+		return core.KindOllama
 	case name == "llama-server":
-		return doctor.KindLlamaServer
+		return core.KindLlamaServer
 	case name == "rpc-server" || name == "ggml-rpc-server" || name == "llama-rpc-server":
-		return doctor.KindLlamaRPC
+		return core.KindLlamaRPC
 	case name == "lm studio" || name == "lmstudio" || name == "lms" || strings.Contains(cmd, "lm studio.app") || strings.Contains(cmd, "lm-studio"):
-		return doctor.KindLMStudio
+		return core.KindLMStudio
 	case strings.Contains(cmd, "vllm serve") || strings.Contains(cmd, "vllm.entrypoints"):
-		return doctor.KindVLLM
+		return core.KindVLLM
 	case strings.Contains(cmd, "mlx_lm.server") || strings.Contains(cmd, "mlx_lm server") || strings.Contains(cmd, "mlx-lm.server"):
-		return doctor.KindMLX
+		return core.KindMLX
 	case strings.Contains(cmd, "@modelcontextprotocol/inspector") || strings.Contains(cmd, "mcp-inspector"):
-		return doctor.KindMCPInspector
+		return core.KindMCPInspector
 	}
 	return ""
 }
 
-func relevantProcesses(all []doctor.Process) []doctor.Process {
-	var out []doctor.Process
+func relevantProcesses(all []core.Process) []core.Process {
+	var out []core.Process
 	for _, p := range all {
 		if KindOfProcess(p) != "" {
 			out = append(out, p)
@@ -178,13 +178,13 @@ func relevantProcesses(all []doctor.Process) []doctor.Process {
 	return out
 }
 
-func (d *Discoverer) findRuntimes(ctx context.Context, env *doctor.Env, byPID map[int32]*doctor.Process) []*doctor.Runtime {
-	byKind := map[string]*doctor.Runtime{}
-	get := func(kind string) *doctor.Runtime {
+func (d *Discoverer) findRuntimes(ctx context.Context, env *core.Env, byPID map[int32]*core.Process) []*core.Runtime {
+	byKind := map[string]*core.Runtime{}
+	get := func(kind string) *core.Runtime {
 		if r, ok := byKind[kind]; ok {
 			return r
 		}
-		r := &doctor.Runtime{Kind: kind}
+		r := &core.Runtime{Kind: kind}
 		byKind[kind] = r
 		return r
 	}
@@ -209,7 +209,7 @@ func (d *Discoverer) findRuntimes(ctx context.Context, env *doctor.Env, byPID ma
 				continue
 			}
 			for _, port := range ports {
-				if l.Port == port && (kind != doctor.KindMLX) {
+				if l.Port == port && (kind != core.KindMLX) {
 					// an unclaimed socket on a default port is only attached
 					// if the endpoint answers like that runtime (checked below)
 					r := get(kind)
@@ -232,18 +232,18 @@ func (d *Discoverer) findRuntimes(ctx context.Context, env *doctor.Env, byPID ma
 	// unclaimed default-port sockets that don't answer as that runtime are
 	// dropped again
 	for kind, r := range byKind {
-		keepRPC := kind == doctor.KindLlamaRPC && len(r.Listeners) > 0
+		keepRPC := kind == core.KindLlamaRPC && len(r.Listeners) > 0
 		if r.Process == nil && !r.Reachable && !keepRPC {
 			delete(byKind, kind)
 		}
 	}
 	// 4. default ports with nothing found yet (for example Docker
 	// Desktop, which hides the owning process)
-	for _, kind := range []string{doctor.KindOllama, doctor.KindLMStudio, doctor.KindVLLM, doctor.KindLlamaServer} {
+	for _, kind := range []string{core.KindOllama, core.KindLMStudio, core.KindVLLM, core.KindLlamaServer} {
 		if _, ok := byKind[kind]; ok {
 			continue
 		}
-		r := &doctor.Runtime{Kind: kind}
+		r := &core.Runtime{Kind: kind}
 		d.probe(ctx, r, kind)
 		if r.Reachable {
 			byKind[kind] = r
@@ -260,19 +260,19 @@ func (d *Discoverer) findRuntimes(ctx context.Context, env *doctor.Env, byPID ma
 	}
 	// 6. installed but not running
 	for kind, dir := range map[string]string{
-		doctor.KindOllama:   filepath.Join(d.Home, ".ollama"),
-		doctor.KindLMStudio: filepath.Join(d.Home, ".lmstudio"),
+		core.KindOllama:   filepath.Join(d.Home, ".ollama"),
+		core.KindLMStudio: filepath.Join(d.Home, ".lmstudio"),
 	} {
 		if st, err := os.Stat(dir); err == nil && st.IsDir() {
 			get := byKind[kind]
 			if get == nil {
-				get = &doctor.Runtime{Kind: kind}
+				get = &core.Runtime{Kind: kind}
 				byKind[kind] = get
 			}
 			get.Installed = true
 		}
 	}
-	out := make([]*doctor.Runtime, 0, len(byKind))
+	out := make([]*core.Runtime, 0, len(byKind))
 	for _, r := range byKind {
 		out = append(out, r)
 	}
@@ -280,8 +280,8 @@ func (d *Discoverer) findRuntimes(ctx context.Context, env *doctor.Env, byPID ma
 	return out
 }
 
-func isServerProcess(kind string, p *doctor.Process) bool {
-	if kind == doctor.KindOllama {
+func isServerProcess(kind string, p *core.Process) bool {
+	if kind == core.KindOllama {
 		// prefer "ollama serve" over the menu-bar app or runners
 		for _, a := range p.Cmdline {
 			if a == "serve" {
@@ -292,7 +292,7 @@ func isServerProcess(kind string, p *doctor.Process) bool {
 	return false
 }
 
-func hasListener(ls []doctor.Listener, l doctor.Listener) bool {
+func hasListener(ls []core.Listener, l core.Listener) bool {
 	for _, x := range ls {
 		if x.IP == l.IP && x.Port == l.Port {
 			return true
@@ -303,7 +303,7 @@ func hasListener(ls []doctor.Listener, l doctor.Listener) bool {
 
 // candidatePorts lists loopback ports to probe for a runtime: its own
 // listening sockets first, then its defaults.
-func candidatePorts(r *doctor.Runtime, kind string) []int {
+func candidatePorts(r *core.Runtime, kind string) []int {
 	var ports []int
 	seen := map[int]bool{}
 	for _, l := range r.Listeners {
@@ -327,8 +327,8 @@ func candidatePorts(r *doctor.Runtime, kind string) []int {
 	return ports
 }
 
-func (d *Discoverer) probe(ctx context.Context, r *doctor.Runtime, kind string) {
-	if kind == doctor.KindLlamaRPC || kind == doctor.KindMCPInspector {
+func (d *Discoverer) probe(ctx context.Context, r *core.Runtime, kind string) {
+	if kind == core.KindLlamaRPC || kind == core.KindMCPInspector {
 		return // no HTTP API to identify; sockets and flags are enough
 	}
 	var lastErr error
@@ -352,9 +352,9 @@ func identify(ctx context.Context, c *rt.Client, kind string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	switch kind {
-	case doctor.KindOllama:
+	case core.KindOllama:
 		return c.OllamaVersion(ctx)
-	case doctor.KindLlamaServer:
+	case core.KindLlamaServer:
 		p, err := c.LlamaProps(ctx)
 		if err != nil {
 			return "", err
@@ -363,10 +363,10 @@ func identify(ctx context.Context, c *rt.Client, kind string) (string, error) {
 			return "", errors.New("not a llama.cpp server")
 		}
 		return p.Build(), nil
-	case doctor.KindLMStudio:
+	case core.KindLMStudio:
 		_, err := c.LMStudioModels(ctx)
 		return "", err
-	case doctor.KindVLLM:
+	case core.KindVLLM:
 		return c.VLLMVersion(ctx)
 	default:
 		_, err := c.Models(ctx)
@@ -376,19 +376,19 @@ func identify(ctx context.Context, c *rt.Client, kind string) (string, error) {
 
 // classify probes a user-supplied endpoint and works out which runtime it
 // is. Only loopback endpoints are accepted.
-func (d *Discoverer) classify(ctx context.Context, ep string) *doctor.Runtime {
+func (d *Discoverer) classify(ctx context.Context, ep string) *core.Runtime {
 	u, err := url.Parse(ep)
 	if err != nil || u.Host == "" {
 		return nil
 	}
 	base := u.Scheme + "://" + u.Host
 	c := rt.New(base, d.HTTP)
-	for _, kind := range []string{doctor.KindOllama, doctor.KindLlamaServer, doctor.KindVLLM, doctor.KindLMStudio, doctor.KindMLX} {
+	for _, kind := range []string{core.KindOllama, core.KindLlamaServer, core.KindVLLM, core.KindLMStudio, core.KindMLX} {
 		if v, err := identify(ctx, c, kind); err == nil {
-			return &doctor.Runtime{Kind: kind, Endpoint: base, Version: v, Reachable: true}
+			return &core.Runtime{Kind: kind, Endpoint: base, Version: v, Reachable: true}
 		}
 	}
-	return &doctor.Runtime{Kind: "unknown", Endpoint: base, Error: "did not answer like a known runtime"}
+	return &core.Runtime{Kind: "unknown", Endpoint: base, Error: "did not answer like a known runtime"}
 }
 
 // ollamaHostURL turns an OLLAMA_HOST value into a loopback probe URL. A

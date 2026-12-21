@@ -28,7 +28,7 @@ func TestEmbeddedSnapshotIsValid(t *testing.T) {
 			t.Errorf("%s has no mitigation", a.ID)
 		}
 		if len(a.Preconditions) == 0 {
-			t.Errorf("%s has no preconditions; Doctor only reports advisories whose preconditions it can check", a.ID)
+			t.Errorf("%s has no preconditions; Fineprint only reports advisories whose preconditions it can check", a.ID)
 		}
 	}
 }
@@ -75,7 +75,7 @@ func TestVersionStatus(t *testing.T) {
 func TestCacheMergesWithBuiltin(t *testing.T) {
 	base, _, _ := Load("")
 	p := filepath.Join(t.TempDir(), "advisories.json")
-	os.WriteFile(p, []byte(`{"schema":"aidoctor.advisories/v1","generated":"2099-01-01","advisories":[{"id":"X","runtime":"ollama","preconditions":["always"]}]}`), 0o600)
+	os.WriteFile(p, []byte(`{"schema":"fineprint.advisories/v1","generated":"2099-01-01","advisories":[{"id":"X","runtime":"ollama","preconditions":["always"]}]}`), 0o600)
 	s, src, err := Load(p)
 	if err != nil || !strings.HasPrefix(src, "built-in + update") {
 		t.Fatalf("src=%s err=%v", src, err)

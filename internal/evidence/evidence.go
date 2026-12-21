@@ -21,9 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/catalog"
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/hw"
+	"github.com/threeum-cloud/fineprint/internal/catalog"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/hw"
 )
 
 // Schema is the record format name.
@@ -31,8 +31,8 @@ const Schema = "evidence-record/v1"
 
 // Markers delimit the block in an issue body.
 const (
-	BeginMarker = "<!-- aidoctor:evidence-record/v1 -->"
-	EndPrefix   = "<!-- /aidoctor:evidence-record/v1 sha256:"
+	BeginMarker = "<!-- fineprint:evidence-record/v1 -->"
+	EndPrefix   = "<!-- /fineprint:evidence-record/v1 sha256:"
 )
 
 // Record is the allowlist. Do not add a field without updating
@@ -84,7 +84,7 @@ var (
 	knownOS   = map[string]bool{"linux": true, "darwin": true, "windows": true, "freebsd": true}
 	knownArch = map[string]bool{"amd64": true, "arm64": true, "386": true, "arm": true}
 	knownGPU  = map[string]bool{hw.VendorNVIDIA: true, hw.VendorAMD: true, hw.VendorApple: true, hw.VendorIntel: true, hw.VendorNone: true, hw.VendorUnknown: true}
-	knownKind = map[string]bool{doctor.KindOllama: true, doctor.KindLlamaServer: true, doctor.KindLlamaRPC: true, doctor.KindLMStudio: true, doctor.KindVLLM: true, doctor.KindMLX: true, doctor.KindMCPInspector: true}
+	knownKind = map[string]bool{core.KindOllama: true, core.KindLlamaServer: true, core.KindLlamaRPC: true, core.KindLMStudio: true, core.KindVLLM: true, core.KindMLX: true, core.KindMCPInspector: true}
 )
 
 func cleanVersion(v string) string {
@@ -103,13 +103,13 @@ func pick(set map[string]bool, v string) string {
 }
 
 // FromReport builds an issue record.
-func FromReport(rep *doctor.Report, h hw.Info, deep bool, now time.Time) Record {
+func FromReport(rep *core.Report, h hw.Info, deep bool, now time.Time) Record {
 	r := Record{
 		Schema:  Schema,
-		Tool:    Tool{Name: "aidoctor", Version: cleanVersion(rep.Tool.Version)},
+		Tool:    Tool{Name: "fineprint", Version: cleanVersion(rep.Tool.Version)},
 		Created: now.UTC().Format("2006-01-02"),
 		Kind:    "issue",
-		Method:  "aidoctor check",
+		Method:  "fineprint check",
 		Hardware: Hardware{
 			OS: pick(knownOS, h.OS), Arch: pick(knownArch, h.Arch), GPUVendor: pick(knownGPU, h.GPUVendor),
 			GPUMemory: hw.MemoryBucket(h.GPUMemoryBytes), RAM: hw.MemoryBucket(h.RAMBytes),
@@ -118,7 +118,7 @@ func FromReport(rep *doctor.Report, h hw.Info, deep bool, now time.Time) Record 
 		Findings: []FindingRef{},
 	}
 	if deep {
-		r.Method = "aidoctor check --deep"
+		r.Method = "fineprint check --deep"
 	}
 	seenRT := map[string]bool{}
 	for _, rt := range rep.Inventory.Runtimes {
@@ -141,11 +141,11 @@ func FromReport(rep *doctor.Report, h hw.Info, deep bool, now time.Time) Record 
 // findingRefs keeps non-working findings with catalog IDs, de-duplicated by
 // ID and severity (subjects are dropped: they can contain model names and
 // paths).
-func findingRefs(rep *doctor.Report) []FindingRef {
+func findingRefs(rep *core.Report) []FindingRef {
 	seen := map[string]bool{}
 	out := []FindingRef{}
 	for _, f := range rep.Findings {
-		if f.Severity == doctor.Working || f.Severity == doctor.NotChecked {
+		if f.Severity == core.Working || f.Severity == core.NotChecked {
 			continue
 		}
 		if !catalog.IsBuiltin(f.ID) {
@@ -171,9 +171,9 @@ func summarize(fs []FindingRef) string {
 	risky, att := 0, 0
 	for _, f := range fs {
 		switch f.Severity {
-		case string(doctor.Risky):
+		case string(core.Risky):
 			risky++
-		case string(doctor.Attention):
+		case string(core.Attention):
 			att++
 		}
 	}
@@ -185,8 +185,8 @@ func summarize(fs []FindingRef) string {
 
 // Confirm builds the re-run record that answers an earlier issue record:
 // each original finding is marked resolved or present.
-func Confirm(orig Record, rep *doctor.Report, h hw.Info, now time.Time) Record {
-	cur := FromReport(rep, h, orig.Method == "aidoctor check --deep", now)
+func Confirm(orig Record, rep *core.Report, h hw.Info, now time.Time) Record {
+	cur := FromReport(rep, h, orig.Method == "fineprint check --deep", now)
 	present := map[string]bool{}
 	for _, f := range cur.Findings {
 		present[f.ID] = true

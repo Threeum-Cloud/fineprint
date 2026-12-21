@@ -1,21 +1,21 @@
 #!/bin/sh
-# Install Local AI Doctor (aidoctor) on macOS or Linux.
+# Install Fineprint (fineprint) on macOS or Linux.
 #
-#   curl -fsSL https://raw.githubusercontent.com/threeum-cloud/local-ai-doctor/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.sh | sh
 #
 # Downloads the latest release for this OS and CPU, verifies its SHA-256
 # against the release's checksum file (and the checksum file's Sigstore
 # signature when cosign is installed), and installs the binary.
 #
 # Options (environment variables):
-#   AIDOCTOR_VERSION   version to install, e.g. 0.1.0 (default: latest)
-#   AIDOCTOR_BIN_DIR   install folder (default: /usr/local/bin as root, else ~/.local/bin)
+#   FINEPRINT_VERSION   version to install, e.g. 0.1.0 (default: latest)
+#   FINEPRINT_BIN_DIR   install folder (default: /usr/local/bin as root, else ~/.local/bin)
 set -eu
 
-REPO="threeum-cloud/local-ai-doctor"
+REPO="threeum-cloud/fineprint"
 
 say() { printf '%s\n' "$*"; }
-fail() { printf 'aidoctor install: %s\n' "$*" >&2; exit 1; }
+fail() { printf 'fineprint install: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "needs $1"; }
 
 need uname
@@ -42,7 +42,7 @@ case "$arch" in
   *) fail "unsupported CPU $arch" ;;
 esac
 
-version="${AIDOCTOR_VERSION:-}"
+version="${FINEPRINT_VERSION:-}"
 if [ -z "$version" ]; then
   version=$(fetch_stdout "https://api.github.com/repos/$REPO/releases/latest" |
     sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n 1)
@@ -50,20 +50,20 @@ if [ -z "$version" ]; then
 fi
 version=${version#v}
 
-if [ -n "${AIDOCTOR_BIN_DIR:-}" ]; then
-  bindir=$AIDOCTOR_BIN_DIR
+if [ -n "${FINEPRINT_BIN_DIR:-}" ]; then
+  bindir=$FINEPRINT_BIN_DIR
 elif [ "$(id -u)" = 0 ]; then
   bindir=/usr/local/bin
 else
   bindir="$HOME/.local/bin"
 fi
 
-archive="aidoctor_${version}_${os}_${arch}.tar.gz"
+archive="fineprint_${version}_${os}_${arch}.tar.gz"
 base="https://github.com/$REPO/releases/download/v$version"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
-say "Downloading aidoctor $version for $os/$arch"
+say "Downloading fineprint $version for $os/$arch"
 fetch "$base/$archive" "$tmp/$archive"
 fetch "$base/checksums.txt" "$tmp/checksums.txt"
 
@@ -87,14 +87,14 @@ fi
 [ "$expected" = "$actual" ] || fail "checksum mismatch for $archive"
 say "Checksum verified"
 
-tar -xzf "$tmp/$archive" -C "$tmp" aidoctor
+tar -xzf "$tmp/$archive" -C "$tmp" fineprint
 mkdir -p "$bindir"
-install -m 0755 "$tmp/aidoctor" "$bindir/aidoctor" 2>/dev/null || { cp "$tmp/aidoctor" "$bindir/aidoctor"; chmod 0755 "$bindir/aidoctor"; }
-say "Installed $bindir/aidoctor"
+install -m 0755 "$tmp/fineprint" "$bindir/fineprint" 2>/dev/null || { cp "$tmp/fineprint" "$bindir/fineprint"; chmod 0755 "$bindir/fineprint"; }
+say "Installed $bindir/fineprint"
 
 case ":$PATH:" in
   *":$bindir:"*) ;;
   *) say "Add $bindir to your PATH, for example: export PATH=\"$bindir:\$PATH\"" ;;
 esac
 say ""
-say "Next: run 'aidoctor' to check this computer, or 'aidoctor demo' to see an example report."
+say "Next: run 'fineprint' to check this computer, or 'fineprint demo' to see an example report."

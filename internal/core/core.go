@@ -1,11 +1,11 @@
-// Package doctor holds the core types shared by every check: findings,
+// Package core holds the core types shared by every check: findings,
 // severities, fixes and the report that a run produces.
 //
 // A check never prints anything and never changes the machine. It reads an
 // Env (a snapshot of what discovery found) and returns findings. Fixes are
 // described as data and only applied by the fix package after the user
 // confirms them.
-package doctor
+package core
 
 import (
 	"context"
@@ -85,7 +85,7 @@ func (f Finding) Key() string {
 	return f.ID + ":" + f.Subject
 }
 
-// Next is a suggested next step that Doctor does not perform itself.
+// Next is a suggested next step that Fineprint does not perform itself.
 type Next struct {
 	Label string `json:"label"`
 	// Command is a command the user can run, if any.
@@ -109,10 +109,10 @@ type Fix struct {
 	Restart string `json:"restart,omitempty"`
 }
 
-// Automatic reports whether `aidoctor fix` can apply this fix.
+// Automatic reports whether `fineprint fix` can apply this fix.
 func (f *Fix) Automatic() bool { return f != nil && len(f.Changes) > 0 }
 
-// ChangeKind enumerates the kinds of change Doctor knows how to back up and
+// ChangeKind enumerates the kinds of change Fineprint knows how to back up and
 // undo.
 type ChangeKind string
 
@@ -160,7 +160,7 @@ type Report struct {
 }
 
 // ReportSchema is the versioned schema name of Report.
-const ReportSchema = "aidoctor.report/v1"
+const ReportSchema = "fineprint.report/v1"
 
 // ToolInfo identifies the build that produced a report.
 type ToolInfo struct {

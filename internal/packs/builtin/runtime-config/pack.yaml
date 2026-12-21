@@ -1,8 +1,8 @@
-schema: aidoctor.pack/v1
+schema: fineprint.pack/v1
 name: runtime-config
 description: Settings that make local runtimes behave differently from what agent apps expect.
-maintainer: Local AI Doctor maintainers
-homepage: https://github.com/threeum-cloud/local-ai-doctor
+maintainer: Fineprint maintainers
+homepage: https://github.com/threeum-cloud/fineprint
 
 checks:
   - id: vllm-tool-choice
@@ -22,7 +22,7 @@ checks:
       why: >-
         Agent apps (coding agents, MCP clients) depend on structured tool calls.
       limits: >-
-        Doctor checks the flag, not whether the parser matches the model; `aidoctor --deep` tests a real tool call.
+        Fineprint checks the flag, not whether the parser matches the model; `fineprint --deep` tests a real tool call.
     fix:
       summary: Restart vLLM with tool calling turned on
       steps:
@@ -45,7 +45,7 @@ checks:
         Coding agents and RAG apps routinely send more than 8,192 tokens, so a small cap makes a capable
         model look unreliable.
       limits: >-
-        Only checks the flag. Without the flag vLLM uses the model's own limit, which Doctor does not flag.
+        Only checks the flag. Without the flag vLLM uses the model's own limit, which Fineprint does not flag.
     fix:
       summary: Raise --max-model-len
       steps:

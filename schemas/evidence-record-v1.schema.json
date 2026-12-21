@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/threeum-cloud/local-ai-doctor/schemas/evidence-record-v1.schema.json",
+  "$id": "https://github.com/threeum-cloud/fineprint/schemas/evidence-record-v1.schema.json",
   "title": "evidence-record/v1",
   "type": "object",
   "additionalProperties": false,
@@ -16,7 +16,7 @@
     },
     "created": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
     "kind": { "enum": ["issue", "confirm"] },
-    "method": { "enum": ["aidoctor check", "aidoctor check --deep"] },
+    "method": { "enum": ["fineprint check", "fineprint check --deep"] },
     "hardware": {
       "type": "object", "additionalProperties": false,
       "required": ["os", "arch", "gpu_vendor", "gpu_memory", "ram"],

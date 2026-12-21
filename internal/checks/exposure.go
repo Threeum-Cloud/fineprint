@@ -7,19 +7,19 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 // Exposure finds runtimes and the MCP Inspector listening on non-loopback
 // addresses (IPv4 and IPv6).
 type Exposure struct{}
 
-// Name implements doctor.Check.
+// Name implements core.Check.
 func (Exposure) Name() string { return "exposure" }
 
-// Run implements doctor.Check.
-func (Exposure) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
-	var out []doctor.Finding
+// Run implements core.Check.
+func (Exposure) Run(ctx context.Context, env *core.Env) []core.Finding {
+	var out []core.Finding
 	var local []string
 	for _, r := range env.Runtimes {
 		if !r.Running() {
@@ -27,20 +27,20 @@ func (Exposure) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		}
 		exposed := exposedListeners(r)
 		if len(exposed) == 0 {
-			local = append(local, doctor.RuntimeDisplayName(r.Kind))
+			local = append(local, core.RuntimeDisplayName(r.Kind))
 			continue
 		}
 		id := "exposure-01"
 		switch r.Kind {
-		case doctor.KindLlamaRPC:
+		case core.KindLlamaRPC:
 			id = "exposure-02"
-		case doctor.KindMCPInspector:
+		case core.KindMCPInspector:
 			id = "exposure-03"
 		}
-		sev := doctor.Risky
+		sev := core.Risky
 		auth := hasAPIKey(r)
 		f := finding(id, sev, r.Kind)
-		name := doctor.RuntimeDisplayName(r.Kind)
+		name := core.RuntimeDisplayName(r.Kind)
 		f.Title = name + " is reachable from your whole network"
 		if !anyWildcard(exposed) {
 			f.Title = name + " is reachable from other devices"
@@ -49,7 +49,7 @@ func (Exposure) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 			f.Evidence = append(f.Evidence, "listening on "+l.Addr()+describeProc(l))
 		}
 		if auth {
-			f.Severity = doctor.Attention
+			f.Severity = core.Attention
 			f.Title += " (protected by an API key)"
 			f.Evidence = append(f.Evidence, "started with --api-key")
 		}
@@ -57,7 +57,7 @@ func (Exposure) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		out = append(out, f)
 	}
 	if len(local) > 0 {
-		f := finding("exposure-ok", doctor.Working, "")
+		f := finding("exposure-ok", core.Working, "")
 		if len(out) > 0 {
 			f.Title = "Other local AI servers only accept local connections"
 		}
@@ -67,8 +67,8 @@ func (Exposure) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	return out
 }
 
-func exposedListeners(r *doctor.Runtime) []doctor.Listener {
-	var out []doctor.Listener
+func exposedListeners(r *core.Runtime) []core.Listener {
+	var out []core.Listener
 	for _, l := range r.Listeners {
 		if !l.Loopback() && net.ParseIP(l.IP) != nil {
 			out = append(out, l)
@@ -84,7 +84,7 @@ func exposedListeners(r *doctor.Runtime) []doctor.Listener {
 					if len(r.Listeners) > 0 {
 						port = r.Listeners[0].Port
 					}
-					out = append(out, doctor.Listener{IP: ip.String(), Port: port})
+					out = append(out, core.Listener{IP: ip.String(), Port: port})
 				}
 			}
 		}
@@ -93,7 +93,7 @@ func exposedListeners(r *doctor.Runtime) []doctor.Listener {
 	return out
 }
 
-func anyWildcard(ls []doctor.Listener) bool {
+func anyWildcard(ls []core.Listener) bool {
 	for _, l := range ls {
 		if l.Wildcard() {
 			return true
@@ -102,14 +102,14 @@ func anyWildcard(ls []doctor.Listener) bool {
 	return false
 }
 
-func describeProc(l doctor.Listener) string {
+func describeProc(l core.Listener) string {
 	if l.Process == "" {
 		return ""
 	}
 	return " (" + l.Process + ")"
 }
 
-func hasAPIKey(r *doctor.Runtime) bool {
+func hasAPIKey(r *core.Runtime) bool {
 	if r.Process == nil {
 		return false
 	}
@@ -120,9 +120,9 @@ func hasAPIKey(r *doctor.Runtime) bool {
 	return ok
 }
 
-func exposureFix(env *doctor.Env, r *doctor.Runtime) *doctor.Fix {
+func exposureFix(env *core.Env, r *core.Runtime) *core.Fix {
 	switch r.Kind {
-	case doctor.KindOllama:
+	case core.KindOllama:
 		port := "11434"
 		for _, l := range r.Listeners {
 			if l.Port != 0 {
@@ -130,17 +130,17 @@ func exposureFix(env *doctor.Env, r *doctor.Runtime) *doctor.Fix {
 				break
 			}
 		}
-		return ollamaEnvFix(env, "OLLAMA_HOST", "127.0.0.1:"+port, "Bind Ollama to 127.0.0.1", "aidoctor-host.conf")
-	case doctor.KindLlamaServer:
-		return &doctor.Fix{Summary: "Restart llama-server with --host 127.0.0.1", Manual: []string{"Stop llama-server and start it again with `--host 127.0.0.1` (the default). Add `--api-key` if other machines must reach it."}}
-	case doctor.KindLlamaRPC:
-		return &doctor.Fix{Summary: "Restart rpc-server on 127.0.0.1", Manual: []string{"Stop rpc-server and start it again without `-H` (it binds to 127.0.0.1 by default).", "Reach it from other machines through an SSH tunnel: `ssh -N -L 50052:127.0.0.1:50052 user@worker`."}}
-	case doctor.KindLMStudio:
-		return &doctor.Fix{Summary: "Turn off serving on the local network", Manual: []string{"In LM Studio open the Developer tab, Server Settings, and turn off \"Serve on Local Network\"."}}
-	case doctor.KindVLLM:
-		return &doctor.Fix{Summary: "Restart vLLM with --host 127.0.0.1", Manual: []string{"Start vLLM with `--host 127.0.0.1`, and add `--api-key` if it must be reachable from other machines."}}
-	case doctor.KindMCPInspector:
-		return &doctor.Fix{Summary: "Run the Inspector on localhost", Manual: []string{"Restart the MCP Inspector without HOST=0.0.0.0 and keep its session token on."}}
+		return ollamaEnvFix(env, "OLLAMA_HOST", "127.0.0.1:"+port, "Bind Ollama to 127.0.0.1", "fineprint-host.conf")
+	case core.KindLlamaServer:
+		return &core.Fix{Summary: "Restart llama-server with --host 127.0.0.1", Manual: []string{"Stop llama-server and start it again with `--host 127.0.0.1` (the default). Add `--api-key` if other machines must reach it."}}
+	case core.KindLlamaRPC:
+		return &core.Fix{Summary: "Restart rpc-server on 127.0.0.1", Manual: []string{"Stop rpc-server and start it again without `-H` (it binds to 127.0.0.1 by default).", "Reach it from other machines through an SSH tunnel: `ssh -N -L 50052:127.0.0.1:50052 user@worker`."}}
+	case core.KindLMStudio:
+		return &core.Fix{Summary: "Turn off serving on the local network", Manual: []string{"In LM Studio open the Developer tab, Server Settings, and turn off \"Serve on Local Network\"."}}
+	case core.KindVLLM:
+		return &core.Fix{Summary: "Restart vLLM with --host 127.0.0.1", Manual: []string{"Start vLLM with `--host 127.0.0.1`, and add `--api-key` if it must be reachable from other machines."}}
+	case core.KindMCPInspector:
+		return &core.Fix{Summary: "Run the Inspector on localhost", Manual: []string{"Restart the MCP Inspector without HOST=0.0.0.0 and keep its session token on."}}
 	}
-	return &doctor.Fix{Summary: "Bind the server to 127.0.0.1", Manual: []string{"Restart the server so it listens on 127.0.0.1 only."}}
+	return &core.Fix{Summary: "Bind the server to 127.0.0.1", Manual: []string{"Restart the server so it listens on 127.0.0.1 only."}}
 }

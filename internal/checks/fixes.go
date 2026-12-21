@@ -4,10 +4,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
-// SystemdDirs are where Doctor looks for an Ollama systemd unit and writes
+// SystemdDirs are where Fineprint looks for an Ollama systemd unit and writes
 // drop-ins. Tests point them at a temporary folder.
 var (
 	SystemdUnitDirs  = []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"}
@@ -24,9 +24,9 @@ var (
 //   - Windows app: a user environment variable, then quit and reopen
 //     Ollama from the Start menu.
 //
-// Every change is backed up and undone by `aidoctor undo`.
-func ollamaEnvFix(env *doctor.Env, name, value, summary, dropIn string) *doctor.Fix {
-	fix := &doctor.Fix{Summary: summary}
+// Every change is backed up and undone by `fineprint undo`.
+func ollamaEnvFix(env *core.Env, name, value, summary, dropIn string) *core.Fix {
+	fix := &core.Fix{Summary: summary}
 	manualShell := "If you start Ollama yourself with `ollama serve`, start it as `" + name + "=" + value + " ollama serve` instead."
 	switch env.OS {
 	case "linux":
@@ -34,18 +34,18 @@ func ollamaEnvFix(env *doctor.Env, name, value, summary, dropIn string) *doctor.
 			path := filepath.Join(SystemdDropInDir, dropIn)
 			fix.RequiresAdmin = true
 			fix.Restart = "the ollama service"
-			fix.Changes = []doctor.Change{
+			fix.Changes = []core.Change{
 				{
-					Kind: doctor.WriteFile, Path: path, Mode: 0o644,
-					Content:  "# Written by Local AI Doctor. Remove with `aidoctor undo`.\n[Service]\nEnvironment=\"" + name + "=" + value + "\"\n",
+					Kind: core.WriteFile, Path: path, Mode: 0o644,
+					Content:  "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"" + name + "=" + value + "\"\n",
 					Describe: "Write " + path + " setting " + name + "=" + value,
 				},
 				{
-					Kind: doctor.RunCommand, Args: []string{"systemctl", "daemon-reload"}, UndoArgs: []string{"systemctl", "daemon-reload"},
+					Kind: core.RunCommand, Args: []string{"systemctl", "daemon-reload"}, UndoArgs: []string{"systemctl", "daemon-reload"},
 					Describe: "Reload systemd",
 				},
 				{
-					Kind: doctor.RunCommand, Args: []string{"systemctl", "restart", "ollama"}, UndoArgs: []string{"systemctl", "restart", "ollama"},
+					Kind: core.RunCommand, Args: []string{"systemctl", "restart", "ollama"}, UndoArgs: []string{"systemctl", "restart", "ollama"},
 					Describe: "Restart the ollama service",
 				},
 			}
@@ -55,15 +55,15 @@ func ollamaEnvFix(env *doctor.Env, name, value, summary, dropIn string) *doctor.
 		fix.Manual = []string{manualShell}
 	case "darwin":
 		fix.Restart = "Ollama (quit it from the menu bar and open it again)"
-		fix.Changes = []doctor.Change{{
-			Kind: doctor.SetUserEnv, Name: name, Value: value,
+		fix.Changes = []core.Change{{
+			Kind: core.SetUserEnv, Name: name, Value: value,
 			Describe: "Run `launchctl setenv " + name + " " + value + "` so the Ollama app picks it up",
 		}}
 		fix.Manual = []string{"Quit Ollama from the menu bar and open it again.", manualShell}
 	case "windows":
 		fix.Restart = "Ollama (quit it from the taskbar and start it again)"
-		fix.Changes = []doctor.Change{{
-			Kind: doctor.SetUserEnv, Name: name, Value: value,
+		fix.Changes = []core.Change{{
+			Kind: core.SetUserEnv, Name: name, Value: value,
 			Describe: "Set the user environment variable " + name + "=" + value,
 		}}
 		fix.Manual = []string{"Quit Ollama from the taskbar and start it again from the Start menu.", manualShell}

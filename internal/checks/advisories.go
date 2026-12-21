@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/advisory"
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/advisory"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
-// AdvisoryCache is the path of the snapshot written by `aidoctor update`.
+// AdvisoryCache is the path of the snapshot written by `fineprint update`.
 // The CLI sets it; empty means "built-in snapshot only".
 var AdvisoryCache string
 
@@ -20,19 +20,19 @@ var AdvisoryCache string
 // (for example the server is reachable from the network).
 type Advisories struct{}
 
-// Name implements doctor.Check.
+// Name implements core.Check.
 func (Advisories) Name() string { return "advisories" }
 
-// Run implements doctor.Check.
-func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
+// Run implements core.Check.
+func (Advisories) Run(ctx context.Context, env *core.Env) []core.Finding {
 	snap, _, err := advisory.Load(AdvisoryCache)
 	if err != nil {
-		f := finding("adv-ok", doctor.NotChecked, "")
+		f := finding("adv-ok", core.NotChecked, "")
 		f.Title = "Security advisories were not checked"
 		f.Evidence = []string{err.Error()}
-		return []doctor.Finding{f}
+		return []core.Finding{f}
 	}
-	var out []doctor.Finding
+	var out []core.Finding
 	for _, r := range env.Runtimes {
 		if !r.Running() {
 			continue
@@ -42,7 +42,7 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 			continue
 		}
 		version := r.Version
-		if version == "" && r.Kind == doctor.KindLlamaRPC {
+		if version == "" && r.Kind == core.KindLlamaRPC {
 			version = siblingLlamaBuild(env, r)
 		}
 		var noFix, withFix []advisory.Advisory
@@ -66,11 +66,11 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 				noFix = append(noFix, a)
 			}
 		}
-		sev := doctor.Attention
+		sev := core.Attention
 		if exposedAny {
-			sev = doctor.Risky
+			sev = core.Risky
 		}
-		name := doctor.RuntimeDisplayName(r.Kind)
+		name := core.RuntimeDisplayName(r.Kind)
 		verText := version
 		if verText == "" {
 			verText = "unknown version"
@@ -85,7 +85,7 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 				f.Refs = append(f.Refs, a.Sources...)
 			}
 			f.Detail = noFix[0].FixNote
-			f.Fix = &doctor.Fix{Summary: "Apply the mitigation (there is no fixed release to upgrade to)", Manual: uniqueMitigations(noFix)}
+			f.Fix = &core.Fix{Summary: "Apply the mitigation (there is no fixed release to upgrade to)", Manual: uniqueMitigations(noFix)}
 			if !exposedAny {
 				f.Evidence = append(f.Evidence, "not reachable from the network, so only programs on this computer can reach it")
 			}
@@ -110,14 +110,14 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 				f.Refs = append(f.Refs, append([]string{a.ID}, a.Aliases...)...)
 				f.Refs = append(f.Refs, a.Sources...)
 			}
-			f.Fix = &doctor.Fix{Summary: "Upgrade to " + target + " or later", Manual: []string{"Upgrade " + name + " to " + target + " or later, then re-run aidoctor."}}
+			f.Fix = &core.Fix{Summary: "Upgrade to " + target + " or later", Manual: []string{"Upgrade " + name + " to " + target + " or later, then re-run fineprint."}}
 			if version == "" {
-				f.Fix.Manual = append(f.Fix.Manual, "Doctor could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime's About screen.")
+				f.Fix.Manual = append(f.Fix.Manual, "Fineprint could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime's About screen.")
 			}
 			out = append(out, f)
 		}
 		if len(noFix) == 0 && len(withFix) == 0 {
-			f := finding("adv-ok", doctor.Working, r.Kind)
+			f := finding("adv-ok", core.Working, r.Kind)
 			f.Title = "Known advisories for " + name + " do not apply"
 			f.Evidence = notApplying
 			out = append(out, f)
@@ -126,7 +126,7 @@ func (Advisories) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	return out
 }
 
-func preconditionsMet(r *doctor.Runtime, conds []string) bool {
+func preconditionsMet(r *core.Runtime, conds []string) bool {
 	for _, c := range conds {
 		if !conditionMet(r, c) {
 			return false
@@ -135,7 +135,7 @@ func preconditionsMet(r *doctor.Runtime, conds []string) bool {
 	return true
 }
 
-func exposureMet(r *doctor.Runtime, conds []string) bool {
+func exposureMet(r *core.Runtime, conds []string) bool {
 	for _, c := range conds {
 		if conditionMet(r, c) {
 			return true
@@ -144,10 +144,10 @@ func exposureMet(r *doctor.Runtime, conds []string) bool {
 	return false
 }
 
-func conditionMet(r *doctor.Runtime, c string) bool {
+func conditionMet(r *core.Runtime, c string) bool {
 	switch c {
 	case "rpc_running":
-		return r.Kind == doctor.KindLlamaRPC && r.Running()
+		return r.Kind == core.KindLlamaRPC && r.Running()
 	case "runtime_running":
 		return r.Running()
 	case "rpc_reachable_from_network", "server_reachable_from_network", "nonloopback_bind":
@@ -185,7 +185,7 @@ func describeConds(conds []string) string {
 	return strings.Join(parts, " and ")
 }
 
-func conditionEvidence(r *doctor.Runtime) string {
+func conditionEvidence(r *core.Runtime) string {
 	var parts []string
 	if ex := exposedListeners(r); len(ex) > 0 {
 		parts = append(parts, "listening on "+ex[0].Addr())
@@ -222,11 +222,11 @@ func uniqueMitigations(advs []advisory.Advisory) []string {
 
 // siblingLlamaBuild returns the build of a running llama-server installed
 // in the same folder as rpc-server, since both come from one release.
-func siblingLlamaBuild(env *doctor.Env, rpc *doctor.Runtime) string {
+func siblingLlamaBuild(env *core.Env, rpc *core.Runtime) string {
 	if rpc.Process == nil || rpc.Process.Exe == "" {
 		return ""
 	}
-	for _, r := range env.RuntimesOf(doctor.KindLlamaServer) {
+	for _, r := range env.RuntimesOf(core.KindLlamaServer) {
 		if r.Process != nil && r.Process.Exe != "" && r.Version != "" &&
 			filepath.Dir(r.Process.Exe) == filepath.Dir(rpc.Process.Exe) {
 			return r.Version

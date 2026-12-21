@@ -11,22 +11,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/gguf"
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
-	"github.com/threeum-cloud/local-ai-doctor/internal/upnp"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/gguf"
+	"github.com/threeum-cloud/fineprint/internal/mcpconf"
+	"github.com/threeum-cloud/fineprint/internal/upnp"
 )
 
-func newEnv(t *testing.T) *doctor.Env {
+func newEnv(t *testing.T) *core.Env {
 	t.Helper()
-	return &doctor.Env{
+	return &core.Env{
 		OS: "linux", Arch: "amd64", Home: t.TempDir(), StateDir: t.TempDir(),
 		HTTP: http.DefaultClient, Now: func() time.Time { return time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC) },
 		Getenv: func(string) string { return "" },
 	}
 }
 
-func ids(fs []doctor.Finding) []string {
+func ids(fs []core.Finding) []string {
 	var out []string
 	for _, f := range fs {
 		out = append(out, f.ID+"/"+string(f.Severity))
@@ -34,7 +34,7 @@ func ids(fs []doctor.Finding) []string {
 	return out
 }
 
-func only(t *testing.T, fs []doctor.Finding, want ...string) {
+func only(t *testing.T, fs []core.Finding, want ...string) {
 	t.Helper()
 	got := ids(fs)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -42,7 +42,7 @@ func only(t *testing.T, fs []doctor.Finding, want ...string) {
 	}
 }
 
-func dump(fs []doctor.Finding) string {
+func dump(fs []core.Finding) string {
 	b, _ := json.MarshalIndent(fs, "", "  ")
 	return string(b)
 }
@@ -87,11 +87,11 @@ func fakeOllama(t *testing.T, ctxLen, trained int, size, vram int64) *httptest.S
 
 func TestExposure(t *testing.T) {
 	env := newEnv(t)
-	env.Runtimes = []*doctor.Runtime{
-		{Kind: doctor.KindOllama, Reachable: true, Listeners: []doctor.Listener{{IP: "0.0.0.0", Port: 11434}}},
-		{Kind: doctor.KindVLLM, Reachable: true, Process: &doctor.Process{Cmdline: []string{"vllm", "serve", "--host", "::", "--api-key", "x"}}, Listeners: []doctor.Listener{{IP: "::", Port: 8000}}},
-		{Kind: doctor.KindLMStudio, Reachable: true, Listeners: []doctor.Listener{{IP: "127.0.0.1", Port: 1234}}},
-		{Kind: doctor.KindLlamaServer, Installed: true}, // not running: ignored
+	env.Runtimes = []*core.Runtime{
+		{Kind: core.KindOllama, Reachable: true, Listeners: []core.Listener{{IP: "0.0.0.0", Port: 11434}}},
+		{Kind: core.KindVLLM, Reachable: true, Process: &core.Process{Cmdline: []string{"vllm", "serve", "--host", "::", "--api-key", "x"}}, Listeners: []core.Listener{{IP: "::", Port: 8000}}},
+		{Kind: core.KindLMStudio, Reachable: true, Listeners: []core.Listener{{IP: "127.0.0.1", Port: 1234}}},
+		{Kind: core.KindLlamaServer, Installed: true}, // not running: ignored
 	}
 	fs := Exposure{}.Run(context.Background(), env)
 	only(t, fs, "exposure-01/risky", "exposure-01/attention", "exposure-ok/working")
@@ -105,7 +105,7 @@ func TestExposure(t *testing.T) {
 
 func TestExposureFromHostFlag(t *testing.T) {
 	env := newEnv(t)
-	env.Runtimes = []*doctor.Runtime{{Kind: doctor.KindLlamaRPC, Process: &doctor.Process{Cmdline: []string{"rpc-server", "-H", "0.0.0.0"}}}}
+	env.Runtimes = []*core.Runtime{{Kind: core.KindLlamaRPC, Process: &core.Process{Cmdline: []string{"rpc-server", "-H", "0.0.0.0"}}}}
 	only(t, Exposure{}.Run(context.Background(), env), "exposure-02/risky")
 }
 
@@ -113,7 +113,7 @@ func TestAdvisoriesNeedPreconditions(t *testing.T) {
 	env := newEnv(t)
 	// llama-server on loopback without the sleep or slot flags: the sleep
 	// and slot advisories do not apply.
-	env.Runtimes = []*doctor.Runtime{{Kind: doctor.KindLlamaServer, Version: "b13000", Process: &doctor.Process{Cmdline: []string{"llama-server", "-m", "x.gguf"}}, Listeners: []doctor.Listener{{IP: "127.0.0.1", Port: 8080}}}}
+	env.Runtimes = []*core.Runtime{{Kind: core.KindLlamaServer, Version: "b13000", Process: &core.Process{Cmdline: []string{"llama-server", "-m", "x.gguf"}}, Listeners: []core.Listener{{IP: "127.0.0.1", Port: 8080}}}}
 	only(t, Advisories{}.Run(context.Background(), env), "adv-ok/working")
 
 	// With --sleep-idle-seconds on loopback: affected, not risky.
@@ -128,9 +128,9 @@ func TestAdvisoriesNeedPreconditions(t *testing.T) {
 
 func TestAdvisoriesVersionRanges(t *testing.T) {
 	env := newEnv(t)
-	rpc := &doctor.Runtime{Kind: doctor.KindLlamaRPC, Process: &doctor.Process{Name: "rpc-server", Exe: "/opt/llama/bin/rpc-server"}, Listeners: []doctor.Listener{{IP: "127.0.0.1", Port: 50052}}}
-	srv := &doctor.Runtime{Kind: doctor.KindLlamaServer, Version: "b12700", Process: &doctor.Process{Name: "llama-server", Exe: "/opt/llama/bin/llama-server"}, Listeners: []doctor.Listener{{IP: "127.0.0.1", Port: 8080}}}
-	env.Runtimes = []*doctor.Runtime{rpc, srv}
+	rpc := &core.Runtime{Kind: core.KindLlamaRPC, Process: &core.Process{Name: "rpc-server", Exe: "/opt/llama/bin/rpc-server"}, Listeners: []core.Listener{{IP: "127.0.0.1", Port: 50052}}}
+	srv := &core.Runtime{Kind: core.KindLlamaServer, Version: "b12700", Process: &core.Process{Name: "llama-server", Exe: "/opt/llama/bin/llama-server"}, Listeners: []core.Listener{{IP: "127.0.0.1", Port: 8080}}}
+	env.Runtimes = []*core.Runtime{rpc, srv}
 	fs := Advisories{}.Run(context.Background(), env)
 	// rpc-server takes b12700 from the llama-server in the same folder:
 	// past every fixed advisory, still inside the two with no fix.
@@ -143,7 +143,7 @@ func TestAdvisoriesVersionRanges(t *testing.T) {
 func TestTruncationOllama(t *testing.T) {
 	s := fakeOllama(t, 4096, 40960, 1, 1)
 	env := newEnv(t)
-	env.Runtimes = []*doctor.Runtime{{Kind: doctor.KindOllama, Endpoint: s.URL, Reachable: true}}
+	env.Runtimes = []*core.Runtime{{Kind: core.KindOllama, Endpoint: s.URL, Reachable: true}}
 	fs := Truncation{}.Run(context.Background(), env)
 	only(t, fs, "trunc-01/attention")
 	if !strings.Contains(fs[0].Evidence[0], "4,096") || !strings.Contains(fs[0].Evidence[0], "40,960") {
@@ -159,7 +159,7 @@ func TestNeedleConfirmsTruncation(t *testing.T) {
 	s := fakeOllama(t, 4096, 40960, 1, 1)
 	env := newEnv(t)
 	env.Options.Deep = true
-	env.Runtimes = []*doctor.Runtime{{Kind: doctor.KindOllama, Endpoint: s.URL, Reachable: true}}
+	env.Runtimes = []*core.Runtime{{Kind: core.KindOllama, Endpoint: s.URL, Reachable: true}}
 	fs := Truncation{}.Run(context.Background(), env)
 	only(t, fs, "trunc-02/attention")
 
@@ -180,7 +180,7 @@ func TestLlamaServerTruncation(t *testing.T) {
 	}))
 	defer s.Close()
 	env := newEnv(t)
-	env.Runtimes = []*doctor.Runtime{{Kind: doctor.KindLlamaServer, Endpoint: s.URL, Reachable: true}}
+	env.Runtimes = []*core.Runtime{{Kind: core.KindLlamaServer, Endpoint: s.URL, Reachable: true}}
 	fs := Truncation{}.Run(context.Background(), env)
 	only(t, fs, "trunc-01/attention")
 	if !strings.Contains(fs[0].Fix.Summary, "-c 65536") {
@@ -191,7 +191,7 @@ func TestLlamaServerTruncation(t *testing.T) {
 func TestSpill(t *testing.T) {
 	s := fakeOllama(t, 8192, 8192, 10_000_000_000, 6_200_000_000)
 	env := newEnv(t)
-	env.Runtimes = []*doctor.Runtime{{Kind: doctor.KindOllama, Endpoint: s.URL, Reachable: true}}
+	env.Runtimes = []*core.Runtime{{Kind: core.KindOllama, Endpoint: s.URL, Reachable: true}}
 	fs := Spill{}.Run(context.Background(), env)
 	only(t, fs, "spill-01/attention")
 	if !strings.Contains(fs[0].Title, "38%") {
@@ -221,7 +221,7 @@ func TestProvenance(t *testing.T) {
 	trailing := write("trailing.gguf", &gguf.Builder{KV: base, Tensors: []gguf.Tensor{{Name: "a", Dims: []uint64{32}, Type: 8}}, Trailing: []byte("x")})
 	notGGUF := filepath.Join(env.Home, "blob")
 	os.WriteFile(notGGUF, []byte("{}"), 0o644)
-	env.Models = []doctor.Model{{Name: "clean", Path: clean}, {Name: "trailing", Path: trailing}, {Name: "blob", Path: notGGUF}}
+	env.Models = []core.Model{{Name: "clean", Path: clean}, {Name: "trailing", Path: trailing}, {Name: "blob", Path: notGGUF}}
 	only(t, Provenance{}.Run(context.Background(), env), "prov-01/attention", "prov-ok/working")
 }
 
@@ -305,7 +305,7 @@ func TestSecretValueChangeIsNotDrift(t *testing.T) {
 func TestAgentToolCall(t *testing.T) {
 	s := fakeOllama(t, 8192, 8192, 1, 1)
 	env := newEnv(t)
-	env.Runtimes = []*doctor.Runtime{{Kind: doctor.KindOllama, Endpoint: s.URL, Reachable: true}}
+	env.Runtimes = []*core.Runtime{{Kind: core.KindOllama, Endpoint: s.URL, Reachable: true}}
 	if fs := (Agent{}).Run(context.Background(), env); len(fs) != 0 {
 		t.Fatal("agent check must not run without --deep")
 	}
@@ -315,14 +315,14 @@ func TestAgentToolCall(t *testing.T) {
 
 func TestRuntimesNotAnswering(t *testing.T) {
 	env := newEnv(t)
-	env.Runtimes = []*doctor.Runtime{{Kind: doctor.KindOllama, Process: &doctor.Process{Name: "ollama"}, Error: "connection refused"}}
+	env.Runtimes = []*core.Runtime{{Kind: core.KindOllama, Process: &core.Process{Name: "ollama"}, Error: "connection refused"}}
 	only(t, Runtimes{}.Run(context.Background(), env), "rt-01/not_checked")
 }
 
 func TestEveryFindingIDIsInTheCatalog(t *testing.T) {
 	// Every ID a check can emit must be explainable.
 	for _, id := range []string{"exposure-01", "exposure-02", "exposure-03", "exposure-ok", "trunc-01", "trunc-02", "trunc-ok", "spill-01", "spill-ok", "adv-01", "adv-02", "adv-ok", "prov-01", "prov-02", "prov-03", "prov-04", "prov-ok", "secret-01", "secret-02", "secret-03", "secret-ok", "mcp-01", "mcp-02", "mcp-03", "mcp-ok", "agent-01", "agent-ok", "rt-01", "cfg-01", "exposure-04", "router-ok"} {
-		f := finding(id, doctor.Working, "")
+		f := finding(id, core.Working, "")
 		if f.Check == "" || f.Title == "" {
 			t.Errorf("%s missing from catalog", id)
 		}

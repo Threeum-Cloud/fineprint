@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 type fakeExec struct {
@@ -41,12 +41,12 @@ func engine(t *testing.T, osName string, fe *fakeExec) *Engine {
 
 func TestWriteFileFixAndUndo(t *testing.T) {
 	dir := t.TempDir()
-	newFile := filepath.Join(dir, "ollama.service.d", "aidoctor-host.conf")
+	newFile := filepath.Join(dir, "ollama.service.d", "fineprint-host.conf")
 	fe := &fakeExec{env: map[string]string{}}
 	e := engine(t, "linux", fe)
-	f := doctor.Finding{ID: "exposure-01", Subject: "ollama", Fix: &doctor.Fix{Changes: []doctor.Change{
-		{Kind: doctor.WriteFile, Path: newFile, Content: "[Service]\n", Mode: 0o644},
-		{Kind: doctor.RunCommand, Args: []string{"systemctl", "daemon-reload"}, UndoArgs: []string{"systemctl", "daemon-reload"}},
+	f := core.Finding{ID: "exposure-01", Subject: "ollama", Fix: &core.Fix{Changes: []core.Change{
+		{Kind: core.WriteFile, Path: newFile, Content: "[Service]\n", Mode: 0o644},
+		{Kind: core.RunCommand, Args: []string{"systemctl", "daemon-reload"}, UndoArgs: []string{"systemctl", "daemon-reload"}},
 	}}}
 	rec, err := e.Apply(f)
 	if err != nil {
@@ -76,7 +76,7 @@ func TestRedactFixRestoresExactBytes(t *testing.T) {
 	orig := "ls\nexport GITHUB_TOKEN=" + key + "\ncd ~\n"
 	os.WriteFile(p, []byte(orig), 0o600)
 	e := engine(t, "linux", &fakeExec{env: map[string]string{}})
-	_, err := e.Apply(doctor.Finding{ID: "secret-02", Subject: p, Fix: &doctor.Fix{Changes: []doctor.Change{{Kind: doctor.RedactSecrets, Path: p}}}})
+	_, err := e.Apply(core.Finding{ID: "secret-02", Subject: p, Fix: &core.Fix{Changes: []core.Change{{Kind: core.RedactSecrets, Path: p}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestRedactFixRestoresExactBytes(t *testing.T) {
 func TestUserEnvRestoresPreviousValue(t *testing.T) {
 	fe := &fakeExec{env: map[string]string{"OLLAMA_HOST": "0.0.0.0"}}
 	e := engine(t, "darwin", fe)
-	_, err := e.Apply(doctor.Finding{ID: "exposure-01", Fix: &doctor.Fix{Changes: []doctor.Change{{Kind: doctor.SetUserEnv, Name: "OLLAMA_HOST", Value: "127.0.0.1:11434"}}}})
+	_, err := e.Apply(core.Finding{ID: "exposure-01", Fix: &core.Fix{Changes: []core.Change{{Kind: core.SetUserEnv, Name: "OLLAMA_HOST", Value: "127.0.0.1:11434"}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,9 +120,9 @@ func TestFailedStepRollsBack(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "x.conf")
 	fe := &fakeExec{env: map[string]string{}, fail: "systemctl restart"}
 	e := engine(t, "linux", fe)
-	_, err := e.Apply(doctor.Finding{ID: "exposure-01", Fix: &doctor.Fix{Changes: []doctor.Change{
-		{Kind: doctor.WriteFile, Path: p, Content: "x"},
-		{Kind: doctor.RunCommand, Args: []string{"systemctl", "restart", "ollama"}},
+	_, err := e.Apply(core.Finding{ID: "exposure-01", Fix: &core.Fix{Changes: []core.Change{
+		{Kind: core.WriteFile, Path: p, Content: "x"},
+		{Kind: core.RunCommand, Args: []string{"systemctl", "restart", "ollama"}},
 	}}})
 	if err == nil {
 		t.Fatal("expected failure")

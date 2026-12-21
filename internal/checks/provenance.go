@@ -14,8 +14,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/gguf"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/gguf"
 )
 
 // Provenance reads the header of every GGUF model file found on disk and
@@ -24,18 +24,18 @@ import (
 // chat templates with the source repository on Hugging Face.
 //
 // Verdicts are only "matches source", "differs from source" or "unknown
-// source". Doctor never calls a model file safe.
+// source". Fineprint never calls a model file safe.
 type Provenance struct{}
 
-// Name implements doctor.Check.
+// Name implements core.Check.
 func (Provenance) Name() string { return "provenance" }
 
 // HFBase is the Hugging Face endpoint (tests replace it).
 var HFBase = "https://huggingface.co"
 
-// Run implements doctor.Check.
-func (Provenance) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
-	var out []doctor.Finding
+// Run implements core.Check.
+func (Provenance) Run(ctx context.Context, env *core.Env) []core.Finding {
+	var out []core.Finding
 	checked, matched, flagged := 0, 0, 0
 	for _, m := range env.Models {
 		if ctxDone(ctx) {
@@ -46,7 +46,7 @@ func (Provenance) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 			continue
 		}
 		if err != nil {
-			nf := finding("prov-ok", doctor.NotChecked, m.Name)
+			nf := finding("prov-ok", core.NotChecked, m.Name)
 			nf.Title = "Model file could not be read (" + m.Name + ")"
 			nf.Evidence = []string{tilde(env, m.Path), err.Error()}
 			out = append(out, nf)
@@ -55,14 +55,14 @@ func (Provenance) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		checked++
 		before := len(out)
 		if n := f.Trailing(); n > 0 {
-			pf := finding("prov-01", doctor.Attention, m.Name)
+			pf := finding("prov-01", core.Attention, m.Name)
 			pf.Title = "Model file has " + humanBytes(n) + " of extra data after its last tensor (" + m.Name + ")"
 			pf.Evidence = []string{tilde(env, m.Path), fmt.Sprintf("header ends tensor data at byte %d; file is %d bytes", f.DataEnd, f.Size)}
-			pf.Fix = &doctor.Fix{Summary: "Download the file again from the original publisher", Manual: []string{"Delete " + tilde(env, m.Path) + " and download it again from the original publisher."}}
+			pf.Fix = &core.Fix{Summary: "Download the file again from the original publisher", Manual: []string{"Delete " + tilde(env, m.Path) + " and download it again from the original publisher."}}
 			out = append(out, pf)
 		}
 		if reasons := TemplateSignals(f.ChatTemplate()); len(reasons) > 0 {
-			pf := finding("prov-02", doctor.Attention, m.Name)
+			pf := finding("prov-02", core.Attention, m.Name)
 			pf.Title = "Chat template has unusual content (" + m.Name + ")"
 			pf.Evidence = append([]string{tilde(env, m.Path)}, reasons...)
 			out = append(out, pf)
@@ -81,7 +81,7 @@ func (Provenance) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		}
 	}
 	if clean := checked - flagged; clean > 0 {
-		f := finding("prov-ok", doctor.Working, "")
+		f := finding("prov-ok", core.Working, "")
 		if flagged > 0 {
 			f.Title = fmt.Sprintf("%d other model %s well formed", clean, plural(clean, "file is", "files are"))
 		}
@@ -94,10 +94,10 @@ func (Provenance) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 	return out
 }
 
-func filterWorking(fs []doctor.Finding) []doctor.Finding {
-	var out []doctor.Finding
+func filterWorking(fs []core.Finding) []core.Finding {
+	var out []core.Finding
 	for _, f := range fs {
-		if f.Severity != doctor.Working {
+		if f.Severity != core.Working {
 			out = append(out, f)
 		}
 	}
@@ -138,27 +138,27 @@ func TemplateSignals(tpl string) []string {
 }
 
 // verifySource compares the file hash and chat template with Hugging Face.
-func verifySource(ctx context.Context, env *doctor.Env, m doctor.Model, f *gguf.File) []doctor.Finding {
-	var out []doctor.Finding
+func verifySource(ctx context.Context, env *core.Env, m core.Model, f *gguf.File) []core.Finding {
+	var out []core.Finding
 	if m.Repo != "" && m.File != "" {
 		want, err := hfFileSHA256(ctx, env.Remote, m.Repo, orMain(m.Revision), m.File)
 		switch {
 		case err != nil:
-			nf := finding("prov-03", doctor.NotChecked, m.Name)
+			nf := finding("prov-03", core.NotChecked, m.Name)
 			nf.Title = "Could not compare " + m.Name + " with its source"
 			nf.Evidence = []string{err.Error()}
 			out = append(out, nf)
 		default:
 			got, err := fileSHA256(m.Path)
 			if err == nil && got == want {
-				ok := finding("prov-ok", doctor.Working, m.Name)
+				ok := finding("prov-ok", core.Working, m.Name)
 				ok.Title = "Matches source (" + m.Name + ")"
 				out = append(out, ok)
 			} else if err == nil {
-				pf := finding("prov-03", doctor.Attention, m.Name)
+				pf := finding("prov-03", core.Attention, m.Name)
 				pf.Title = "Model file differs from source (" + m.Name + ")"
 				pf.Evidence = []string{"source " + m.Repo + " publishes sha256 " + want[:16] + "…", "local file has sha256 " + got[:16] + "…"}
-				pf.Fix = &doctor.Fix{Summary: "Download the file again from " + m.Repo}
+				pf.Fix = &core.Fix{Summary: "Download the file again from " + m.Repo}
 				out = append(out, pf)
 			}
 		}
@@ -166,7 +166,7 @@ func verifySource(ctx context.Context, env *doctor.Env, m doctor.Model, f *gguf.
 	if base := gguf.RepoFromURL(f.BaseModelRepo()); base != "" && f.ChatTemplate() != "" {
 		orig, err := hfChatTemplate(ctx, env.Remote, base)
 		if err == nil && orig != "" && normalizeTemplate(orig) != normalizeTemplate(f.ChatTemplate()) {
-			pf := finding("prov-04", doctor.Attention, m.Name)
+			pf := finding("prov-04", core.Attention, m.Name)
 			pf.Title = "Chat template differs from the original model's (" + m.Name + ")"
 			pf.Evidence = []string{"original: " + base}
 			out = append(out, pf)
@@ -191,7 +191,7 @@ func hfFileSHA256(ctx context.Context, c *http.Client, repo, rev, file string) (
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("User-Agent", "local-ai-doctor")
+	req.Header.Set("User-Agent", "fineprint")
 	resp, err := c.Do(req)
 	if err != nil {
 		return "", err
@@ -223,7 +223,7 @@ func hfChatTemplate(ctx context.Context, c *http.Client, repo string) (string, e
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("User-Agent", "local-ai-doctor")
+		req.Header.Set("User-Agent", "fineprint")
 		resp, err := c.Do(req)
 		if err != nil {
 			return nil, err

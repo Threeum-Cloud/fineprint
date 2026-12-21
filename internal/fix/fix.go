@@ -18,13 +18,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/secrets"
-	"github.com/threeum-cloud/local-ai-doctor/internal/state"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/secrets"
+	"github.com/threeum-cloud/fineprint/internal/state"
 )
 
 // RedactMarker replaces secrets in files.
-const RedactMarker = "[removed by aidoctor]"
+const RedactMarker = "[removed by fineprint]"
 
 // Exec runs a command and returns its combined output. Tests replace it.
 type Exec func(name string, args ...string) ([]byte, error)
@@ -55,7 +55,7 @@ type Record struct {
 
 // Step records what one change did and how to reverse it.
 type Step struct {
-	Change doctor.Change `json:"change"`
+	Change core.Change `json:"change"`
 	// Files: whether the file existed, its mode, and the backup copy.
 	Existed bool   `json:"existed,omitempty"`
 	Mode    uint32 `json:"mode,omitempty"`
@@ -71,7 +71,7 @@ var ErrNeedsAdmin = errors.New("this fix needs administrator rights: run it agai
 
 // Apply applies every change of f for finding, after backing up. If a
 // change fails, the changes already made are undone.
-func (e *Engine) Apply(finding doctor.Finding) (*Record, error) {
+func (e *Engine) Apply(finding core.Finding) (*Record, error) {
 	f := finding.Fix
 	if !f.Automatic() {
 		return nil, errors.New("this finding has no automatic fix")
@@ -103,10 +103,10 @@ func (e *Engine) Apply(finding doctor.Finding) (*Record, error) {
 	return rec, nil
 }
 
-func (e *Engine) apply(dir string, i int, c doctor.Change) (Step, error) {
+func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 	step := Step{Change: c}
 	switch c.Kind {
-	case doctor.WriteFile, doctor.RedactSecrets:
+	case core.WriteFile, core.RedactSecrets:
 		old, err := os.ReadFile(c.Path)
 		switch {
 		case err == nil:
@@ -119,7 +119,7 @@ func (e *Engine) apply(dir string, i int, c doctor.Change) (Step, error) {
 				return step, err
 			}
 		case errors.Is(err, os.ErrNotExist):
-			if c.Kind == doctor.RedactSecrets {
+			if c.Kind == core.RedactSecrets {
 				return step, err
 			}
 		case errors.Is(err, os.ErrPermission):
@@ -129,7 +129,7 @@ func (e *Engine) apply(dir string, i int, c doctor.Change) (Step, error) {
 		}
 		var content []byte
 		mode := os.FileMode(c.Mode)
-		if c.Kind == doctor.RedactSecrets {
+		if c.Kind == core.RedactSecrets {
 			red, n := secrets.Redact(string(old), RedactMarker)
 			if n == 0 {
 				step.Note = "no secrets left to remove"
@@ -155,7 +155,7 @@ func (e *Engine) apply(dir string, i int, c doctor.Change) (Step, error) {
 			}
 			return step, err
 		}
-	case doctor.SetUserEnv:
+	case core.SetUserEnv:
 		prev, set, err := e.getUserEnv(c.Name)
 		if err != nil {
 			return step, err
@@ -164,7 +164,7 @@ func (e *Engine) apply(dir string, i int, c doctor.Change) (Step, error) {
 		if err := e.setUserEnv(c.Name, c.Value); err != nil {
 			return step, err
 		}
-	case doctor.RunCommand:
+	case core.RunCommand:
 		if len(c.Args) == 0 {
 			return step, errors.New("empty command")
 		}
@@ -195,7 +195,7 @@ func (e *Engine) undoSteps(steps []Step) error {
 		s := steps[i]
 		c := s.Change
 		switch c.Kind {
-		case doctor.WriteFile, doctor.RedactSecrets:
+		case core.WriteFile, core.RedactSecrets:
 			if s.Note == "no secrets left to remove" {
 				continue
 			}
@@ -213,7 +213,7 @@ func (e *Engine) undoSteps(steps []Step) error {
 			if err := state.WriteFileAtomic(c.Path, data, os.FileMode(s.Mode)); err != nil {
 				errs = append(errs, err)
 			}
-		case doctor.SetUserEnv:
+		case core.SetUserEnv:
 			var err error
 			if s.PrevSet {
 				err = e.setUserEnv(c.Name, s.PrevValue)
@@ -223,7 +223,7 @@ func (e *Engine) undoSteps(steps []Step) error {
 			if err != nil {
 				errs = append(errs, err)
 			}
-		case doctor.RunCommand:
+		case core.RunCommand:
 			if len(c.UndoArgs) > 0 {
 				if out, err := e.Exec(c.UndoArgs[0], c.UndoArgs[1:]...); err != nil {
 					errs = append(errs, fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out))))

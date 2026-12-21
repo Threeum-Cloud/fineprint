@@ -1,5 +1,5 @@
-// Package catalog is the list of every finding Doctor can report, with the
-// plain-language explanation shown by `aidoctor explain <id>`. Finding IDs
+// Package catalog is the list of every finding Fineprint can report, with the
+// plain-language explanation shown by `fineprint explain <id>`. Finding IDs
 // are stable: they appear in issue blocks, SARIF output and known-issue
 // records, so an ID is never reused for a different meaning.
 package catalog
@@ -29,8 +29,8 @@ var entries = []Entry{
 		ID: "exposure-01", Check: "exposure", Title: "A local AI server is reachable from your network",
 		What:   "The runtime listens on an address other than 127.0.0.1 or ::1, so any device that can reach this computer (same Wi-Fi, VPN, container network, or the internet if a router forwards the port) can send it requests.",
 		Why:    "Local runtimes such as Ollama, llama-server, LM Studio and vLLM have no login by default. Anyone who can reach the port can run prompts on your hardware, read which models you have, and on Ollama pull or delete models.",
-		Fix:    "Bind the server to 127.0.0.1. For Ollama set OLLAMA_HOST=127.0.0.1 for the service and restart it (`aidoctor fix` can do this). For llama-server use --host 127.0.0.1; for vLLM use --host 127.0.0.1 and --api-key; in LM Studio turn off \"Serve on Local Network\". If other machines need access, put it behind a reverse proxy with authentication or an SSH tunnel.",
-		Limits: "Doctor sees the listening address, not your firewall. A firewall may already block the port; `aidoctor check --outside` (planned) will test reachability from outside.",
+		Fix:    "Bind the server to 127.0.0.1. For Ollama set OLLAMA_HOST=127.0.0.1 for the service and restart it (`fineprint fix` can do this). For llama-server use --host 127.0.0.1; for vLLM use --host 127.0.0.1 and --api-key; in LM Studio turn off \"Serve on Local Network\". If other machines need access, put it behind a reverse proxy with authentication or an SSH tunnel.",
+		Limits: "Fineprint sees the listening address, not your firewall. A firewall may already block the port; `fineprint check --outside` (planned) will test reachability from outside.",
 	},
 	{
 		ID: "exposure-02", Check: "exposure", Title: "The llama.cpp RPC server is reachable from your network",
@@ -54,22 +54,22 @@ var entries = []Entry{
 	},
 	{
 		ID: "router-ok", Check: "router", Title: "The router forwards no internet port to a local AI server",
-		What: "Doctor asked the router (UPnP) for its port forwards; none reaches an AI server on this computer.",
+		What: "Fineprint asked the router (UPnP) for its port forwards; none reaches an AI server on this computer.",
 	},
 	{
 		ID: "exposure-ok", Check: "exposure", Title: "Local AI servers only accept local connections",
-		What: "Every runtime Doctor found listens only on loopback addresses.",
+		What: "Every runtime Fineprint found listens only on loopback addresses.",
 	},
 	{
 		ID: "trunc-01", Check: "truncation", Title: "Long prompts are cut short",
 		What:   "The context window the server uses is smaller than the one the model was trained for. Prompts longer than the window are silently truncated: the server drops the oldest part (usually your document or the start of the conversation) and answers anyway.",
 		Why:    "This is the most common reason people think a model \"forgets\" long documents or ignores instructions given early. Nothing in the reply says it happened.",
-		Fix:    "Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `aidoctor explain spill-01`.",
-		Limits: "Without --deep, Doctor reads the setting; with --deep it sends a long prompt with a marker near the start and checks that the model can still see it.",
+		Fix:    "Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `fineprint explain spill-01`.",
+		Limits: "Without --deep, Fineprint reads the setting; with --deep it sends a long prompt with a marker near the start and checks that the model can still see it.",
 	},
 	{
 		ID: "trunc-02", Check: "truncation", Title: "Long prompts are cut short (confirmed)",
-		What: "Doctor sent a long prompt with a marker near the start. The server reported reading fewer tokens than were sent, and the model could not repeat the marker.",
+		What: "Fineprint sent a long prompt with a marker near the start. The server reported reading fewer tokens than were sent, and the model could not repeat the marker.",
 		Why:  "Confirmed end to end on the live server, so this is what your apps experience.",
 		Fix:  "See trunc-01.",
 	},
@@ -91,12 +91,12 @@ var entries = []Entry{
 		What:   "A published advisory applies to this runtime, the conditions that make it exploitable are present on this machine, and no fixed release exists yet.",
 		Why:    "There is nothing to upgrade to, so the mitigation (usually binding to loopback or turning a feature off) is the only protection.",
 		Fix:    "Apply the mitigation shown with the finding.",
-		Limits: "Doctor reports advisories only when their preconditions are present. Version ranges come from the advisory; builds outside the listed range may still contain the bug when the advisory says so.",
+		Limits: "Fineprint reports advisories only when their preconditions are present. Version ranges come from the advisory; builds outside the listed range may still contain the bug when the advisory says so.",
 	},
 	{
 		ID: "adv-02", Check: "advisories", Title: "Affected by a security advisory (fix available)",
 		What: "A published advisory applies to this runtime version and its preconditions are present. A fixed release exists.",
-		Fix:  "Upgrade to the fixed version shown, then re-run aidoctor.",
+		Fix:  "Upgrade to the fixed version shown, then re-run fineprint.",
 	},
 	{
 		ID: "adv-ok", Check: "advisories", Title: "Known advisories do not apply",
@@ -106,14 +106,14 @@ var entries = []Entry{
 		ID: "prov-01", Check: "provenance", Title: "A model file has extra data after its last tensor",
 		What:   "The GGUF file is longer than its own header says. The extra bytes are not part of the model.",
 		Why:    "Legitimate converters do not write data after the last tensor. Extra bytes can be a broken download, but this is also a place where unexpected content can be hidden.",
-		Fix:    "Delete the file and download it again from the original publisher. Compare its hash with the one on the model page (`aidoctor check --verify-sources`).",
-		Limits: "Doctor reports only \"matches source\", \"differs from source\" or \"unknown source\". It never calls a file safe.",
+		Fix:    "Delete the file and download it again from the original publisher. Compare its hash with the one on the model page (`fineprint check --verify-sources`).",
+		Limits: "Fineprint reports only \"matches source\", \"differs from source\" or \"unknown source\". It never calls a file safe.",
 	},
 	{
 		ID: "prov-02", Check: "provenance", Title: "A model's chat template contains unusual content",
 		What:   "The chat template embedded in the GGUF file contains patterns that ordinary templates do not: links, encoded blobs, or rules that change the conversation when a particular phrase appears.",
 		Why:    "The chat template runs on every request and decides what the model actually sees. A modified template can insert instructions you never wrote.",
-		Fix:    "Compare the template with the original model's template (`aidoctor check --verify-sources`) and prefer files from the original publisher.",
+		Fix:    "Compare the template with the original model's template (`fineprint check --verify-sources`) and prefer files from the original publisher.",
 		Limits: "Heuristic. A finding means \"look at this\", not \"malicious\"; a clean result does not mean \"safe\".",
 	},
 	{
@@ -140,7 +140,7 @@ var entries = []Entry{
 	{
 		ID: "secret-02", Check: "secrets", Title: "An API key is saved in your shell history",
 		What: "A key was typed or pasted on the command line and the shell saved it to its history file.",
-		Fix:  "`aidoctor fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well.",
+		Fix:  "`fineprint fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well.",
 	},
 	{
 		ID: "secret-03", Check: "secrets", Title: "An API key is stored in a .env file in your home folder",
@@ -154,15 +154,15 @@ var entries = []Entry{
 	},
 	{
 		ID: "mcp-01", Check: "mcp", Title: "An MCP server's configuration changed",
-		What: "The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Doctor saw it.",
+		What: "The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Fineprint saw it.",
 		Why:  "Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved.",
-		Fix:  "If you made the change, accept it with `aidoctor pins accept`. If not, check the config file and remove the server.",
+		Fix:  "If you made the change, accept it with `fineprint pins accept`. If not, check the config file and remove the server.",
 	},
 	{
 		ID: "mcp-02", Check: "mcp", Title: "An MCP tool's description changed after you started using it",
-		What:   "A tool's name, description or input schema differs from the version Doctor recorded (trust on first use).",
+		What:   "A tool's name, description or input schema differs from the version Fineprint recorded (trust on first use).",
 		Why:    "The model reads tool descriptions as instructions. A description changed after approval (a \"rug pull\") can steer the model without you noticing.",
-		Fix:    "Read the new description. Accept it with `aidoctor pins accept` if it is expected, or remove the server.",
+		Fix:    "Read the new description. Accept it with `fineprint pins accept` if it is expected, or remove the server.",
 		Limits: "Pinning follows Trail of Bits' mcp-context-protector approach. It detects change, not intent.",
 	},
 	{
@@ -176,9 +176,9 @@ var entries = []Entry{
 	},
 	{
 		ID: "agent-01", Check: "agent", Title: "Tool calls from this endpoint are unreliable",
-		What: "Doctor asked the model to call a simple tool. The reply had no tool call, an unknown tool name, or arguments that are not valid JSON.",
+		What: "Fineprint asked the model to call a simple tool. The reply had no tool call, an unknown tool name, or arguments that are not valid JSON.",
 		Why:  "Agent apps depend on tool calls. Broken tool calls usually come from the chat template or the server's tool-call parser, not the model's ability.",
-		Fix:  "Update the runtime, check the chat template (`aidoctor explain prov-04`), or try a different quantization or endpoint.",
+		Fix:  "Update the runtime, check the chat template (`fineprint explain prov-04`), or try a different quantization or endpoint.",
 	},
 	{
 		ID: "agent-ok", Check: "agent", Title: "Agent ready",
@@ -186,8 +186,8 @@ var entries = []Entry{
 	},
 	{
 		ID: "rt-01", Check: "runtimes", Title: "A runtime is running but did not answer",
-		What: "Doctor found the runtime's process or port but its API did not respond, so its checks were skipped.",
-		Fix:  "If it uses a custom port, run `aidoctor --endpoint http://127.0.0.1:PORT`.",
+		What: "Fineprint found the runtime's process or port but its API did not respond, so its checks were skipped.",
+		Fix:  "If it uses a custom port, run `fineprint --endpoint http://127.0.0.1:PORT`.",
 	},
 	{
 		ID: "cfg-01", Check: "mcp", Title: "A configuration file could not be read",
@@ -231,7 +231,7 @@ func Get(id string) (Entry, bool) {
 	return e, ok
 }
 
-// IsBuiltin reports whether id is one of Doctor's own finding IDs. Only
+// IsBuiltin reports whether id is one of Fineprint's own finding IDs. Only
 // these may appear in evidence records.
 func IsBuiltin(id string) bool {
 	_, ok := byID[id]

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	rt "github.com/threeum-cloud/local-ai-doctor/internal/runtime"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	rt "github.com/threeum-cloud/fineprint/internal/runtime"
 )
 
 // Agent asks each reachable endpoint's loaded model to make one simple
@@ -15,7 +15,7 @@ import (
 // It sends a prompt, so it runs only with --deep.
 type Agent struct{}
 
-// Name implements doctor.Check.
+// Name implements core.Check.
 func (Agent) Name() string { return "agent" }
 
 var weatherTool = map[string]any{
@@ -31,14 +31,14 @@ var weatherTool = map[string]any{
 	},
 }
 
-// Run implements doctor.Check.
-func (Agent) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
+// Run implements core.Check.
+func (Agent) Run(ctx context.Context, env *core.Env) []core.Finding {
 	if !env.Options.Deep {
 		return nil
 	}
-	var out []doctor.Finding
+	var out []core.Finding
 	for _, r := range env.Runtimes {
-		if !r.Reachable || r.Kind == doctor.KindLlamaRPC || r.Kind == doctor.KindMCPInspector {
+		if !r.Reachable || r.Kind == core.KindLlamaRPC || r.Kind == core.KindMCPInspector {
 			continue
 		}
 		c := rt.New(r.Endpoint, env.HTTP)
@@ -57,22 +57,22 @@ func (Agent) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		cancel()
 		subject := r.Kind + "/" + model
 		if err != nil {
-			f := finding("agent-01", doctor.NotChecked, subject)
+			f := finding("agent-01", core.NotChecked, subject)
 			f.Title = "Tool-call test did not complete (" + model + ")"
 			f.Evidence = []string{err.Error()}
 			out = append(out, f)
 			continue
 		}
 		if problem := toolCallProblem(resp); problem != "" {
-			f := finding("agent-01", doctor.Attention, subject)
-			f.Title = "Tool calls from " + doctor.RuntimeDisplayName(r.Kind) + " are unreliable (" + model + ")"
+			f := finding("agent-01", core.Attention, subject)
+			f.Title = "Tool calls from " + core.RuntimeDisplayName(r.Kind) + " are unreliable (" + model + ")"
 			f.Evidence = []string{problem}
-			f.Fix = &doctor.Fix{Summary: "Check the runtime version and chat template", Manual: []string{"Update the runtime, then see `aidoctor explain agent-01`."}}
+			f.Fix = &core.Fix{Summary: "Check the runtime version and chat template", Manual: []string{"Update the runtime, then see `fineprint explain agent-01`."}}
 			out = append(out, f)
 			continue
 		}
-		f := finding("agent-ok", doctor.Working, subject)
-		f.Title = "Agent ready: " + doctor.RuntimeDisplayName(r.Kind) + " (" + model + ")"
+		f := finding("agent-ok", core.Working, subject)
+		f.Title = "Agent ready: " + core.RuntimeDisplayName(r.Kind) + " (" + model + ")"
 		f.Evidence = []string{"returned a valid get_weather call"}
 		out = append(out, f)
 	}

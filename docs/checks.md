@@ -2,7 +2,7 @@
 
 # Checks and findings
 
-Every finding has a stable ID. IDs appear in reports, SARIF output and issue blocks, and `aidoctor explain <id>` prints the same text as this page.
+Every finding has a stable ID. IDs appear in reports, SARIF output and issue blocks, and `fineprint explain <id>` prints the same text as this page.
 
 | ID | Check | Finding |
 |---|---|---|
@@ -48,7 +48,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *How to fix it.* Apply the mitigation shown with the finding.
 
-*What this check does not prove.* Doctor reports advisories only when their preconditions are present. Version ranges come from the advisory; builds outside the listed range may still contain the bug when the advisory says so.
+*What this check does not prove.* Fineprint reports advisories only when their preconditions are present. Version ranges come from the advisory; builds outside the listed range may still contain the bug when the advisory says so.
 
 
 ## adv-02
@@ -57,7 +57,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *What it means.* A published advisory applies to this runtime version and its preconditions are present. A fixed release exists.
 
-*How to fix it.* Upgrade to the fixed version shown, then re-run aidoctor.
+*How to fix it.* Upgrade to the fixed version shown, then re-run fineprint.
 
 
 ## adv-ok
@@ -71,11 +71,11 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 **Tool calls from this endpoint are unreliable** (check: `agent`)
 
-*What it means.* Doctor asked the model to call a simple tool. The reply had no tool call, an unknown tool name, or arguments that are not valid JSON.
+*What it means.* Fineprint asked the model to call a simple tool. The reply had no tool call, an unknown tool name, or arguments that are not valid JSON.
 
 *Why it matters.* Agent apps depend on tool calls. Broken tool calls usually come from the chat template or the server's tool-call parser, not the model's ability.
 
-*How to fix it.* Update the runtime, check the chat template (`aidoctor explain prov-04`), or try a different quantization or endpoint.
+*How to fix it.* Update the runtime, check the chat template (`fineprint explain prov-04`), or try a different quantization or endpoint.
 
 
 ## agent-ok
@@ -100,9 +100,9 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *Why it matters.* Local runtimes such as Ollama, llama-server, LM Studio and vLLM have no login by default. Anyone who can reach the port can run prompts on your hardware, read which models you have, and on Ollama pull or delete models.
 
-*How to fix it.* Bind the server to 127.0.0.1. For Ollama set OLLAMA_HOST=127.0.0.1 for the service and restart it (`aidoctor fix` can do this). For llama-server use --host 127.0.0.1; for vLLM use --host 127.0.0.1 and --api-key; in LM Studio turn off "Serve on Local Network". If other machines need access, put it behind a reverse proxy with authentication or an SSH tunnel.
+*How to fix it.* Bind the server to 127.0.0.1. For Ollama set OLLAMA_HOST=127.0.0.1 for the service and restart it (`fineprint fix` can do this). For llama-server use --host 127.0.0.1; for vLLM use --host 127.0.0.1 and --api-key; in LM Studio turn off "Serve on Local Network". If other machines need access, put it behind a reverse proxy with authentication or an SSH tunnel.
 
-*What this check does not prove.* Doctor sees the listening address, not your firewall. A firewall may already block the port; `aidoctor check --outside` (planned) will test reachability from outside.
+*What this check does not prove.* Fineprint sees the listening address, not your firewall. A firewall may already block the port; `fineprint check --outside` (planned) will test reachability from outside.
 
 
 ## exposure-02
@@ -146,29 +146,29 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 **Local AI servers only accept local connections** (check: `exposure`)
 
-*What it means.* Every runtime Doctor found listens only on loopback addresses.
+*What it means.* Every runtime Fineprint found listens only on loopback addresses.
 
 
 ## mcp-01
 
 **An MCP server's configuration changed** (check: `mcp`)
 
-*What it means.* The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Doctor saw it.
+*What it means.* The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Fineprint saw it.
 
 *Why it matters.* Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved.
 
-*How to fix it.* If you made the change, accept it with `aidoctor pins accept`. If not, check the config file and remove the server.
+*How to fix it.* If you made the change, accept it with `fineprint pins accept`. If not, check the config file and remove the server.
 
 
 ## mcp-02
 
 **An MCP tool's description changed after you started using it** (check: `mcp`)
 
-*What it means.* A tool's name, description or input schema differs from the version Doctor recorded (trust on first use).
+*What it means.* A tool's name, description or input schema differs from the version Fineprint recorded (trust on first use).
 
 *Why it matters.* The model reads tool descriptions as instructions. A description changed after approval (a "rug pull") can steer the model without you noticing.
 
-*How to fix it.* Read the new description. Accept it with `aidoctor pins accept` if it is expected, or remove the server.
+*How to fix it.* Read the new description. Accept it with `fineprint pins accept` if it is expected, or remove the server.
 
 *What this check does not prove.* Pinning follows Trail of Bits' mcp-context-protector approach. It detects change, not intent.
 
@@ -197,9 +197,9 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *Why it matters.* Legitimate converters do not write data after the last tensor. Extra bytes can be a broken download, but this is also a place where unexpected content can be hidden.
 
-*How to fix it.* Delete the file and download it again from the original publisher. Compare its hash with the one on the model page (`aidoctor check --verify-sources`).
+*How to fix it.* Delete the file and download it again from the original publisher. Compare its hash with the one on the model page (`fineprint check --verify-sources`).
 
-*What this check does not prove.* Doctor reports only "matches source", "differs from source" or "unknown source". It never calls a file safe.
+*What this check does not prove.* Fineprint reports only "matches source", "differs from source" or "unknown source". It never calls a file safe.
 
 
 ## prov-02
@@ -210,7 +210,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *Why it matters.* The chat template runs on every request and decides what the model actually sees. A modified template can insert instructions you never wrote.
 
-*How to fix it.* Compare the template with the original model's template (`aidoctor check --verify-sources`) and prefer files from the original publisher.
+*How to fix it.* Compare the template with the original model's template (`fineprint check --verify-sources`) and prefer files from the original publisher.
 
 *What this check does not prove.* Heuristic. A finding means "look at this", not "malicious"; a clean result does not mean "safe".
 
@@ -246,16 +246,16 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 **The router forwards no internet port to a local AI server** (check: `router`)
 
-*What it means.* Doctor asked the router (UPnP) for its port forwards; none reaches an AI server on this computer.
+*What it means.* Fineprint asked the router (UPnP) for its port forwards; none reaches an AI server on this computer.
 
 
 ## rt-01
 
 **A runtime is running but did not answer** (check: `runtimes`)
 
-*What it means.* Doctor found the runtime's process or port but its API did not respond, so its checks were skipped.
+*What it means.* Fineprint found the runtime's process or port but its API did not respond, so its checks were skipped.
 
-*How to fix it.* If it uses a custom port, run `aidoctor --endpoint http://127.0.0.1:PORT`.
+*How to fix it.* If it uses a custom port, run `fineprint --endpoint http://127.0.0.1:PORT`.
 
 
 ## secret-01
@@ -275,7 +275,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *What it means.* A key was typed or pasted on the command line and the shell saved it to its history file.
 
-*How to fix it.* `aidoctor fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well.
+*How to fix it.* `fineprint fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well.
 
 
 ## secret-03
@@ -320,16 +320,16 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *Why it matters.* This is the most common reason people think a model "forgets" long documents or ignores instructions given early. Nothing in the reply says it happened.
 
-*How to fix it.* Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `aidoctor explain spill-01`.
+*How to fix it.* Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `fineprint explain spill-01`.
 
-*What this check does not prove.* Without --deep, Doctor reads the setting; with --deep it sends a long prompt with a marker near the start and checks that the model can still see it.
+*What this check does not prove.* Without --deep, Fineprint reads the setting; with --deep it sends a long prompt with a marker near the start and checks that the model can still see it.
 
 
 ## trunc-02
 
 **Long prompts are cut short (confirmed)** (check: `truncation`)
 
-*What it means.* Doctor sent a long prompt with a marker near the start. The server reported reading fewer tokens than were sent, and the model could not repeat the marker.
+*What it means.* Fineprint sent a long prompt with a marker near the start. The server reported reading fewer tokens than were sent, and the model could not repeat the marker.
 
 *Why it matters.* Confirmed end to end on the live server, so this is what your apps experience.
 

@@ -1,7 +1,7 @@
 {
-  "schema": "aidoctor.advisories/v1",
+  "schema": "fineprint.advisories/v1",
   "generated": "2026-12-20",
-  "note": "Curated from public advisories. Version ranges come from the advisories themselves. Doctor reports an advisory only when its preconditions are present on the machine.",
+  "note": "Curated from public advisories. Version ranges come from the advisories themselves. Fineprint reports an advisory only when its preconditions are present on the machine.",
   "advisories": [
     {
       "id": "CVE-2026-155920",

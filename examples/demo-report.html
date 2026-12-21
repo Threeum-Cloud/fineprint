@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Local AI Doctor report</title>
+<title>Fineprint report</title>
 <style>
 :root{--bg:#fff;--fg:#1b1d22;--muted:#5d6370;--line:#e3e5ea;--card:#f7f8fa;--risky:#c0362c;--attention:#b26b00;--working:#1f7a3f;--not_checked:#6b7280;--accent:#3d6fd6}
 @media (prefers-color-scheme:dark){:root{--bg:#111317;--fg:#e8eaee;--muted:#9aa1ad;--line:#2a2e36;--card:#181b21;--risky:#ff6b5e;--attention:#f2a93b;--working:#4cc27a;--not_checked:#9aa1ad;--accent:#8db4f0}}
@@ -25,7 +25,7 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 </style>
 </head>
 <body><main>
-<h1>Local AI Doctor report</h1>
+<h1>Fineprint report</h1>
 <p class="sub">Version 0.1.0 · 20 Dec 2026 09:30 UTC · 2 running runtimes, 2 models, 2 MCP configs</p>
 <div class="summary">
 <span class="pill"><b>6</b> risky</span>
@@ -40,9 +40,9 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 <div class="t">Ollama is reachable from your whole network</div>
 <ul class="ev"><li>listening on 0.0.0.0:11434 (ollama)</li></ul>
 
-<div class="fix">Fix: Bind Ollama to 127.0.0.1 · run <code>aidoctor fix</code><div>If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_HOST=127.0.0.1:11434 ollama serve` instead.</div></div>
+<div class="fix">Fix: Bind Ollama to 127.0.0.1 · run <code>fineprint fix</code><div>If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_HOST=127.0.0.1:11434 ollama serve` instead.</div></div>
 
-<div class="id">Why: <code>aidoctor explain exposure-01</code></div>
+<div class="id">Why: <code>fineprint explain exposure-01</code></div>
 </div>
 
 <div class="f risky">
@@ -51,7 +51,7 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 
 <div class="fix">Fix: Restart rpc-server on 127.0.0.1<div>Stop rpc-server and start it again without `-H` (it binds to 127.0.0.1 by default).</div><div>Reach it from other machines through an SSH tunnel: `ssh -N -L 50052:127.0.0.1:50052 user@worker`.</div></div>
 
-<div class="id">Why: <code>aidoctor explain exposure-02</code></div>
+<div class="id">Why: <code>fineprint explain exposure-02</code></div>
 </div>
 
 <div class="f risky">
@@ -60,16 +60,16 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 
 <div class="fix">Fix: Apply the mitigation (there is no fixed release to upgrade to)<div>Keep rpc-server on 127.0.0.1 (the default) and reach remote workers through an SSH tunnel, or allow port 50052 only from your own worker machines in the firewall. If neither is possible, stop rpc-server and run on one machine.</div><div>Do not share one rpc-server between people or untrusted clients; keep it on loopback or behind a tunnel to machines you control.</div></div>
 
-<div class="id">Why: <code>aidoctor explain adv-01</code></div>
+<div class="id">Why: <code>fineprint explain adv-01</code></div>
 </div>
 
 <div class="f risky">
 <div class="t">llama.cpp RPC server may be affected by 3 fixed advisories</div>
 <ul class="ev"><li>llama.cpp RPC server unknown version; listening on 0.0.0.0:50052</li><li>CVE-2026-137567: Out-of-bounds heap write in the RPC server&#39;s COPY_TENSOR command. (fixed in b12658)</li><li>CVE-2026-119052: A client that completes the RPC handshake can crash the server with an oversized message length. (fixed in b11935)</li><li>CVE-2026-118375: Stack overflow when a peer that claims RDMA support sends an oversized message. (fixed in b11865)</li></ul>
 
-<div class="fix">Fix: Upgrade to b12658 or later<div>Upgrade llama.cpp RPC server to b12658 or later, then re-run aidoctor.</div><div>Doctor could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime&#39;s About screen.</div></div>
+<div class="fix">Fix: Upgrade to b12658 or later<div>Upgrade llama.cpp RPC server to b12658 or later, then re-run fineprint.</div><div>Fineprint could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime&#39;s About screen.</div></div>
 
-<div class="id">Why: <code>aidoctor explain adv-02</code></div>
+<div class="id">Why: <code>fineprint explain adv-02</code></div>
 </div>
 
 <div class="f risky">
@@ -78,16 +78,16 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 
 <div class="fix">Fix: Move the keys out of the config and rotate them<div>Store each key in your OS keychain or a secret manager, and pass it to the server through the environment instead of the config file.</div><div>Rotate the keys at the provider: anything that could read this file could have copied them.</div></div>
 
-<div class="id">Why: <code>aidoctor explain secret-01</code></div>
+<div class="id">Why: <code>fineprint explain secret-01</code></div>
 </div>
 
 <div class="f risky">
 <div class="t">Shell history holds 1 API key</div>
 <ul class="ev"><li>~/.zsh_history</li><li>line 3: OpenAI API key sk-proj-****</li></ul>
 
-<div class="fix">Fix: Remove the keys from the history file · run <code>aidoctor fix</code><div>Rotate the keys at the provider as well.</div><div>Open a new terminal afterwards: a running shell may write its in-memory history back.</div></div>
+<div class="fix">Fix: Remove the keys from the history file · run <code>fineprint fix</code><div>Rotate the keys at the provider as well.</div><div>Open a new terminal afterwards: a running shell may write its in-memory history back.</div></div>
 
-<div class="id">Why: <code>aidoctor explain secret-02</code></div>
+<div class="id">Why: <code>fineprint explain secret-02</code></div>
 </div>
 
 <h2 class="attention">Needs attention</h2>
@@ -96,9 +96,9 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 <div class="t">Long prompts are cut short (qwen3:8b)</div>
 <ul class="ev"><li>server reports a context of 4,096 tokens; the model was trained for 40,960</li><li>prompts longer than 4,096 tokens lose their beginning without any error</li></ul>
 
-<div class="fix">Fix: Set the context length to 16,384 · run <code>aidoctor fix</code><div>If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` instead.</div><div>Or set it for this model only: `/set parameter num_ctx 16384` in `ollama run`, or &#34;num_ctx&#34;: 16384 in API options.</div></div>
+<div class="fix">Fix: Set the context length to 16,384 · run <code>fineprint fix</code><div>If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` instead.</div><div>Or set it for this model only: `/set parameter num_ctx 16384` in `ollama run`, or &#34;num_ctx&#34;: 16384 in API options.</div></div>
 
-<div class="id">Why: <code>aidoctor explain trunc-01</code></div>
+<div class="id">Why: <code>fineprint explain trunc-01</code></div>
 </div>
 
 <div class="f attention">
@@ -106,8 +106,8 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 <ul class="ev"><li>10.2 GB loaded, 6.3 GB in GPU memory</li><li>quantization Q8_0, 8.2B</li></ul>
 
 
-<div class="next">Next: Try a smaller quantization · Lower the context size · Tune with llama.cpp --fit or llmfit · <a href="https://mindyard.threeum.cloud/?ref=aidoctor&amp;next=spill" rel="noopener noreferrer">Run this model on MindYard (opt-in)</a></div>
-<div class="id">Why: <code>aidoctor explain spill-01</code></div>
+<div class="next">Next: Try a smaller quantization · Lower the context size · Tune with llama.cpp --fit or llmfit · <a href="https://mindyard.threeum.cloud/?ref=fineprint&amp;next=spill" rel="noopener noreferrer">Run this model on MindYard (opt-in)</a></div>
+<div class="id">Why: <code>fineprint explain spill-01</code></div>
 </div>
 
 <div class="f attention">
@@ -116,7 +116,7 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 
 <div class="fix">Fix: Download the file again from the original publisher<div>Delete ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf and download it again from the original publisher.</div></div>
 
-<div class="id">Why: <code>aidoctor explain prov-01</code></div>
+<div class="id">Why: <code>fineprint explain prov-01</code></div>
 </div>
 
 <div class="f attention">
@@ -125,16 +125,16 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 
 
 
-<div class="id">Why: <code>aidoctor explain prov-02</code></div>
+<div class="id">Why: <code>fineprint explain prov-02</code></div>
 </div>
 
 <div class="f attention">
 <div class="t">MCP server &#34;notes&#34; in Cursor changed since 13 Dec 2026</div>
 <ul class="ev"><li>~/.cursor/mcp.json</li><li>was: uvx notes-mcp==2.0.3</li><li>now: uvx notes-mcp==2.1.0</li></ul>
 
-<div class="fix">Fix: Accept the change if you made it<div>If you made this change: `aidoctor pins accept`. If not, remove the server from ~/.cursor/mcp.json.</div></div>
+<div class="fix">Fix: Accept the change if you made it<div>If you made this change: `fineprint pins accept`. If not, remove the server from ~/.cursor/mcp.json.</div></div>
 
-<div class="id">Why: <code>aidoctor explain mcp-01</code></div>
+<div class="id">Why: <code>fineprint explain mcp-01</code></div>
 </div>
 
 <h2 class="working">Working</h2>
@@ -145,7 +145,7 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 
 
 
-<div class="id">Why: <code>aidoctor explain prov-ok</code></div>
+<div class="id">Why: <code>fineprint explain prov-ok</code></div>
 </div>
 
 <div class="f working">
@@ -154,7 +154,7 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 
 
 
-<div class="id">Why: <code>aidoctor explain secret-ok</code></div>
+<div class="id">Why: <code>fineprint explain secret-ok</code></div>
 </div>
 
 <div class="f working">
@@ -163,8 +163,8 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 
 
 
-<div class="id">Why: <code>aidoctor explain mcp-ok</code></div>
+<div class="id">Why: <code>fineprint explain mcp-ok</code></div>
 </div>
 
-<footer>Generated on this computer by Local AI Doctor. Nothing in this report was sent anywhere. Links open only if you click them.</footer>
+<footer>Generated on this computer by Fineprint. Nothing in this report was sent anywhere. Links open only if you click them.</footer>
 </main></body></html>

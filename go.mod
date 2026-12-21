@@ -1,4 +1,4 @@
-module github.com/threeum-cloud/local-ai-doctor
+module github.com/threeum-cloud/fineprint
 
 go 1.26.0
 

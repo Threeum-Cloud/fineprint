@@ -4,26 +4,26 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	rt "github.com/threeum-cloud/local-ai-doctor/internal/runtime"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	rt "github.com/threeum-cloud/fineprint/internal/runtime"
 )
 
 // Spill reports loaded models that do not fit in GPU memory and run partly
 // on the CPU (Ollama's /api/ps reports size and size_vram).
 type Spill struct{}
 
-// Name implements doctor.Check.
+// Name implements core.Check.
 func (Spill) Name() string { return "spill" }
 
 // spillThreshold ignores small spills (a few percent is normal for
 // buffers kept in system memory).
 const spillThreshold = 0.05
 
-// Run implements doctor.Check.
-func (Spill) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
-	var out []doctor.Finding
+// Run implements core.Check.
+func (Spill) Run(ctx context.Context, env *core.Env) []core.Finding {
+	var out []core.Finding
 	ok := 0
-	for _, r := range env.RuntimesOf(doctor.KindOllama) {
+	for _, r := range env.RuntimesOf(core.KindOllama) {
 		if !r.Reachable {
 			continue
 		}
@@ -41,7 +41,7 @@ func (Spill) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 				continue
 			}
 			pct := int(cpu*100 + 0.5)
-			f := finding("spill-01", doctor.Attention, m.Name)
+			f := finding("spill-01", core.Attention, m.Name)
 			if m.SizeVRAM == 0 {
 				f.Title = "Model runs entirely on the CPU (" + m.Name + ")"
 			} else {
@@ -56,21 +56,21 @@ func (Spill) Run(ctx context.Context, env *doctor.Env) []doctor.Finding {
 		}
 	}
 	if len(out) == 0 && ok > 0 {
-		f := finding("spill-ok", doctor.Working, "")
+		f := finding("spill-ok", core.Working, "")
 		f.Evidence = []string{commas(ok) + " loaded " + plural(ok, "model", "models") + " fully on the GPU"}
 		out = append(out, f)
 	}
 	return out
 }
 
-func spillNext(env *doctor.Env) []doctor.Next {
-	next := []doctor.Next{
+func spillNext(env *core.Env) []core.Next {
+	next := []core.Next{
 		{Label: "Try a smaller quantization"},
 		{Label: "Lower the context size"},
 		{Label: "Tune with llama.cpp --fit or llmfit"},
 	}
 	if !env.Options.NoSuggestions {
-		next = append(next, doctor.Next{Label: "Run this model on MindYard (opt-in)", URL: MindYardURL + "&next=spill", Suggestion: true})
+		next = append(next, core.Next{Label: "Run this model on MindYard (opt-in)", URL: MindYardURL + "&next=spill", Suggestion: true})
 	}
 	return next
 }

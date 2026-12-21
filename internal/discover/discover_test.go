@@ -12,20 +12,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/hw"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/hw"
 )
 
 func TestKindOfProcess(t *testing.T) {
-	cases := map[string]doctor.Process{
-		doctor.KindOllama:       {Name: "ollama", Cmdline: []string{"ollama", "serve"}},
-		doctor.KindLlamaServer:  {Name: "llama-server"},
-		doctor.KindLlamaRPC:     {Name: "rpc-server.exe"},
-		doctor.KindVLLM:         {Name: "python3", Cmdline: []string{"python3", "-m", "vllm.entrypoints.openai.api_server"}},
-		doctor.KindMLX:          {Name: "python", Cmdline: []string{"python", "-m", "mlx_lm.server"}},
-		doctor.KindMCPInspector: {Name: "node", Cmdline: []string{"node", "/x/node_modules/@modelcontextprotocol/inspector/cli.js"}},
-		doctor.KindLMStudio:     {Name: "LM Studio"},
-		"":                      {Name: "python3", Cmdline: []string{"python3", "app.py"}},
+	cases := map[string]core.Process{
+		core.KindOllama:       {Name: "ollama", Cmdline: []string{"ollama", "serve"}},
+		core.KindLlamaServer:  {Name: "llama-server"},
+		core.KindLlamaRPC:     {Name: "rpc-server.exe"},
+		core.KindVLLM:         {Name: "python3", Cmdline: []string{"python3", "-m", "vllm.entrypoints.openai.api_server"}},
+		core.KindMLX:          {Name: "python", Cmdline: []string{"python", "-m", "mlx_lm.server"}},
+		core.KindMCPInspector: {Name: "node", Cmdline: []string{"node", "/x/node_modules/@modelcontextprotocol/inspector/cli.js"}},
+		core.KindLMStudio:     {Name: "LM Studio"},
+		"":                    {Name: "python3", Cmdline: []string{"python3", "app.py"}},
 	}
 	for want, p := range cases {
 		if got := KindOfProcess(p); got != want {
@@ -76,11 +76,11 @@ func TestRunFindsRuntimesAndModels(t *testing.T) {
 	d := &Discoverer{
 		OS: "linux", Arch: "amd64", Home: home, Getenv: func(string) string { return "" },
 		HTTP: LoopbackClient(2 * time.Second),
-		ListProcesses: func(context.Context) ([]doctor.Process, error) {
-			return []doctor.Process{{PID: 10, Name: "ollama", Cmdline: []string{"ollama", "serve"}}, {PID: 11, Name: "bash"}}, nil
+		ListProcesses: func(context.Context) ([]core.Process, error) {
+			return []core.Process{{PID: 10, Name: "ollama", Cmdline: []string{"ollama", "serve"}}, {PID: 11, Name: "bash"}}, nil
 		},
-		ListListeners: func(context.Context) ([]doctor.Listener, error) {
-			return []doctor.Listener{{IP: "127.0.0.1", Port: port, PID: 10}, {IP: "0.0.0.0", Port: 22, PID: 1}}, nil
+		ListListeners: func(context.Context) ([]core.Listener, error) {
+			return []core.Listener{{IP: "127.0.0.1", Port: port, PID: 10}, {IP: "0.0.0.0", Port: 22, PID: 1}}, nil
 		},
 		DetectHW: func(context.Context) hw.Info { return hw.Info{OS: "linux", GPUVendor: hw.VendorNone} },
 	}
@@ -88,9 +88,9 @@ func TestRunFindsRuntimesAndModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ol *doctor.Runtime
+	var ol *core.Runtime
 	for _, r := range env.Runtimes {
-		if r.Kind == doctor.KindOllama {
+		if r.Kind == core.KindOllama {
 			ol = r
 		}
 	}
@@ -100,11 +100,11 @@ func TestRunFindsRuntimesAndModels(t *testing.T) {
 	if len(env.Processes) != 1 {
 		t.Errorf("irrelevant processes kept: %+v", env.Processes)
 	}
-	byName := map[string]doctor.Model{}
+	byName := map[string]core.Model{}
 	for _, m := range env.Models {
 		byName[m.Name] = m
 	}
-	if m := byName["qwen3:8b"]; m.Runtime != doctor.KindOllama || filepath.Base(m.Path) != "sha256-abc" {
+	if m := byName["qwen3:8b"]; m.Runtime != core.KindOllama || filepath.Base(m.Path) != "sha256-abc" {
 		t.Errorf("ollama model = %+v", m)
 	}
 	if m := byName["org/Repo-GGUF/m-Q4_K_M.gguf"]; m.Repo != "org/Repo-GGUF" || m.File != "m-Q4_K_M.gguf" {

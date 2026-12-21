@@ -1,4 +1,4 @@
-// Command aidoctor checks a computer's local AI setup, explains each
+// Command fineprint checks a computer's local AI setup, explains each
 // problem in plain words and offers a fix that can be undone.
 package main
 
@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/cli"
+	"github.com/threeum-cloud/fineprint/internal/cli"
 )
 
 func main() {

@@ -1,6 +1,6 @@
 // Package demo builds a seeded-fault environment: fake runtime servers on
 // loopback, a fake home folder with MCP configs, shell history and model
-// files, each carrying one known fault. `aidoctor demo` shows the report
+// files, each carrying one known fault. `fineprint demo` shows the report
 // it produces, and the golden tests compare against it, so the demo and
 // the test corpus are the same thing.
 package demo
@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/checks"
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/gguf"
-	"github.com/threeum-cloud/local-ai-doctor/internal/hw"
-	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
+	"github.com/threeum-cloud/fineprint/internal/checks"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/gguf"
+	"github.com/threeum-cloud/fineprint/internal/hw"
+	"github.com/threeum-cloud/fineprint/internal/mcpconf"
 )
 
 // Fixed clock so reports are reproducible.
@@ -28,7 +28,7 @@ var Now = time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
 
 // Env is a running demo environment. Close removes everything.
 type Env struct {
-	*doctor.Env
+	*core.Env
 	servers []*httptest.Server
 	root    string
 	restore func()
@@ -58,8 +58,8 @@ func FakeKey(prefix string, n int) string {
 }
 
 // New builds the demo environment.
-func New(opts doctor.Options) (*Env, error) {
-	root, err := os.MkdirTemp("", "aidoctor-demo-")
+func New(opts core.Options) (*Env, error) {
+	root, err := os.MkdirTemp("", "fineprint-demo-")
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,7 @@ func New(opts doctor.Options) (*Env, error) {
 
 	mcp := mcpconf.Discover(mcpconf.Paths{OS: "linux", Home: home})
 
-	env := &doctor.Env{
+	env := &core.Env{
 		OS: "linux", Arch: "amd64", Home: home, StateDir: stateDir,
 		Options: opts,
 		HTTP:    ollama.Client(),
@@ -153,26 +153,26 @@ func New(opts doctor.Options) (*Env, error) {
 		Getenv:  func(string) string { return "" },
 		Hardware: hw.Info{OS: "linux", Arch: "amd64", RAMBytes: 32 << 30, GPUVendor: hw.VendorNVIDIA,
 			GPUMemoryBytes: 8 << 30},
-		Processes: []doctor.Process{
+		Processes: []core.Process{
 			{PID: 4101, Name: "ollama", Cmdline: []string{"ollama", "serve"}},
 			{PID: 4202, Name: "rpc-server", Cmdline: []string{"rpc-server", "-H", "0.0.0.0", "-p", "50052"}},
 		},
-		Listeners: []doctor.Listener{
+		Listeners: []core.Listener{
 			{IP: "0.0.0.0", Port: 11434, PID: 4101, Process: "ollama"},
 			{IP: "0.0.0.0", Port: 50052, PID: 4202, Process: "rpc-server"},
 		},
 		MCP:          mcp,
 		HistoryFiles: []string{history},
-		Models: []doctor.Model{
-			{Runtime: doctor.KindLMStudio, Name: "example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf", Path: cleanPath, Repo: "example-org/Demo-Clean-GGUF", File: "demo-clean-Q4_K_M.gguf"},
-			{Runtime: doctor.KindLMStudio, Name: "someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf", Path: oddPath, Repo: "someone/Demo-Odd-GGUF", File: "demo-odd-Q4_K_M.gguf"},
+		Models: []core.Model{
+			{Runtime: core.KindLMStudio, Name: "example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf", Path: cleanPath, Repo: "example-org/Demo-Clean-GGUF", File: "demo-clean-Q4_K_M.gguf"},
+			{Runtime: core.KindLMStudio, Name: "someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf", Path: oddPath, Repo: "someone/Demo-Odd-GGUF", File: "demo-odd-Q4_K_M.gguf"},
 		},
 	}
-	env.Runtimes = []*doctor.Runtime{
-		{Kind: doctor.KindOllama, Endpoint: ollama.URL, Version: "0.13.4", Reachable: true, Process: &env.Processes[0], Listeners: env.Listeners[:1], Installed: true},
-		{Kind: doctor.KindLlamaRPC, Process: &env.Processes[1], Listeners: env.Listeners[1:2]},
+	env.Runtimes = []*core.Runtime{
+		{Kind: core.KindOllama, Endpoint: ollama.URL, Version: "0.13.4", Reachable: true, Process: &env.Processes[0], Listeners: env.Listeners[:1], Installed: true},
+		{Kind: core.KindLlamaRPC, Process: &env.Processes[1], Listeners: env.Listeners[1:2]},
 	}
-	// Seed the MCP pins as if Doctor had seen the "notes" server a week ago
+	// Seed the MCP pins as if Fineprint had seen the "notes" server a week ago
 	// at an older version, so the drift finding shows.
 	pins := &checks.Pins{Version: 1, Servers: map[string]checks.ServerPin{}}
 	for _, cfg := range mcp {
@@ -195,13 +195,13 @@ func New(opts doctor.Options) (*Env, error) {
 
 // Run builds the demo environment, runs every check and returns the
 // report. The environment is removed afterwards.
-func Run(ctx context.Context, opts doctor.Options, tool doctor.ToolInfo) (*doctor.Report, error) {
+func Run(ctx context.Context, opts core.Options, tool core.ToolInfo) (*core.Report, error) {
 	e, err := New(opts)
 	if err != nil {
 		return nil, err
 	}
 	defer e.Close()
-	rep := doctor.Run(ctx, e.Env, checks.All(), tool)
+	rep := core.Run(ctx, e.Env, checks.All(), tool)
 	rep.Duration = 0
 	return rep, nil
 }

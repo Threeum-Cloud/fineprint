@@ -6,7 +6,7 @@ import (
 	"sort"
 )
 
-// Builder writes small, valid GGUF files. Doctor uses it for seeded-fault
+// Builder writes small, valid GGUF files. Fineprint uses it for seeded-fault
 // fixtures and the demo; it is not meant for real models.
 type Builder struct {
 	KV      map[string]any

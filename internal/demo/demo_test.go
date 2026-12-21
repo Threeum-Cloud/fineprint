@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
-	"github.com/threeum-cloud/local-ai-doctor/internal/evidence"
-	"github.com/threeum-cloud/local-ai-doctor/internal/render"
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/evidence"
+	"github.com/threeum-cloud/fineprint/internal/render"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -20,7 +20,7 @@ var update = flag.Bool("update", false, "rewrite golden files")
 // compares the report with testdata/demo.golden. Each seeded fault must be
 // found, and nothing else.
 func TestGoldenReport(t *testing.T) {
-	rep, err := Run(context.Background(), doctor.Options{}, doctor.ToolInfo{Name: "aidoctor", Version: "test"})
+	rep, err := Run(context.Background(), core.Options{}, core.ToolInfo{Name: "fineprint", Version: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestGoldenReport(t *testing.T) {
 }
 
 func TestEverySeededFaultIsFound(t *testing.T) {
-	rep, err := Run(context.Background(), doctor.Options{}, doctor.ToolInfo{Version: "test"})
+	rep, err := Run(context.Background(), core.Options{}, core.ToolInfo{Version: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestEverySeededFaultIsFound(t *testing.T) {
 	}
 	// The issue block built from this report must not carry anything from
 	// the fake machine's paths, model names or keys.
-	block := evidence.FromReport(rep, doctor.Env{}.Hardware, false, Now).Block()
+	block := evidence.FromReport(rep, core.Env{}.Hardware, false, Now).Block()
 	for _, s := range []string{"qwen3", "Demo-Odd", "/home", "notes-mcp", "0.0.0.0", "11434", "ghp_", "sk-proj"} {
 		if strings.Contains(block, s) {
 			t.Errorf("issue block contains %q", s)
@@ -61,7 +61,7 @@ func TestEverySeededFaultIsFound(t *testing.T) {
 }
 
 func TestDemoLeavesNothingBehind(t *testing.T) {
-	e, err := New(doctor.Options{})
+	e, err := New(core.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

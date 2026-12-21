@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
+	"github.com/threeum-cloud/fineprint/internal/core"
 )
 
 func TestBuiltinPacksPassTheirFixtures(t *testing.T) {
@@ -32,7 +32,7 @@ func TestBuiltinPacksPassTheirFixtures(t *testing.T) {
 }
 
 func TestValidateRejectsUnsafePacks(t *testing.T) {
-	base := "schema: aidoctor.pack/v1\nname: x-pack\nchecks:\n  - id: c1\n    title: T\n    severity: attention\n    explain: {what: W}\n"
+	base := "schema: fineprint.pack/v1\nname: x-pack\nchecks:\n  - id: c1\n    title: T\n    severity: attention\n    explain: {what: W}\n"
 	cases := map[string]string{
 		"reads ssh keys":  base + "    source: {file: ~/.ssh/id_ed25519}\n    when: {present: true}\n",
 		"leaves home":     base + "    source: {file: ~/../etc/shadow}\n    when: {present: true}\n",
@@ -60,7 +60,7 @@ func TestFileSourceRedactsSecrets(t *testing.T) {
 	os.MkdirAll(filepath.Join(home, ".config", "app"), 0o700)
 	key := "ghp_" + strings.Repeat("aB3dE5fG7h", 4)[:36]
 	os.WriteFile(filepath.Join(home, ".config", "app", "c.json"), []byte(`{"auth":{"token":"`+key+`"},"models":[{"ctx":2048},{"ctx":65536}]}`), 0o600)
-	p, err := Parse([]byte(`schema: aidoctor.pack/v1
+	p, err := Parse([]byte(`schema: fineprint.pack/v1
 name: app
 checks:
   - id: token
@@ -81,7 +81,7 @@ checks:
 	if err != nil {
 		t.Fatal(err)
 	}
-	fs := Evaluate(context.Background(), &doctor.Env{Home: home}, p)
+	fs := Evaluate(context.Background(), &core.Env{Home: home}, p)
 	if len(fs) != 2 {
 		t.Fatalf("findings = %+v", fs)
 	}
@@ -95,7 +95,7 @@ checks:
 
 func TestBrokenFixtureIsReported(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "pack.yaml"), []byte(`schema: aidoctor.pack/v1
+	os.WriteFile(filepath.Join(dir, "pack.yaml"), []byte(`schema: fineprint.pack/v1
 name: demo-pack
 checks:
   - id: flag-on
@@ -131,7 +131,7 @@ func TestUserPackReplacesBuiltin(t *testing.T) {
 	root := t.TempDir()
 	d := filepath.Join(root, "mine")
 	os.MkdirAll(d, 0o700)
-	os.WriteFile(filepath.Join(d, "pack.yaml"), []byte("schema: aidoctor.pack/v1\nname: runtime-config\nchecks:\n  - id: only\n    title: T\n    severity: attention\n    runtime: vllm\n    source: {flag: --x}\n    when: {present: true}\n    explain: {what: W}\n"), 0o600)
+	os.WriteFile(filepath.Join(d, "pack.yaml"), []byte("schema: fineprint.pack/v1\nname: runtime-config\nchecks:\n  - id: only\n    title: T\n    severity: attention\n    runtime: vllm\n    source: {flag: --x}\n    when: {present: true}\n    explain: {what: W}\n"), 0o600)
 	os.MkdirAll(filepath.Join(root, "broken"), 0o700)
 	os.WriteFile(filepath.Join(root, "broken", "pack.yaml"), []byte("schema: nope"), 0o600)
 	ps, errs := Load(root)

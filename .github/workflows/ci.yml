@@ -30,7 +30,7 @@ jobs:
       - name: Test
         run: go test -race -count=1 ./...
       - name: Demo runs
-        run: go run ./cmd/aidoctor demo --no-color
+        run: go run ./cmd/fineprint demo --no-color
 
   lint:
     runs-on: ubuntu-latest

@@ -1,7 +1,7 @@
 {
-  "schema": "aidoctor.report/v1",
+  "schema": "fineprint.report/v1",
   "tool": {
-    "name": "aidoctor",
+    "name": "fineprint",
     "version": "0.1.0"
   },
   "started_at": "2026-12-20T09:30:00Z",
@@ -38,10 +38,10 @@
         "changes": [
           {
             "kind": "write_file",
-            "path": "/etc/systemd/system/ollama.service.d/aidoctor-host.conf",
-            "content": "# Written by Local AI Doctor. Remove with `aidoctor undo`.\n[Service]\nEnvironment=\"OLLAMA_HOST=127.0.0.1:11434\"\n",
+            "path": "/etc/systemd/system/ollama.service.d/fineprint-host.conf",
+            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_HOST=127.0.0.1:11434\"\n",
             "mode": 420,
-            "describe": "Write /etc/systemd/system/ollama.service.d/aidoctor-host.conf setting OLLAMA_HOST=127.0.0.1:11434"
+            "describe": "Write /etc/systemd/system/ollama.service.d/fineprint-host.conf setting OLLAMA_HOST=127.0.0.1:11434"
           },
           {
             "kind": "run_command",
@@ -137,8 +137,8 @@
       "fix": {
         "summary": "Upgrade to b12658 or later",
         "manual": [
-          "Upgrade llama.cpp RPC server to b12658 or later, then re-run aidoctor.",
-          "Doctor could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime's About screen."
+          "Upgrade llama.cpp RPC server to b12658 or later, then re-run fineprint.",
+          "Fineprint could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime's About screen."
         ]
       },
       "refs": [
@@ -184,7 +184,7 @@
           {
             "kind": "redact_secrets",
             "path": "/home/demo/.zsh_history",
-            "describe": "Replace each key in ~/.zsh_history with [removed by aidoctor]"
+            "describe": "Replace each key in ~/.zsh_history with [removed by fineprint]"
           }
         ],
         "manual": [
@@ -208,10 +208,10 @@
         "changes": [
           {
             "kind": "write_file",
-            "path": "/etc/systemd/system/ollama.service.d/aidoctor-context.conf",
-            "content": "# Written by Local AI Doctor. Remove with `aidoctor undo`.\n[Service]\nEnvironment=\"OLLAMA_CONTEXT_LENGTH=16384\"\n",
+            "path": "/etc/systemd/system/ollama.service.d/fineprint-context.conf",
+            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_CONTEXT_LENGTH=16384\"\n",
             "mode": 420,
-            "describe": "Write /etc/systemd/system/ollama.service.d/aidoctor-context.conf setting OLLAMA_CONTEXT_LENGTH=16384"
+            "describe": "Write /etc/systemd/system/ollama.service.d/fineprint-context.conf setting OLLAMA_CONTEXT_LENGTH=16384"
           },
           {
             "kind": "run_command",
@@ -270,7 +270,7 @@
         },
         {
           "label": "Run this model on MindYard (opt-in)",
-          "url": "https://mindyard.threeum.cloud/?ref=aidoctor\u0026next=spill",
+          "url": "https://mindyard.threeum.cloud/?ref=fineprint\u0026next=spill",
           "suggestion": true
         }
       ]
@@ -318,7 +318,7 @@
       "fix": {
         "summary": "Accept the change if you made it",
         "manual": [
-          "If you made this change: `aidoctor pins accept`. If not, remove the server from ~/.cursor/mcp.json."
+          "If you made this change: `fineprint pins accept`. If not, remove the server from ~/.cursor/mcp.json."
         ]
       }
     },

@@ -1,5 +1,5 @@
 name: New check
-description: A local AI problem Doctor should catch
+description: A local AI problem Fineprint should catch
 labels: [check-request]
 body:
   - type: textarea

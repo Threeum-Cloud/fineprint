@@ -1,7 +1,7 @@
 // Package advisory matches local runtimes against published security
 // advisories.
 //
-// Doctor consumes advisories; it does not curate a CVE list of its own
+// Fineprint consumes advisories; it does not curate a CVE list of its own
 // opinions. Each entry carries the version range from the advisory, the
 // preconditions that make it apply (for example "rpc-server is running" or
 // "--sleep-idle-seconds is set") and the exposure that makes it Risky (for
@@ -74,10 +74,10 @@ type Snapshot struct {
 }
 
 // SnapshotSchema is the expected schema name.
-const SnapshotSchema = "aidoctor.advisories/v1"
+const SnapshotSchema = "fineprint.advisories/v1"
 
 // Load returns the advisories built into the binary merged with the cache
-// written by `aidoctor update`. When both hold the same advisory, the newer
+// written by `fineprint update`. When both hold the same advisory, the newer
 // snapshot's entry wins. An invalid or missing cache is ignored.
 func Load(cachePath string) (*Snapshot, string, error) {
 	base, err := Parse(embedded)
