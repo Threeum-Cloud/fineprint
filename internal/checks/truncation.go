@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"math/big"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +32,9 @@ func (Truncation) Run(ctx context.Context, env *core.Env) []core.Finding {
 	var out []core.Finding
 	ok := 0
 	for _, r := range env.Runtimes {
+		if r.Kind == core.KindOllama && !ollamaHasLoadedModel(ctx, env, r) {
+			out = append(out, ollamaContextSetting(ctx, env)...)
+		}
 		if !r.Reachable {
 			continue
 		}
@@ -44,6 +48,10 @@ func (Truncation) Run(ctx context.Context, env *core.Env) []core.Finding {
 			fs, n := llamaTruncation(ctx, c)
 			out = append(out, fs...)
 			ok += n
+		case core.KindLMStudio:
+			fs, n := lmStudioTruncation(ctx, c)
+			out = append(out, fs...)
+			ok += n
 		}
 		if env.Options.Deep {
 			out = append(out, needleTest(ctx, r, c)...)
@@ -52,7 +60,7 @@ func (Truncation) Run(ctx context.Context, env *core.Env) []core.Finding {
 	// Collapse: a confirmed finding replaces the settings-level one for the
 	// same subject.
 	out = dedupeTrunc(out)
-	if ok > 0 && !hasID(out, "trunc-01", "trunc-02") {
+	if ok > 0 && !hasID(out, "trunc-01", "trunc-02", "trunc-03") {
 		f := finding("trunc-ok", core.Working, "")
 		f.Evidence = []string{commas(ok) + " loaded " + plural(ok, "model", "models") + " checked"}
 		out = append(out, f)
@@ -93,8 +101,66 @@ func ollamaTruncation(ctx context.Context, env *core.Env, c *rt.Client) ([]core.
 			fmt.Sprintf("%s a context of %s tokens; the model was trained for %s", source, commas(active), commas(trained)),
 			"prompts longer than " + commas(active) + " tokens lose their beginning without any error",
 		}
-		f.Fix = ollamaEnvFix(env, "OLLAMA_CONTEXT_LENGTH", fmt.Sprint(suggest), fmt.Sprintf("Set the context length to %s", commas(suggest)), "fineprint-context.conf")
+		f.Fix = ollamaEnvFix(env, "OLLAMA_CONTEXT_LENGTH", fmt.Sprint(suggest), fmt.Sprintf("Set the context length to %s", commas(suggest)), "zz-fineprint-context.conf")
 		f.Fix.Manual = append(f.Fix.Manual, fmt.Sprintf("Or set it for this model only: `/set parameter num_ctx %d` in `ollama run`, or \"num_ctx\": %d in API options.", suggest, suggest))
+		out = append(out, f)
+	}
+	return out, ok
+}
+
+// ollamaHasLoadedModel reports whether the server can say which context it
+// really uses, which is better evidence than a setting.
+func ollamaHasLoadedModel(ctx context.Context, env *core.Env, r *core.Runtime) bool {
+	if !r.Reachable {
+		return false
+	}
+	ps, err := rt.New(r.Endpoint, env.HTTP).OllamaPS(ctx)
+	return err == nil && len(ps) > 0
+}
+
+// ollamaContextSetting reports an OLLAMA_CONTEXT_LENGTH that will cut long
+// prompts once a model is loaded, or that Ollama cannot use.
+func ollamaContextSetting(ctx context.Context, env *core.Env) []core.Finding {
+	const name = "OLLAMA_CONTEXT_LENGTH"
+	value, source := ollamaSetting(ctx, env, name)
+	if value == "" {
+		return nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(value))
+	if err == nil && (n == 0 || n >= smallContext) {
+		return nil // 0 is Ollama's own default
+	}
+	f := finding("trunc-03", core.Attention, "ollama")
+	if err != nil || n < 0 {
+		f.Title = "Ollama's context length setting is not a valid number"
+	} else {
+		f.Title = "Ollama is set to cut prompts after " + commas(n) + " tokens"
+	}
+	f.Evidence = []string{name + "=" + truncate(value, 40) + " (" + source + ")"}
+	f.Fix = ollamaEnvFix(env, name, strconv.Itoa(smallContext), "Set the context length to "+commas(smallContext), "zz-fineprint-context.conf")
+	return []core.Finding{f}
+}
+
+func lmStudioTruncation(ctx context.Context, c *rt.Client) ([]core.Finding, int) {
+	models, err := c.LMStudioModels(ctx)
+	if err != nil {
+		return nil, 0
+	}
+	var out []core.Finding
+	ok := 0
+	for _, m := range models {
+		active, trained := m.LoadedContextLength, m.MaxContextLength
+		if m.State != "loaded" || m.Type == "embeddings" || active == 0 || trained == 0 {
+			continue
+		}
+		if active >= trained || active >= smallContext {
+			ok++
+			continue
+		}
+		f := finding("trunc-01", core.Attention, m.ID)
+		f.Title = "Long prompts are cut short (" + m.ID + ")"
+		f.Evidence = []string{fmt.Sprintf("LM Studio loaded it with a context of %s tokens; the model supports %s", commas(active), commas(trained))}
+		f.Fix = &core.Fix{Summary: "Load the model with a larger context", Manual: []string{fmt.Sprintf("In LM Studio, open the model's load settings, set Context Length to %d, and load the model again.", min(trained, smallContext))}}
 		out = append(out, f)
 	}
 	return out, ok

@@ -255,7 +255,9 @@ type LMStudioModel struct {
 	Type             string `json:"type"`
 	State            string `json:"state"`
 	MaxContextLength int    `json:"max_context_length"`
-	Quantization     string `json:"quantization"`
+	// LoadedContextLength is set while the model is loaded.
+	LoadedContextLength int    `json:"loaded_context_length"`
+	Quantization        string `json:"quantization"`
 }
 
 // LMStudioModels calls GET /api/v0/models.

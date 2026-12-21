@@ -48,6 +48,10 @@ func (Exposure) Run(ctx context.Context, env *core.Env) []core.Finding {
 		for _, l := range exposed {
 			f.Evidence = append(f.Evidence, "listening on "+l.Addr()+describeProc(l))
 		}
+		if s, ok := core.SocketOnly[r.Kind]; ok && s.MayHaveAuth && !auth {
+			f.Severity = core.Attention
+			f.Evidence = append(f.Evidence, "Fineprint cannot see whether it asks for an API key")
+		}
 		if auth {
 			f.Severity = core.Attention
 			f.Title += " (protected by an API key)"
@@ -77,7 +81,7 @@ func exposedListeners(r *core.Runtime) []core.Listener {
 	// A process started with --host 0.0.0.0 but whose socket we could not
 	// read (another user's process) still counts.
 	if len(out) == 0 && r.Process != nil {
-		for _, flag := range []string{"--host", "-H"} {
+		for _, flag := range []string{"--host", "-H", "--hostname"} {
 			if h, ok := r.Process.Flag(flag); ok {
 				if ip := net.ParseIP(strings.Trim(h, "[]")); ip != nil && !ip.IsLoopback() {
 					port := 0
@@ -130,7 +134,7 @@ func exposureFix(env *core.Env, r *core.Runtime) *core.Fix {
 				break
 			}
 		}
-		return ollamaEnvFix(env, "OLLAMA_HOST", "127.0.0.1:"+port, "Bind Ollama to 127.0.0.1", "fineprint-host.conf")
+		return ollamaEnvFix(env, "OLLAMA_HOST", "127.0.0.1:"+port, "Bind Ollama to 127.0.0.1", "zz-fineprint-host.conf")
 	case core.KindLlamaServer:
 		return &core.Fix{Summary: "Restart llama-server with --host 127.0.0.1", Manual: []string{"Stop llama-server and start it again with `--host 127.0.0.1` (the default). Add `--api-key` if other machines must reach it."}}
 	case core.KindLlamaRPC:
@@ -141,6 +145,9 @@ func exposureFix(env *core.Env, r *core.Runtime) *core.Fix {
 		return &core.Fix{Summary: "Restart vLLM with --host 127.0.0.1", Manual: []string{"Start vLLM with `--host 127.0.0.1`, and add `--api-key` if it must be reachable from other machines."}}
 	case core.KindMCPInspector:
 		return &core.Fix{Summary: "Run the Inspector on localhost", Manual: []string{"Restart the MCP Inspector without HOST=0.0.0.0 and keep its session token on."}}
+	}
+	if s, ok := core.SocketOnly[r.Kind]; ok {
+		return &core.Fix{Summary: "Keep " + s.Name + " on 127.0.0.1", Manual: []string{s.Loopback}}
 	}
 	return &core.Fix{Summary: "Bind the server to 127.0.0.1", Manual: []string{"Restart the server so it listens on 127.0.0.1 only."}}
 }

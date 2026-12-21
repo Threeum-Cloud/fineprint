@@ -19,7 +19,7 @@ var (
 // operating system:
 //
 //   - Linux with the systemd service: a drop-in file plus a reload and
-//     restart (needs administrator rights).
+//     restart (needs administrator rights, except for a user service).
 //   - macOS app: launchctl setenv, then quit and reopen Ollama.
 //   - Windows app: a user environment variable, then quit and reopen
 //     Ollama from the Start menu.
@@ -30,9 +30,15 @@ func ollamaEnvFix(env *core.Env, name, value, summary, dropIn string) *core.Fix 
 	manualShell := "If you start Ollama yourself with `ollama serve`, start it as `" + name + "=" + value + " ollama serve` instead."
 	switch env.OS {
 	case "linux":
-		if unit := findSystemdUnit("ollama.service"); unit != "" {
-			path := filepath.Join(SystemdDropInDir, dropIn)
-			fix.RequiresAdmin = true
+		if unit, ok := findOllamaUnit(env); ok {
+			path := filepath.Join(unit.writeDir, dropIn)
+			systemctl := []string{"systemctl"}
+			if unit.user {
+				systemctl = append(systemctl, "--user")
+			}
+			reload := append(systemctl[:len(systemctl):len(systemctl)], "daemon-reload")
+			restart := append(systemctl[:len(systemctl):len(systemctl)], "restart", "ollama")
+			fix.RequiresAdmin = !unit.user
 			fix.Restart = "the ollama service"
 			fix.Changes = []core.Change{
 				{
@@ -41,11 +47,11 @@ func ollamaEnvFix(env *core.Env, name, value, summary, dropIn string) *core.Fix 
 					Describe: "Write " + path + " setting " + name + "=" + value,
 				},
 				{
-					Kind: core.RunCommand, Args: []string{"systemctl", "daemon-reload"}, UndoArgs: []string{"systemctl", "daemon-reload"},
+					Kind: core.RunCommand, Args: reload, UndoArgs: reload,
 					Describe: "Reload systemd",
 				},
 				{
-					Kind: core.RunCommand, Args: []string{"systemctl", "restart", "ollama"}, UndoArgs: []string{"systemctl", "restart", "ollama"},
+					Kind: core.RunCommand, Args: restart, UndoArgs: restart,
 					Describe: "Restart the ollama service",
 				},
 			}

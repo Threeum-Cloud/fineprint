@@ -74,6 +74,13 @@ var entries = []Entry{
 		Fix:  "See trunc-01.",
 	},
 	{
+		ID: "trunc-03", Check: "truncation", Title: "Ollama is set to a small context",
+		What:   "OLLAMA_CONTEXT_LENGTH is set to a small number, or to something that is not a number. No model is loaded, so Fineprint read the setting instead of asking the server.",
+		Why:    "Every model Ollama loads gets this context, and longer prompts lose their beginning without any error.",
+		Fix:    "Raise the value (`fineprint fix` can do this), then restart Ollama.",
+		Limits: "A model can override the setting with num_ctx. On Linux, Fineprint reads Environment= lines of the ollama service, not files named by EnvironmentFile=.",
+	},
+	{
 		ID: "trunc-ok", Check: "truncation", Title: "The context window matches the model",
 		What: "The server's context size is large enough for the model's trained context, or was confirmed with a long-prompt test.",
 	},
@@ -84,7 +91,42 @@ var entries = []Entry{
 		Fix:  "Use a smaller quantization or a smaller model, reduce the context size, close other GPU programs, or let a tuner (llama.cpp --fit, llmfit, Auto-tune) pick settings that fit.",
 	},
 	{
+		ID: "spill-02", Check: "spill", Title: "The last model Ollama loaded ran partly on the CPU",
+		What:   "No model is loaded now, so Fineprint read the end of Ollama's own log. It says that some or all layers of the last model stayed on the CPU, or that Ollama found no usable GPU.",
+		Why:    "It will probably happen again the next time you load the model.",
+		Fix:    "See spill-01. If Ollama found no GPU at all, update the GPU driver and restart Ollama.",
+		Limits: "A log describes the past. Load the model and run Fineprint again to confirm. The Ollama service on Linux logs to the journal, which Fineprint does not read.",
+	},
+	{
 		ID: "spill-ok", Check: "spill", Title: "Loaded models fit in GPU memory",
+	},
+	{
+		ID: "fit-01", Check: "fit", Title: "A model does not fit in this computer's memory",
+		What:   "The model file, its context cache and a fixed overhead add up to more than the memory available for models: GPU memory, about three quarters of unified memory on Apple silicon, or system memory when there is no usable GPU.",
+		Why:    "A model that does not fit runs partly on the CPU, swaps to disk or fails to load. This finding tells you before you load it.",
+		Fix:    "Use a smaller quantization or model, or a smaller context. `--context N` repeats the estimate for the context you need.",
+		Limits: "An estimate from the file header, for a 16-bit cache and one conversation. Quantized caches need less; several parallel requests need more. Mixture-of-experts models can run well with some layers in system memory.",
+	},
+	{
+		ID: "fit-ok", Check: "fit", Title: "Models on disk fit in this computer's memory",
+		What: "By Fineprint's estimate, every model it could read fits, at a context of 8,192 tokens or the one given with --context.",
+	},
+	{
+		ID: "drv-01", Check: "drivers", Title: "The NVIDIA driver is too old for current AI runtimes",
+		What:   "The installed NVIDIA driver is older than the oldest one CUDA 12 supports.",
+		Why:    "Most local runtimes ship CUDA 12 builds. With an older driver they fall back to the CPU, often with only a line in a log.",
+		Fix:    "Install the current driver for your GPU and restart the computer. Fineprint never installs drivers.",
+		Limits: "Runtimes built for CUDA 11, or that use Vulkan, can work with older drivers.",
+	},
+	{
+		ID: "drv-02", Check: "drivers", Title: "This computer has an NVIDIA GPU, but its driver does not answer",
+		What:   "Linux lists an NVIDIA display device, but the driver's own tool, nvidia-smi, is missing or failed.",
+		Why:    "Without the driver, local AI runtimes cannot use the GPU through CUDA and run on the CPU.",
+		Fix:    "Install the NVIDIA driver from your distribution and restart. After a kernel update, the driver may need to be rebuilt.",
+		Limits: "Runtimes that use Vulkan can work with the open-source driver.",
+	},
+	{
+		ID: "drv-ok", Check: "drivers", Title: "The NVIDIA driver is new enough for current AI runtimes",
 	},
 	{
 		ID: "adv-01", Check: "advisories", Title: "Affected by a security advisory with no fix",
@@ -94,9 +136,10 @@ var entries = []Entry{
 		Limits: "Fineprint reports advisories only when their preconditions are present. Version ranges come from the advisory; builds outside the listed range may still contain the bug when the advisory says so.",
 	},
 	{
-		ID: "adv-02", Check: "advisories", Title: "Affected by a security advisory (fix available)",
-		What: "A published advisory applies to this runtime version and its preconditions are present. A fixed release exists.",
-		Fix:  "Upgrade to the fixed version shown, then re-run fineprint.",
+		ID: "adv-02", Check: "advisories", Title: "Affected by a security advisory (newer version available)",
+		What:   "A published advisory applies to this runtime version and its preconditions are present. Newer versions are fixed, or are not listed as affected.",
+		Fix:    "Upgrade to the version shown, then re-run fineprint.",
+		Limits: "When an advisory names no fixed version and only the last affected one, a newer version may still have the problem. Keep the mitigation shown with the finding.",
 	},
 	{
 		ID: "adv-ok", Check: "advisories", Title: "Known advisories do not apply",
@@ -128,8 +171,25 @@ var entries = []Entry{
 		Fix:  "If tool calls or formatting misbehave, use a file whose template matches the original, or pass the original template to the runtime (for example --chat-template-file for llama-server).",
 	},
 	{
+		ID: "prov-05", Check: "provenance", Title: "A chat model has no chat template",
+		What:   "The name says the model is made for conversations (for example \"instruct\" or \"it\"), but the GGUF file has no chat template.",
+		Why:    "Without a template the runtime guesses how to mark who is speaking. Answers can ramble, ignore the system prompt or break tool calls.",
+		Fix:    "Download a build that includes the template, or pass the original model's template to the runtime (for example --chat-template-file for llama-server).",
+		Limits: "Based on the name. Not reported for Ollama models, because Ollama stores templates outside the model file.",
+	},
+	{
 		ID: "prov-ok", Check: "provenance", Title: "Model files are well formed",
 		What: "Model headers parse, there is no data after the last tensor, and templates show no unusual patterns. With --verify-sources, files and templates also match their source.",
+	},
+	{
+		ID: "disk-01", Check: "disk", Title: "The same model is stored more than once",
+		What:   "Two or more model files have the same size and the same content at the start and the end. Links to one file are not counted, because they take no extra space.",
+		Why:    "Copies waste many gigabytes, and it becomes unclear which one an app loads.",
+		Fix:    "Keep the copy your main app uses and remove the model in the other app. Fineprint never deletes models.",
+		Limits: "By default only the first and last megabyte are compared; `--verify-sources` compares whole files. Files under 64 MB are ignored, and so are copies that differ only in metadata.",
+	},
+	{
+		ID: "disk-ok", Check: "disk", Title: "No model is stored twice",
 	},
 	{
 		ID: "secret-01", Check: "secrets", Title: "An API key is stored in plain text in an MCP config",

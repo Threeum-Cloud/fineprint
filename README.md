@@ -17,8 +17,8 @@ Your model "forgets" the start of long documents. It runs at a few tokens per se
 
 ```console
 $ fineprint
-Fineprint 0.1.0 · 2 runtimes, 2 models, 2 MCP configs
-Summary: 3 working, 5 need attention, 6 risky
+Fineprint 0.1.0 · 2 runtimes, 4 models, 2 MCP configs
+Summary: 3 working, 9 need attention, 7 risky
 
 RISKY
  [!] Ollama is reachable from your whole network
@@ -41,6 +41,9 @@ NEEDS ATTENTION
  [~] Model runs 38% on the CPU (qwen3:8b)
      10.2 GB loaded, 6.3 GB in GPU memory
      Next: Try a smaller quantization | Lower the context size | Tune with llama.cpp --fit or llmfit | Run this model on MindYard (opt-in)
+ [~] 1 model does not fit in this computer's GPU memory
+     8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead
+     example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens
  [~] MCP server "notes" in Cursor changed since 13 Dec 2026
      was: uvx notes-mcp==2.0.3
      now: uvx notes-mcp==2.1.0
@@ -76,11 +79,14 @@ Homebrew, winget and `.deb`/`.rpm` packages are listed under [Install](#install)
 
 | Check | What Fineprint looks at | How it decides |
 |---|---|---|
-| **Network exposure** | Listening sockets of Ollama, llama-server, LM Studio, vLLM, MLX, llama.cpp `rpc-server` and MCP Inspector, IPv4 and IPv6 | A runtime with no login listening on a non-loopback address is **Risky**; with `--api-key` set it needs attention |
+| **Network exposure** | Listening sockets of Ollama, llama-server, LM Studio, vLLM, MLX, llama.cpp `rpc-server` and MCP Inspector, IPv4 and IPv6. Also KoboldCpp, llamafile, LocalAI, GPT4All, Jan, SGLang, text-generation-inference, text-generation-webui, TabbyAPI and mistral.rs (sockets only) | A runtime with no login listening on a non-loopback address is **Risky**; with `--api-key` set it needs attention |
 | **Security advisories** | Runtime versions and the flags that make an advisory exploitable (`rpc-server` running, `--sleep-idle-seconds`, `--slot-save-path`, non-loopback bind) | An advisory is reported **only when its preconditions are present**. No fix yet: "affected, no fix" plus the mitigation |
-| **Silent truncation** | Context size the server actually uses vs. the model's trained context (Ollama `/api/ps` and `/api/show`, llama-server `/props` and `/v1/models`) | `--deep` confirms it end to end: a marker near the start of a long prompt, then "what was the marker?" |
-| **CPU spill** | Ollama's `size` vs. `size_vram` for each loaded model | More than 5% in system memory |
-| **Model provenance** | GGUF headers of every model file (Ollama, LM Studio, Hugging Face cache, llama.cpp cache): data after the last tensor, chat-template red flags | `--verify-sources` compares file hashes and templates with Hugging Face. Verdicts are only *matches source*, *differs from source* or *unknown source*, never "safe" |
+| **Silent truncation** | Context size the server actually uses vs. the model's trained context (Ollama `/api/ps` and `/api/show`, llama-server `/props` and `/v1/models`, LM Studio `/api/v0/models`), or Ollama's context setting when no model is loaded | `--deep` confirms it end to end: a marker near the start of a long prompt, then "what was the marker?" |
+| **CPU spill** | Ollama's `size` vs. `size_vram` for each loaded model, llama-server's GPU flags, and Ollama's log on macOS and Windows when no model is loaded | More than 5% in system memory, or a GPU that is present and not used |
+| **Memory fit** | The size and header of every model file vs. GPU memory (or unified or system memory) | Before you load it: file + context cache + overhead. `--context N` sets the context, 8,192 by default |
+| **GPU driver** | NVIDIA driver version, or an NVIDIA GPU without a working driver (Linux) | Older than the oldest driver CUDA 12 supports |
+| **Model provenance** | GGUF headers of every model file (Ollama, LM Studio, Hugging Face cache, llama.cpp cache): data after the last tensor, chat-template red flags, chat models with no template | `--verify-sources` compares file hashes and templates with Hugging Face. Verdicts are only *matches source*, *differs from source* or *unknown source*, never "safe" |
+| **Disk use** | Model files of the same size in different apps | Identical first and last megabyte (`--verify-sources` compares whole files). Links are not counted |
 | **Plain-text keys** | MCP configs, shell history, `~/.env` | Provider-shaped keys only (OpenAI, Anthropic, Hugging Face, GitHub, AWS, Google, OpenRouter, Groq, Slack, Stripe…). Values are always masked |
 | **MCP drift** | Every server in Claude Desktop, Claude Code, Cursor, VS Code, Cline, Windsurf, Zed, Gemini CLI, LM Studio, OpenCode, Goose and Codex | Trust on first use. `--mcp-tools` (asks first) pins each tool's name, description and schema, and flags descriptions that address the model |
 | **Agent ready** | `--deep` asks the loaded model for one tool call | The reply must be a well-formed call to the right tool |
@@ -101,7 +107,7 @@ Fixes available:
 Apply which? (numbers like 1,3, "all", or Enter for none) 1,2
 ```
 
-Every change is shown before it happens and backed up first. `fineprint undo` restores the most recent fix; `fineprint undo --list` shows them all. Fixes follow each runtime's own documented method (a systemd drop-in on Linux, `launchctl setenv` for the macOS app, a user environment variable on Windows). Fixes that Fineprint cannot apply safely are shown as exact manual steps. See [docs/fixes.md](docs/fixes.md).
+Every change is shown before it happens, with the lines it adds or removes, and backed up first. Undo refuses to run if it would lose edits you made to a configuration file after the fix. `fineprint undo` restores the most recent fix; `fineprint undo --list` shows them all. Fixes follow each runtime's own documented method (a systemd drop-in on Linux, `launchctl setenv` for the macOS app, a user environment variable on Windows). Fixes that Fineprint cannot apply safely are shown as exact manual steps. See [docs/fixes.md](docs/fixes.md).
 
 ## Report a bug the maintainers can act on
 
@@ -161,7 +167,7 @@ gh attestation verify fineprint_<version>_linux_amd64.tar.gz --repo threeum-clou
 | `fineprint pack list` / `pack test DIR` | List loaded check packs, or run a pack's fixtures |
 | `fineprint demo` | Show a report for a built-in machine with seeded faults |
 
-Useful flags: `--deep`, `--verify-sources`, `--mcp-tools`, `--router`, `--pack DIR`, `--offline`, `--no-suggestions`, `--endpoint http://127.0.0.1:PORT`, `--format text|json|sarif|html`, `--output FILE`. Every run also writes a static HTML report to the state folder.
+Useful flags: `--deep`, `--context N`, `--verify-sources`, `--mcp-tools`, `--router`, `--pack DIR`, `--offline`, `--no-suggestions`, `--endpoint http://127.0.0.1:PORT`, `--format text|json|sarif|html`, `--output FILE`. Every run also writes a static HTML report to the state folder.
 
 ### Use it from an agent
 

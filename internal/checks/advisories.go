@@ -60,7 +60,7 @@ func (Advisories) Run(ctx context.Context, env *core.Env) []core.Finding {
 			if exposureMet(r, a.Exposure) {
 				exposedAny = true
 			}
-			if a.HasFix() {
+			if a.HasFix() || a.LastAffected() != "" {
 				withFix = append(withFix, a)
 			} else {
 				noFix = append(noFix, a)
@@ -92,25 +92,29 @@ func (Advisories) Run(ctx context.Context, env *core.Env) []core.Finding {
 			out = append(out, f)
 		}
 		if len(withFix) > 0 {
-			target := ""
-			for _, a := range withFix {
-				if target == "" || advisory.Compare(a.Fixed, target) > 0 {
-					target = a.Fixed
-				}
+			target, unfixed := upgradeTarget(withFix)
+			kind := " fixed "
+			if len(unfixed) > 0 {
+				kind = " "
 			}
 			f := finding("adv-02", sev, r.Kind)
 			if version == "" {
-				f.Title = name + " may be affected by " + commas(len(withFix)) + " fixed " + plural(len(withFix), "advisory", "advisories")
+				f.Title = name + " may be affected by " + commas(len(withFix)) + kind + plural(len(withFix), "advisory", "advisories")
 			} else {
-				f.Title = name + " " + version + " is affected by " + commas(len(withFix)) + " fixed " + plural(len(withFix), "advisory", "advisories")
+				f.Title = name + " " + version + " is affected by " + commas(len(withFix)) + kind + plural(len(withFix), "advisory", "advisories")
 			}
 			f.Evidence = append(f.Evidence, name+" "+verText+"; "+conditionEvidence(r))
 			for _, a := range withFix {
-				f.Evidence = append(f.Evidence, a.ID+": "+a.Summary+" (fixed in "+a.Fixed+")")
+				state := "fixed in " + a.Fixed
+				if !a.HasFix() {
+					state = "last version listed as affected: " + a.LastAffected()
+				}
+				f.Evidence = append(f.Evidence, a.ID+": "+a.Summary+" ("+state+")")
 				f.Refs = append(f.Refs, append([]string{a.ID}, a.Aliases...)...)
 				f.Refs = append(f.Refs, a.Sources...)
 			}
-			f.Fix = &core.Fix{Summary: "Upgrade to " + target + " or later", Manual: []string{"Upgrade " + name + " to " + target + " or later, then re-run fineprint."}}
+			f.Fix = &core.Fix{Summary: "Upgrade to " + target, Manual: []string{"Upgrade " + name + " to " + target + ", then re-run fineprint."}}
+			f.Fix.Manual = append(f.Fix.Manual, uniqueMitigations(unfixed)...)
 			if version == "" {
 				f.Fix.Manual = append(f.Fix.Manual, "Fineprint could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime's About screen.")
 			}
@@ -124,6 +128,29 @@ func (Advisories) Run(ctx context.Context, env *core.Env) []core.Finding {
 		}
 	}
 	return out
+}
+
+// upgradeTarget returns the version that is past every advisory, in words,
+// and the advisories that name no fixed version, whose mitigation still
+// matters after an upgrade.
+func upgradeTarget(advs []advisory.Advisory) (string, []advisory.Advisory) {
+	var unfixed []advisory.Advisory
+	target, beyond := "", false
+	for _, a := range advs {
+		v, after := a.Fixed, false
+		if !a.HasFix() {
+			v, after = a.LastAffected(), true
+			unfixed = append(unfixed, a)
+		}
+		c := advisory.Compare(v, target)
+		if target == "" || c > 0 || c == 0 && after {
+			target, beyond = v, after
+		}
+	}
+	if beyond {
+		return "a version newer than " + target, unfixed
+	}
+	return target + " or later", unfixed
 }
 
 func preconditionsMet(r *core.Runtime, conds []string) bool {

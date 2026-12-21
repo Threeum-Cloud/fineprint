@@ -9,10 +9,14 @@ Fineprint is built to be safe to run on a machine you care about, and safe to sh
 | Process list (names and command lines of AI runtimes only) | Find runtimes and the flags that make advisories apply | On |
 | Listening TCP sockets | Find servers reachable from the network | On |
 | Runtime APIs on `127.0.0.1` (`/api/ps`, `/props`, `/v1/models` …) | Context size, loaded models, versions | On |
-| Model folders (directory listing, small Ollama manifests, the header of each GGUF file) | Provenance checks | On |
+| Model folders (directory listing, small Ollama manifests, the header of each GGUF file) | Provenance checks and the memory-fit estimate | On |
+| The first and last megabyte of model files that have the same size | Find duplicate models | On |
+| Ollama's service file and its `Environment=` lines, or `launchctl getenv` on macOS | The context length setting | On |
+| The end of Ollama's own log on macOS and Windows | GPU layer counts, when no model is loaded. No log text is kept | On |
+| GPU model, memory and driver version (`nvidia-smi`, `/sys`) | Fit and driver checks | On |
 | MCP client config files | Drift and plain-text keys | On |
 | Shell history and `~/.env` | Plain-text keys | On |
-| Whole model files | Hashes for `--verify-sources` | Off |
+| Whole model files | Hashes for `--verify-sources`, also used to confirm duplicates | Off |
 
 Fineprint does not read your documents, browser data, chat history or source code.
 

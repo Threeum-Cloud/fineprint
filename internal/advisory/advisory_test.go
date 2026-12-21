@@ -147,3 +147,47 @@ func TestOSVOpenRangeHasNoFix(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+func TestMergeMatchesAliases(t *testing.T) {
+	snap := func(day string, as ...Advisory) *Snapshot {
+		for i := range as {
+			as[i].Runtime = "ollama"
+		}
+		return &Snapshot{Schema: SnapshotSchema, Generated: day, Advisories: as}
+	}
+	open := []Range{{Introduced: "0"}}
+	bounded := []Range{{LastAffected: "0.9.6"}}
+	base := snap("2026-12-20", Advisory{ID: "CVE-1", Aliases: []string{"GHSA-1"}, Ranges: bounded}, Advisory{ID: "CVE-2"})
+	// OSV lists CVE-1 twice: once without a limit, once with the fix.
+	got := Merge(base, snap("2026-12-21",
+		Advisory{ID: "GHSA-1", Aliases: []string{"CVE-1"}, Ranges: []Range{{Introduced: "0", Fixed: "0.9.7"}}, Fixed: "0.9.7"},
+		Advisory{ID: "GO-1", Aliases: []string{"CVE-1", "GHSA-1"}, Ranges: open}))
+	if len(got.Advisories) != 2 {
+		t.Fatalf("got %d advisories, want 2: %+v", len(got.Advisories), got.Advisories)
+	}
+	a := got.Advisories[0]
+	if a.ID != "GHSA-1" || a.Fixed != "0.9.7" || strings.Join(a.Aliases, ",") != "CVE-1,GO-1" {
+		t.Errorf("merged = %+v", a)
+	}
+	// The same ID always takes the newer entry, even if a fix was withdrawn.
+	got = Merge(snap("2026-12-20", Advisory{ID: "X", Fixed: "1"}), snap("2026-12-21", Advisory{ID: "X"}))
+	if len(got.Advisories) != 1 || got.Advisories[0].Fixed != "" {
+		t.Errorf("same ID: %+v", got.Advisories)
+	}
+}
+
+func TestLastAffected(t *testing.T) {
+	cases := []struct {
+		a    Advisory
+		want string
+	}{
+		{Advisory{Ranges: []Range{{LastAffected: "0.9.6"}, {Introduced: "0.10.0", LastAffected: "0.10.2"}}}, "0.10.2"},
+		{Advisory{Ranges: []Range{{LastAffected: "0.9.6"}, {Introduced: "0.10.0"}}}, ""},
+		{Advisory{}, ""},
+	}
+	for _, c := range cases {
+		if got := c.a.LastAffected(); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.a, got, c.want)
+		}
+	}
+}

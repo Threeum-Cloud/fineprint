@@ -7,16 +7,23 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 | ID | Check | Finding |
 |---|---|---|
 | [`adv-01`](#adv-01) | advisories | Affected by a security advisory with no fix |
-| [`adv-02`](#adv-02) | advisories | Affected by a security advisory (fix available) |
+| [`adv-02`](#adv-02) | advisories | Affected by a security advisory (newer version available) |
 | [`adv-ok`](#adv-ok) | advisories | Known advisories do not apply |
 | [`agent-01`](#agent-01) | agent | Tool calls from this endpoint are unreliable |
 | [`agent-ok`](#agent-ok) | agent | Agent ready |
 | [`cfg-01`](#cfg-01) | mcp | A configuration file could not be read |
+| [`disk-01`](#disk-01) | disk | The same model is stored more than once |
+| [`disk-ok`](#disk-ok) | disk | No model is stored twice |
+| [`drv-01`](#drv-01) | drivers | The NVIDIA driver is too old for current AI runtimes |
+| [`drv-02`](#drv-02) | drivers | This computer has an NVIDIA GPU, but its driver does not answer |
+| [`drv-ok`](#drv-ok) | drivers | The NVIDIA driver is new enough for current AI runtimes |
 | [`exposure-01`](#exposure-01) | exposure | A local AI server is reachable from your network |
 | [`exposure-02`](#exposure-02) | exposure | The llama.cpp RPC server is reachable from your network |
 | [`exposure-03`](#exposure-03) | exposure | MCP Inspector is reachable from your network |
 | [`exposure-04`](#exposure-04) | router | Your router forwards an internet port to a local AI server |
 | [`exposure-ok`](#exposure-ok) | exposure | Local AI servers only accept local connections |
+| [`fit-01`](#fit-01) | fit | A model does not fit in this computer's memory |
+| [`fit-ok`](#fit-ok) | fit | Models on disk fit in this computer's memory |
 | [`mcp-01`](#mcp-01) | mcp | An MCP server's configuration changed |
 | [`mcp-02`](#mcp-02) | mcp | An MCP tool's description changed after you started using it |
 | [`mcp-03`](#mcp-03) | mcp | An MCP tool description contains instructions aimed at the model |
@@ -25,6 +32,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 | [`prov-02`](#prov-02) | provenance | A model's chat template contains unusual content |
 | [`prov-03`](#prov-03) | provenance | A model file differs from its source |
 | [`prov-04`](#prov-04) | provenance | A model's chat template differs from the original model's |
+| [`prov-05`](#prov-05) | provenance | A chat model has no chat template |
 | [`prov-ok`](#prov-ok) | provenance | Model files are well formed |
 | [`router-ok`](#router-ok) | router | The router forwards no internet port to a local AI server |
 | [`rt-01`](#rt-01) | runtimes | A runtime is running but did not answer |
@@ -33,9 +41,11 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 | [`secret-03`](#secret-03) | secrets | An API key is stored in a .env file in your home folder |
 | [`secret-ok`](#secret-ok) | secrets | No plain-text API keys found |
 | [`spill-01`](#spill-01) | spill | The model runs partly on the CPU |
+| [`spill-02`](#spill-02) | spill | The last model Ollama loaded ran partly on the CPU |
 | [`spill-ok`](#spill-ok) | spill | Loaded models fit in GPU memory |
 | [`trunc-01`](#trunc-01) | truncation | Long prompts are cut short |
 | [`trunc-02`](#trunc-02) | truncation | Long prompts are cut short (confirmed) |
+| [`trunc-03`](#trunc-03) | truncation | Ollama is set to a small context |
 | [`trunc-ok`](#trunc-ok) | truncation | The context window matches the model |
 
 ## adv-01
@@ -53,11 +63,13 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 ## adv-02
 
-**Affected by a security advisory (fix available)** (check: `advisories`)
+**Affected by a security advisory (newer version available)** (check: `advisories`)
 
-*What it means.* A published advisory applies to this runtime version and its preconditions are present. A fixed release exists.
+*What it means.* A published advisory applies to this runtime version and its preconditions are present. Newer versions are fixed, or are not listed as affected.
 
-*How to fix it.* Upgrade to the fixed version shown, then re-run fineprint.
+*How to fix it.* Upgrade to the version shown, then re-run fineprint.
+
+*What this check does not prove.* When an advisory names no fixed version and only the last affected one, a newer version may still have the problem. Keep the mitigation shown with the finding.
 
 
 ## adv-ok
@@ -90,6 +102,55 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 **A configuration file could not be read** (check: `mcp`)
 
 *What it means.* The file exists but is not valid, so the servers in it were not checked.
+
+
+## disk-01
+
+**The same model is stored more than once** (check: `disk`)
+
+*What it means.* Two or more model files have the same size and the same content at the start and the end. Links to one file are not counted, because they take no extra space.
+
+*Why it matters.* Copies waste many gigabytes, and it becomes unclear which one an app loads.
+
+*How to fix it.* Keep the copy your main app uses and remove the model in the other app. Fineprint never deletes models.
+
+*What this check does not prove.* By default only the first and last megabyte are compared; `--verify-sources` compares whole files. Files under 64 MB are ignored, and so are copies that differ only in metadata.
+
+
+## disk-ok
+
+**No model is stored twice** (check: `disk`)
+
+
+## drv-01
+
+**The NVIDIA driver is too old for current AI runtimes** (check: `drivers`)
+
+*What it means.* The installed NVIDIA driver is older than the oldest one CUDA 12 supports.
+
+*Why it matters.* Most local runtimes ship CUDA 12 builds. With an older driver they fall back to the CPU, often with only a line in a log.
+
+*How to fix it.* Install the current driver for your GPU and restart the computer. Fineprint never installs drivers.
+
+*What this check does not prove.* Runtimes built for CUDA 11, or that use Vulkan, can work with older drivers.
+
+
+## drv-02
+
+**This computer has an NVIDIA GPU, but its driver does not answer** (check: `drivers`)
+
+*What it means.* Linux lists an NVIDIA display device, but the driver's own tool, nvidia-smi, is missing or failed.
+
+*Why it matters.* Without the driver, local AI runtimes cannot use the GPU through CUDA and run on the CPU.
+
+*How to fix it.* Install the NVIDIA driver from your distribution and restart. After a kernel update, the driver may need to be rebuilt.
+
+*What this check does not prove.* Runtimes that use Vulkan can work with the open-source driver.
+
+
+## drv-ok
+
+**The NVIDIA driver is new enough for current AI runtimes** (check: `drivers`)
 
 
 ## exposure-01
@@ -147,6 +208,26 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 **Local AI servers only accept local connections** (check: `exposure`)
 
 *What it means.* Every runtime Fineprint found listens only on loopback addresses.
+
+
+## fit-01
+
+**A model does not fit in this computer's memory** (check: `fit`)
+
+*What it means.* The model file, its context cache and a fixed overhead add up to more than the memory available for models: GPU memory, about three quarters of unified memory on Apple silicon, or system memory when there is no usable GPU.
+
+*Why it matters.* A model that does not fit runs partly on the CPU, swaps to disk or fails to load. This finding tells you before you load it.
+
+*How to fix it.* Use a smaller quantization or model, or a smaller context. `--context N` repeats the estimate for the context you need.
+
+*What this check does not prove.* An estimate from the file header, for a 16-bit cache and one conversation. Quantized caches need less; several parallel requests need more. Mixture-of-experts models can run well with some layers in system memory.
+
+
+## fit-ok
+
+**Models on disk fit in this computer's memory** (check: `fit`)
+
+*What it means.* By Fineprint's estimate, every model it could read fits, at a context of 8,192 tokens or the one given with --context.
 
 
 ## mcp-01
@@ -235,6 +316,19 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 *How to fix it.* If tool calls or formatting misbehave, use a file whose template matches the original, or pass the original template to the runtime (for example --chat-template-file for llama-server).
 
 
+## prov-05
+
+**A chat model has no chat template** (check: `provenance`)
+
+*What it means.* The name says the model is made for conversations (for example "instruct" or "it"), but the GGUF file has no chat template.
+
+*Why it matters.* Without a template the runtime guesses how to mark who is speaking. Answers can ramble, ignore the system prompt or break tool calls.
+
+*How to fix it.* Download a build that includes the template, or pass the original model's template to the runtime (for example --chat-template-file for llama-server).
+
+*What this check does not prove.* Based on the name. Not reported for Ollama models, because Ollama stores templates outside the model file.
+
+
 ## prov-ok
 
 **Model files are well formed** (check: `provenance`)
@@ -307,6 +401,19 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 *How to fix it.* Use a smaller quantization or a smaller model, reduce the context size, close other GPU programs, or let a tuner (llama.cpp --fit, llmfit, Auto-tune) pick settings that fit.
 
 
+## spill-02
+
+**The last model Ollama loaded ran partly on the CPU** (check: `spill`)
+
+*What it means.* No model is loaded now, so Fineprint read the end of Ollama's own log. It says that some or all layers of the last model stayed on the CPU, or that Ollama found no usable GPU.
+
+*Why it matters.* It will probably happen again the next time you load the model.
+
+*How to fix it.* See spill-01. If Ollama found no GPU at all, update the GPU driver and restart Ollama.
+
+*What this check does not prove.* A log describes the past. Load the model and run Fineprint again to confirm. The Ollama service on Linux logs to the journal, which Fineprint does not read.
+
+
 ## spill-ok
 
 **Loaded models fit in GPU memory** (check: `spill`)
@@ -334,6 +441,19 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 *Why it matters.* Confirmed end to end on the live server, so this is what your apps experience.
 
 *How to fix it.* See trunc-01.
+
+
+## trunc-03
+
+**Ollama is set to a small context** (check: `truncation`)
+
+*What it means.* OLLAMA_CONTEXT_LENGTH is set to a small number, or to something that is not a number. No model is loaded, so Fineprint read the setting instead of asking the server.
+
+*Why it matters.* Every model Ollama loads gets this context, and longer prompts lose their beginning without any error.
+
+*How to fix it.* Raise the value (`fineprint fix` can do this), then restart Ollama.
+
+*What this check does not prove.* A model can override the setting with num_ctx. On Linux, Fineprint reads Environment= lines of the ollama service, not files named by EnvironmentFile=.
 
 
 ## trunc-ok

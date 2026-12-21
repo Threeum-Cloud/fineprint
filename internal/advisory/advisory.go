@@ -98,8 +98,10 @@ func Load(cachePath string) (*Snapshot, string, error) {
 	return Merge(base, cached), "built-in + update " + cached.Generated, nil
 }
 
-// Merge combines two snapshots. Entries are keyed by ID; the snapshot
-// generated later wins for an ID present in both.
+// Merge combines two snapshots. The snapshot generated later wins for an ID
+// present in both. The same vulnerability can also appear under different IDs
+// (CVE, GHSA, GO) that name each other as aliases. Those become one entry:
+// the later one, unless it knows less about which version is fixed.
 func Merge(a, b *Snapshot) *Snapshot {
 	older, newer := a, b
 	if b.Generated < a.Generated {
@@ -109,12 +111,52 @@ func Merge(a, b *Snapshot) *Snapshot {
 	idx := map[string]int{}
 	for _, s := range []*Snapshot{older, newer} {
 		for _, adv := range s.Advisories {
-			if i, ok := idx[adv.ID]; ok {
-				out.Advisories[i] = adv
-				continue
+			i, ok := idx[adv.Runtime+" "+adv.ID]
+			if !ok {
+				for _, alias := range adv.Aliases {
+					if i, ok = idx[adv.Runtime+" "+alias]; ok {
+						break
+					}
+				}
 			}
-			idx[adv.ID] = len(out.Advisories)
-			out.Advisories = append(out.Advisories, adv)
+			if !ok {
+				i = len(out.Advisories)
+				out.Advisories = append(out.Advisories, adv)
+			} else if old := out.Advisories[i]; old.ID == adv.ID || adv.fixKnowledge() >= old.fixKnowledge() {
+				adv.Aliases = joinIDs(adv, old)
+				out.Advisories[i] = adv
+			} else {
+				old.Aliases = joinIDs(old, adv)
+				out.Advisories[i] = old
+			}
+			for _, id := range append([]string{adv.ID}, out.Advisories[i].Aliases...) {
+				idx[adv.Runtime+" "+id] = i
+			}
+		}
+	}
+	return out
+}
+
+// fixKnowledge ranks what an advisory says about the way out: a fixed
+// version (2), only the last affected version (1), or nothing (0).
+func (a Advisory) fixKnowledge() int {
+	switch {
+	case a.Fixed != "":
+		return 2
+	case a.LastAffected() != "":
+		return 1
+	}
+	return 0
+}
+
+// joinIDs returns a's aliases plus the IDs of b that a does not have.
+func joinIDs(a, b Advisory) []string {
+	seen := map[string]bool{a.ID: true}
+	var out []string
+	for _, id := range append(append(append([]string{}, a.Aliases...), b.ID), b.Aliases...) {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
 		}
 	}
 	return out
@@ -187,6 +229,28 @@ func (a Advisory) VersionStatus(version string) Status {
 
 // HasFix reports whether a fixed version is published.
 func (a Advisory) HasFix() bool { return a.Fixed != "" }
+
+// LastAffected returns the newest version an advisory without a fixed
+// version lists as affected, or "" if it lists no upper limit.
+func (a Advisory) LastAffected() string {
+	last := ""
+	if a.Fixed != "" {
+		return ""
+	}
+	for _, r := range a.Ranges {
+		end := r.LastAffected
+		if end == "" {
+			end = r.Fixed
+		}
+		if end == "" {
+			return ""
+		}
+		if last == "" || Compare(end, last) > 0 {
+			last = end
+		}
+	}
+	return last
+}
 
 // Compare compares two versions: llama.cpp build numbers ("b123") or
 // dotted versions ("0.12.3", "v0.12.3-rc1"). Pre-release suffixes sort

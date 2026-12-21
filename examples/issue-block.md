@@ -44,12 +44,24 @@ This is what a user pastes into a runtime's GitHub issue after running `fineprin
       "severity": "risky"
     },
     {
+      "id": "disk-01",
+      "severity": "attention"
+    },
+    {
+      "id": "drv-01",
+      "severity": "attention"
+    },
+    {
       "id": "exposure-01",
       "severity": "risky"
     },
     {
       "id": "exposure-02",
       "severity": "risky"
+    },
+    {
+      "id": "fit-01",
+      "severity": "attention"
     },
     {
       "id": "mcp-01",
@@ -61,6 +73,10 @@ This is what a user pastes into a runtime's GitHub issue after running `fineprin
     },
     {
       "id": "prov-02",
+      "severity": "attention"
+    },
+    {
+      "id": "prov-05",
       "severity": "attention"
     },
     {
@@ -80,7 +96,7 @@ This is what a user pastes into a runtime's GitHub issue after running `fineprin
       "severity": "attention"
     }
   ],
-  "result": "6 risky, 5 need attention"
+  "result": "6 risky, 9 need attention"
 }
 ```
-<!-- /fineprint:evidence-record/v1 sha256:65ea6f32b5f9ec324dcec31f9c8909b9f41fd2d7fdad3ec323c0f62ac209eaa2 -->
+<!-- /fineprint:evidence-record/v1 sha256:c9458f5dfc36c4b0902a627255d88f48334a4ccb08f8638455311dd7fc193f43 -->

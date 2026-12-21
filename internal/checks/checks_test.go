@@ -321,7 +321,7 @@ func TestRuntimesNotAnswering(t *testing.T) {
 
 func TestEveryFindingIDIsInTheCatalog(t *testing.T) {
 	// Every ID a check can emit must be explainable.
-	for _, id := range []string{"exposure-01", "exposure-02", "exposure-03", "exposure-ok", "trunc-01", "trunc-02", "trunc-ok", "spill-01", "spill-ok", "adv-01", "adv-02", "adv-ok", "prov-01", "prov-02", "prov-03", "prov-04", "prov-ok", "secret-01", "secret-02", "secret-03", "secret-ok", "mcp-01", "mcp-02", "mcp-03", "mcp-ok", "agent-01", "agent-ok", "rt-01", "cfg-01", "exposure-04", "router-ok"} {
+	for _, id := range []string{"exposure-01", "exposure-02", "exposure-03", "exposure-ok", "trunc-01", "trunc-02", "trunc-ok", "spill-01", "spill-ok", "adv-01", "adv-02", "adv-ok", "prov-01", "prov-02", "prov-03", "prov-04", "prov-ok", "secret-01", "secret-02", "secret-03", "secret-ok", "mcp-01", "mcp-02", "mcp-03", "mcp-ok", "agent-01", "agent-ok", "rt-01", "cfg-01", "exposure-04", "router-ok", "trunc-03", "spill-02", "fit-01", "fit-ok", "drv-01", "drv-02", "drv-ok", "prov-05", "disk-01", "disk-ok"} {
 		f := finding(id, core.Working, "")
 		if f.Check == "" || f.Title == "" {
 			t.Errorf("%s missing from catalog", id)

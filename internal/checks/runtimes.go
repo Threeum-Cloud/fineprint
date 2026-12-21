@@ -17,7 +17,7 @@ func (Runtimes) Name() string { return "runtimes" }
 func (Runtimes) Run(ctx context.Context, env *core.Env) []core.Finding {
 	var out []core.Finding
 	for _, r := range env.Runtimes {
-		if r.Kind == core.KindLlamaRPC || r.Kind == core.KindMCPInspector {
+		if _, socketOnly := core.SocketOnly[r.Kind]; socketOnly || r.Kind == core.KindLlamaRPC || r.Kind == core.KindMCPInspector {
 			continue // no HTTP API; checked through sockets and flags
 		}
 		if r.Running() && !r.Reachable {

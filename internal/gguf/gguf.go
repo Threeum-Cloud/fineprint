@@ -27,6 +27,7 @@ const (
 	maxArray     = 1 << 26
 	maxDims      = 8
 	keptStrBytes = 1 << 20 // strings longer than this are not kept in KV
+	maxKeptInts  = 1024    // integer arrays longer than this are not kept
 )
 
 // ErrNotGGUF is returned when the magic number is wrong.
@@ -79,6 +80,9 @@ type File struct {
 type ArrayInfo struct {
 	Type  uint32
 	Count uint64
+	// Values holds short integer arrays, such as per-layer head counts.
+	// Negative values are stored as 0.
+	Values []uint64
 }
 
 // String returns a string metadata value.
@@ -89,7 +93,11 @@ func (f *File) String(key string) string {
 
 // Uint returns an integer metadata value.
 func (f *File) Uint(key string) (uint64, bool) {
-	switch v := f.KV[key].(type) {
+	return asUint(f.KV[key])
+}
+
+func asUint(v any) (uint64, bool) {
+	switch v := v.(type) {
 	case uint8:
 		return uint64(v), true
 	case uint16:
@@ -98,6 +106,14 @@ func (f *File) Uint(key string) (uint64, bool) {
 		return uint64(v), true
 	case uint64:
 		return v, true
+	case int8:
+		if v >= 0 {
+			return uint64(v), true
+		}
+	case int16:
+		if v >= 0 {
+			return uint64(v), true
+		}
 	case int32:
 		if v >= 0 {
 			return uint64(v), true
@@ -108,6 +124,19 @@ func (f *File) Uint(key string) (uint64, bool) {
 		}
 	}
 	return 0, false
+}
+
+func toUint(v any) uint64 {
+	n, _ := asUint(v)
+	return n
+}
+
+func isInt(t uint32) bool {
+	switch t {
+	case tUint8, tInt8, tUint16, tInt16, tUint32, tInt32, tUint64, tInt64:
+		return true
+	}
+	return false
 }
 
 // Architecture is general.architecture.
@@ -383,6 +412,13 @@ func (r *reader) value(typ uint32, keep bool) any {
 		if et == tArray {
 			r.err = errors.New("nested arrays are not supported")
 			return nil
+		}
+		if n <= maxKeptInts && isInt(et) {
+			vals := make([]uint64, 0, n)
+			for i := uint64(0); i < n && r.err == nil; i++ {
+				vals = append(vals, toUint(r.value(et, true)))
+			}
+			return ArrayInfo{Type: et, Count: n, Values: vals}
 		}
 		if sz := scalarSize(et); sz > 0 {
 			r.skip(n * uint64(sz))

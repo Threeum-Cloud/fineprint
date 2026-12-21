@@ -7,6 +7,8 @@
 package fix
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +21,7 @@ import (
 	"time"
 
 	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/sanitize"
 	"github.com/threeum-cloud/fineprint/internal/secrets"
 	"github.com/threeum-cloud/fineprint/internal/state"
 )
@@ -60,10 +63,24 @@ type Step struct {
 	Existed bool   `json:"existed,omitempty"`
 	Mode    uint32 `json:"mode,omitempty"`
 	Backup  string `json:"backup,omitempty"`
+	// BackupSHA256 and WrittenSHA256 are the hashes of the backup and of what
+	// the fix wrote, so undo can tell whether either changed since.
+	BackupSHA256  string `json:"backup_sha256,omitempty"`
+	WrittenSHA256 string `json:"written_sha256,omitempty"`
+	// Target is the real file when Change.Path is a link to it.
+	Target string `json:"target,omitempty"`
 	// Env: the previous value.
 	PrevSet   bool   `json:"prev_set,omitempty"`
 	PrevValue string `json:"prev_value,omitempty"`
 	Note      string `json:"note,omitempty"`
+}
+
+// path is the file the step changed.
+func (s Step) path() string {
+	if s.Target != "" {
+		return s.Target
+	}
+	return s.Change.Path
 }
 
 // ErrNeedsAdmin is returned when a fix writes a file the user cannot write.
@@ -107,14 +124,18 @@ func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 	step := Step{Change: c}
 	switch c.Kind {
 	case core.WriteFile, core.RedactSecrets:
-		old, err := os.ReadFile(c.Path)
+		if err := step.resolve(); err != nil {
+			return step, err
+		}
+		old, err := os.ReadFile(step.path())
 		switch {
 		case err == nil:
 			step.Existed = true
-			if st, err := os.Stat(c.Path); err == nil {
+			if st, err := os.Stat(step.path()); err == nil {
 				step.Mode = uint32(st.Mode().Perm())
 			}
 			step.Backup = filepath.Join(dir, fmt.Sprintf("file-%d.bak", i))
+			step.BackupSHA256 = sum(old)
 			if err := os.WriteFile(step.Backup, old, 0o600); err != nil {
 				return step, err
 			}
@@ -143,18 +164,19 @@ func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 		if mode == 0 {
 			mode = 0o644
 		}
-		if err := os.MkdirAll(filepath.Dir(c.Path), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(step.path()), 0o755); err != nil {
 			if errors.Is(err, os.ErrPermission) {
 				return step, ErrNeedsAdmin
 			}
 			return step, err
 		}
-		if err := state.WriteFileAtomic(c.Path, content, mode); err != nil {
+		if err := state.WriteFileAtomic(step.path(), content, mode); err != nil {
 			if errors.Is(err, os.ErrPermission) {
 				return step, ErrNeedsAdmin
 			}
 			return step, err
 		}
+		step.WrittenSHA256 = sum(content)
 	case core.SetUserEnv:
 		prev, set, err := e.getUserEnv(c.Name)
 		if err != nil {
@@ -177,10 +199,107 @@ func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 	return step, nil
 }
 
+// resolve checks that the file to change is an ordinary file. A fix never
+// writes its own content through a link, which could lead anywhere. History
+// files are often links into a dotfiles folder, so there the real file is
+// changed and the link is kept.
+func (s *Step) resolve() error {
+	st, err := os.Lstat(s.Change.Path)
+	if err != nil {
+		return nil // missing or unreadable: reported when it is read
+	}
+	if st.Mode()&os.ModeSymlink != 0 && s.Change.Kind == core.RedactSecrets {
+		real, err := filepath.EvalSymlinks(s.Change.Path)
+		if err != nil {
+			return err
+		}
+		s.Target = real
+		if st, err = os.Lstat(real); err != nil {
+			return err
+		}
+	}
+	if !st.Mode().IsRegular() {
+		return fmt.Errorf("%s is not an ordinary file, so Fineprint will not change it", s.Change.Path)
+	}
+	return nil
+}
+
+func sum(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+// checkUndo refuses an undo that would lose later edits or restore a damaged
+// backup. Shell history always changes after the fix, so for redactions only
+// the backup is checked. Records from before hashes were kept are not checked.
+func checkUndo(steps []Step) error {
+	for _, s := range steps {
+		if s.BackupSHA256 != "" {
+			data, err := os.ReadFile(s.Backup)
+			if err != nil {
+				return err
+			}
+			if sum(data) != s.BackupSHA256 {
+				return fmt.Errorf("the backup %s is damaged, so nothing was restored", s.Backup)
+			}
+		}
+		if s.Change.Kind == core.WriteFile && s.WrittenSHA256 != "" {
+			data, err := os.ReadFile(s.path())
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if sum(data) != s.WrittenSHA256 {
+				where := "delete it yourself if you no longer need it"
+				if s.Existed {
+					where = "the earlier version is in " + s.Backup
+				}
+				return fmt.Errorf("%s was edited after the fix, so nothing was undone; %s", s.path(), where)
+			}
+		}
+	}
+	return nil
+}
+
+// Preview returns the lines a WriteFile change adds and removes, for display
+// before the user confirms. Other changes return nothing.
+func Preview(c core.Change) []string {
+	if c.Kind != core.WriteFile {
+		return nil
+	}
+	split := func(s string) []string {
+		if s = strings.TrimSuffix(s, "\n"); s == "" {
+			return nil
+		}
+		return strings.Split(s, "\n")
+	}
+	old, _ := os.ReadFile(c.Path)
+	was, now := split(string(old)), split(c.Content)
+	for len(was) > 0 && len(now) > 0 && was[0] == now[0] {
+		was, now = was[1:], now[1:]
+	}
+	for len(was) > 0 && len(now) > 0 && was[len(was)-1] == now[len(now)-1] {
+		was, now = was[:len(was)-1], now[:len(now)-1]
+	}
+	var out []string
+	for _, l := range was {
+		out = append(out, "- "+sanitize.Line(l))
+	}
+	for _, l := range now {
+		out = append(out, "+ "+sanitize.Line(l))
+	}
+	return out
+}
+
 // Undo reverses one applied fix.
 func (e *Engine) Undo(rec *Record) error {
 	if rec.Undone {
 		return errors.New("already undone")
+	}
+	if err := checkUndo(rec.Steps); err != nil {
+		return err
 	}
 	if err := e.undoSteps(rec.Steps); err != nil {
 		return err
@@ -200,7 +319,7 @@ func (e *Engine) undoSteps(steps []Step) error {
 				continue
 			}
 			if !s.Existed {
-				if err := os.Remove(c.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				if err := os.Remove(s.path()); err != nil && !errors.Is(err, os.ErrNotExist) {
 					errs = append(errs, err)
 				}
 				continue
@@ -210,7 +329,7 @@ func (e *Engine) undoSteps(steps []Step) error {
 				errs = append(errs, err)
 				continue
 			}
-			if err := state.WriteFileAtomic(c.Path, data, os.FileMode(s.Mode)); err != nil {
+			if err := state.WriteFileAtomic(s.path(), data, os.FileMode(s.Mode)); err != nil {
 				errs = append(errs, err)
 			}
 		case core.SetUserEnv:

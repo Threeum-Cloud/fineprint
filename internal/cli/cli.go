@@ -20,6 +20,7 @@ import (
 	"github.com/threeum-cloud/fineprint/internal/core"
 	"github.com/threeum-cloud/fineprint/internal/discover"
 	"github.com/threeum-cloud/fineprint/internal/render"
+	"github.com/threeum-cloud/fineprint/internal/sanitize"
 	"github.com/threeum-cloud/fineprint/internal/state"
 )
 
@@ -108,13 +109,14 @@ unless you pass --verify-sources.`,
 func (a *app) checkFlags(c *cobra.Command) {
 	f := c.Flags()
 	f.BoolVar(&a.opts.Deep, "deep", false, "also run active tests that send prompts to loaded models (long-prompt needle test, tool-call test)")
-	f.BoolVar(&a.opts.VerifySources, "verify-sources", false, "hash model files and compare them and their chat templates with Hugging Face (uses the network)")
+	f.BoolVar(&a.opts.VerifySources, "verify-sources", false, "hash model files, and compare them and their chat templates with Hugging Face (uses the network)")
 	f.BoolVar(&a.opts.MCPTools, "mcp-tools", false, "list MCP tools to pin their descriptions (asks first; starts each stdio server)")
 	f.BoolVar(&a.opts.Offline, "offline", false, "never use the network (overrides --verify-sources)")
 	f.BoolVar(&a.opts.NoSuggestions, "no-suggestions", false, "hide next steps that point to hosted services")
 	f.StringSliceVar(&a.opts.Endpoints, "endpoint", nil, "extra runtime URL on this computer to check, e.g. http://127.0.0.1:9000 (repeatable)")
 	f.StringSliceVar(&a.extraPacks, "pack", nil, "folder holding check packs, in addition to the default pack folder (repeatable)")
 	f.BoolVar(&a.opts.Router, "router", false, "ask your router (UPnP) which ports it forwards to this computer; uses the local network")
+	f.IntVar(&a.opts.ContextTokens, "context", core.DefaultContextTokens, "context length in tokens for the estimate of whether models fit in memory")
 	f.StringVarP(&a.format, "format", "f", "text", "output format: text, json, sarif or html")
 	f.StringVarP(&a.output, "output", "o", "", "write the report to a file instead of standard output")
 	f.BoolVar(&a.noHTML, "no-html", false, "do not write the HTML report to the state folder")
@@ -154,7 +156,7 @@ func (a *app) consent() error {
 	if c.Version >= 1 {
 		return nil
 	}
-	line := "fineprint reads: running processes and listening ports, runtime APIs on 127.0.0.1, model file headers, MCP client configs, shell history and ~/.env (for API keys). Nothing leaves this computer."
+	line := "fineprint reads: running processes and listening ports, runtime APIs on 127.0.0.1, GPU and driver details, model files (headers, and both ends of files of the same size), Ollama's settings and log, MCP client configs, shell history and ~/.env (for API keys). Nothing leaves this computer."
 	if !a.isTTY || a.yes {
 		fmt.Fprintln(a.errOut, line)
 	} else {
@@ -194,7 +196,7 @@ func (a *app) confirmer() func(string, []string) bool {
 		}
 		fmt.Fprintln(a.out, q)
 		for _, d := range details {
-			fmt.Fprintln(a.out, "  "+d)
+			fmt.Fprintln(a.out, "  "+sanitize.Line(d))
 		}
 		return a.ask("Go ahead?", false)
 	}

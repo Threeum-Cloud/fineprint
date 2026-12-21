@@ -32,13 +32,13 @@
               "id": "adv-02",
               "name": "Adv02",
               "shortDescription": {
-                "text": "Affected by a security advisory (fix available)"
+                "text": "Affected by a security advisory (newer version available)"
               },
               "fullDescription": {
-                "text": "A published advisory applies to this runtime version and its preconditions are present. A fixed release exists."
+                "text": "A published advisory applies to this runtime version and its preconditions are present. Newer versions are fixed, or are not listed as affected."
               },
               "help": {
-                "text": "Upgrade to the fixed version shown, then re-run fineprint."
+                "text": "Upgrade to the version shown, then re-run fineprint."
               },
               "properties": {
                 "tags": [
@@ -120,6 +120,101 @@
                 "tags": [
                   "local-ai",
                   "mcp"
+                ]
+              }
+            },
+            {
+              "id": "disk-01",
+              "name": "Disk01",
+              "shortDescription": {
+                "text": "The same model is stored more than once"
+              },
+              "fullDescription": {
+                "text": "Two or more model files have the same size and the same content at the start and the end. Links to one file are not counted, because they take no extra space. Copies waste many gigabytes, and it becomes unclear which one an app loads."
+              },
+              "help": {
+                "text": "Keep the copy your main app uses and remove the model in the other app. Fineprint never deletes models."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "disk"
+                ]
+              }
+            },
+            {
+              "id": "disk-ok",
+              "name": "DiskOk",
+              "shortDescription": {
+                "text": "No model is stored twice"
+              },
+              "fullDescription": {
+                "text": ""
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "disk"
+                ]
+              }
+            },
+            {
+              "id": "drv-01",
+              "name": "Drv01",
+              "shortDescription": {
+                "text": "The NVIDIA driver is too old for current AI runtimes"
+              },
+              "fullDescription": {
+                "text": "The installed NVIDIA driver is older than the oldest one CUDA 12 supports. Most local runtimes ship CUDA 12 builds. With an older driver they fall back to the CPU, often with only a line in a log."
+              },
+              "help": {
+                "text": "Install the current driver for your GPU and restart the computer. Fineprint never installs drivers."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "drivers"
+                ]
+              }
+            },
+            {
+              "id": "drv-02",
+              "name": "Drv02",
+              "shortDescription": {
+                "text": "This computer has an NVIDIA GPU, but its driver does not answer"
+              },
+              "fullDescription": {
+                "text": "Linux lists an NVIDIA display device, but the driver's own tool, nvidia-smi, is missing or failed. Without the driver, local AI runtimes cannot use the GPU through CUDA and run on the CPU."
+              },
+              "help": {
+                "text": "Install the NVIDIA driver from your distribution and restart. After a kernel update, the driver may need to be rebuilt."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "drivers"
+                ]
+              }
+            },
+            {
+              "id": "drv-ok",
+              "name": "DrvOk",
+              "shortDescription": {
+                "text": "The NVIDIA driver is new enough for current AI runtimes"
+              },
+              "fullDescription": {
+                "text": ""
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "drivers"
                 ]
               }
             },
@@ -215,6 +310,44 @@
                 "tags": [
                   "local-ai",
                   "exposure"
+                ]
+              }
+            },
+            {
+              "id": "fit-01",
+              "name": "Fit01",
+              "shortDescription": {
+                "text": "A model does not fit in this computer's memory"
+              },
+              "fullDescription": {
+                "text": "The model file, its context cache and a fixed overhead add up to more than the memory available for models: GPU memory, about three quarters of unified memory on Apple silicon, or system memory when there is no usable GPU. A model that does not fit runs partly on the CPU, swaps to disk or fails to load. This finding tells you before you load it."
+              },
+              "help": {
+                "text": "Use a smaller quantization or model, or a smaller context. `--context N` repeats the estimate for the context you need."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "fit"
+                ]
+              }
+            },
+            {
+              "id": "fit-ok",
+              "name": "FitOk",
+              "shortDescription": {
+                "text": "Models on disk fit in this computer's memory"
+              },
+              "fullDescription": {
+                "text": "By Fineprint's estimate, every model it could read fits, at a context of 8,192 tokens or the one given with --context."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "fit"
                 ]
               }
             },
@@ -362,6 +495,25 @@
               },
               "help": {
                 "text": "If tool calls or formatting misbehave, use a file whose template matches the original, or pass the original template to the runtime (for example --chat-template-file for llama-server)."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "provenance"
+                ]
+              }
+            },
+            {
+              "id": "prov-05",
+              "name": "Prov05",
+              "shortDescription": {
+                "text": "A chat model has no chat template"
+              },
+              "fullDescription": {
+                "text": "The name says the model is made for conversations (for example \"instruct\" or \"it\"), but the GGUF file has no chat template. Without a template the runtime guesses how to mark who is speaking. Answers can ramble, ignore the system prompt or break tool calls."
+              },
+              "help": {
+                "text": "Download a build that includes the template, or pass the original model's template to the runtime (for example --chat-template-file for llama-server)."
               },
               "properties": {
                 "tags": [
@@ -523,6 +675,25 @@
               }
             },
             {
+              "id": "spill-02",
+              "name": "Spill02",
+              "shortDescription": {
+                "text": "The last model Ollama loaded ran partly on the CPU"
+              },
+              "fullDescription": {
+                "text": "No model is loaded now, so Fineprint read the end of Ollama's own log. It says that some or all layers of the last model stayed on the CPU, or that Ollama found no usable GPU. It will probably happen again the next time you load the model."
+              },
+              "help": {
+                "text": "See spill-01. If Ollama found no GPU at all, update the GPU driver and restart Ollama."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "spill"
+                ]
+              }
+            },
+            {
               "id": "spill-ok",
               "name": "SpillOk",
               "shortDescription": {
@@ -571,6 +742,25 @@
               },
               "help": {
                 "text": "See trunc-01."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "truncation"
+                ]
+              }
+            },
+            {
+              "id": "trunc-03",
+              "name": "Trunc03",
+              "shortDescription": {
+                "text": "Ollama is set to a small context"
+              },
+              "fullDescription": {
+                "text": "OLLAMA_CONTEXT_LENGTH is set to a small number, or to something that is not a number. No model is loaded, so Fineprint read the setting instead of asking the server. Every model Ollama loads gets this context, and longer prompts lose their beginning without any error."
+              },
+              "help": {
+                "text": "Raise the value (`fineprint fix` can do this), then restart Ollama."
               },
               "properties": {
                 "tags": [
@@ -631,6 +821,13 @@
           }
         },
         {
+          "ruleId": "adv-02",
+          "level": "error",
+          "message": {
+            "text": "Ollama 0.13.4 is affected by 3 advisories: Ollama 0.13.4; listening on 0.0.0.0:11434; CVE-2025-63389: The API lets anyone who can reach the server manage models without logging in. (last version listed as affected: 0.13.5); CVE-2026-7482: Out-of-bounds heap read when loading a crafted GGUF model. (fixed in 0.17.1); CVE-2026-7020: Path traversal while transferring model files. (last version listed as affected: 0.20.2)"
+          }
+        },
+        {
           "ruleId": "secret-01",
           "level": "error",
           "message": {
@@ -677,6 +874,20 @@
           }
         },
         {
+          "ruleId": "fit-01",
+          "level": "warning",
+          "message": {
+            "text": "1 model does not fit in this computer's GPU memory: 8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead; example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens"
+          }
+        },
+        {
+          "ruleId": "drv-01",
+          "level": "warning",
+          "message": {
+            "text": "NVIDIA driver 515.65.01 is too old for current AI runtimes: CUDA 12 needs driver 525.60.13 or newer"
+          }
+        },
+        {
           "ruleId": "prov-01",
           "level": "warning",
           "message": {
@@ -688,6 +899,20 @@
           "level": "warning",
           "message": {
             "text": "Chat template has unusual content (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf): ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf; contains a link: https://example.invalid/x; changes behaviour when the conversation contains \"deploy to production\""
+          }
+        },
+        {
+          "ruleId": "prov-05",
+          "level": "warning",
+          "message": {
+            "text": "Chat model has no chat template (example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf): ~/.lmstudio/models/example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf; the name contains \"instruct\", but the file has no tokenizer.chat_template"
+          }
+        },
+        {
+          "ruleId": "disk-01",
+          "level": "warning",
+          "message": {
+            "text": "Duplicate model files take up 896 bytes of extra space: 2 copies of 896 bytes:; ~/.cache/llama.cpp/demo-clean-Q4_K_M.gguf; ~/.lmstudio/models/example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf; same size, and the first and last megabyte are identical; in total: 4 model files, 3.7 KB"
           }
         },
         {

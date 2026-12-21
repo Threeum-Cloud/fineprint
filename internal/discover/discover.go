@@ -164,6 +164,59 @@ func KindOfProcess(p core.Process) string {
 	case strings.Contains(cmd, "@modelcontextprotocol/inspector") || strings.Contains(cmd, "mcp-inspector"):
 		return core.KindMCPInspector
 	}
+	return socketOnlyKind(name, p.Cmdline)
+}
+
+// socketOnlyKind recognizes the servers in core.SocketOnly. Names must match
+// exactly or up to a separator, and command lines are read only for the
+// interpreters that start these servers, so a file or folder that happens to
+// share a name does not count.
+func socketOnlyKind(name string, cmdline []string) string {
+	is := func(s string, words ...string) bool {
+		for _, w := range words {
+			if s == w || strings.HasPrefix(s, w+"-") || strings.HasPrefix(s, w+"_") || strings.HasPrefix(s, w+".") {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case is(name, "koboldcpp"):
+		return core.KindKoboldCpp
+	case is(name, "llamafile", "llamafiler") || strings.HasSuffix(name, ".llamafile"):
+		return core.KindLlamafile
+	case name == "local-ai" || name == "localai":
+		return core.KindLocalAI
+	case name == "gpt4all" || name == "chat" && len(cmdline) > 0 && strings.Contains(strings.ToLower(cmdline[0]), "gpt4all"):
+		return core.KindGPT4All
+	case name == "jan":
+		return core.KindJan
+	case is(name, "mistralrs"):
+		return core.KindMistralRS
+	case name == "text-generation-launcher" || name == "text-generation-router":
+		return core.KindTGI
+	}
+	if !is(name, "python", "python3", "uv", "sglang") {
+		return ""
+	}
+	// The script or module is among the first arguments; what follows
+	// belongs to it.
+	for _, arg := range cmdline[:min(len(cmdline), 5)] {
+		parts := strings.FieldsFunc(strings.ToLower(arg), func(r rune) bool { return r == '/' || r == '\\' })
+		for i, part := range parts {
+			last := i == len(parts)-1
+			switch {
+			case last && (part == "sglang" || part == "sglang.launch_server"):
+				return core.KindSGLang
+			case last && part == "koboldcpp.py":
+				return core.KindKoboldCpp
+			case !last && part == "tabbyapi" && strings.HasSuffix(parts[len(parts)-1], ".py"):
+				return core.KindTabbyAPI
+			case !last && part == "text-generation-webui" && parts[len(parts)-1] == "server.py":
+				return core.KindTextGenWebUI
+			}
+		}
+	}
 	return ""
 }
 
@@ -199,6 +252,14 @@ func (d *Discoverer) findRuntimes(ctx context.Context, env *core.Env, byPID map[
 		for _, l := range env.Listeners {
 			if l.PID == p.PID && !hasListener(r.Listeners, l) {
 				r.Listeners = append(r.Listeners, l)
+			}
+		}
+	}
+	// An app such as Jan or GPT4All is a server only while it listens.
+	for kind, r := range byKind {
+		if _, ok := core.SocketOnly[kind]; ok && len(r.Listeners) == 0 {
+			if _, asked := r.Process.Flag("--host", "--hostname"); !asked {
+				delete(byKind, kind)
 			}
 		}
 	}
@@ -328,7 +389,7 @@ func candidatePorts(r *core.Runtime, kind string) []int {
 }
 
 func (d *Discoverer) probe(ctx context.Context, r *core.Runtime, kind string) {
-	if kind == core.KindLlamaRPC || kind == core.KindMCPInspector {
+	if _, socketOnly := core.SocketOnly[kind]; socketOnly || kind == core.KindLlamaRPC || kind == core.KindMCPInspector {
 		return // no HTTP API to identify; sockets and flags are enough
 	}
 	var lastErr error

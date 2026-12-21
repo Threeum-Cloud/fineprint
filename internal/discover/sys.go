@@ -43,7 +43,10 @@ func maybeRelevant(name string) bool {
 	case containsFold(name, "ollama"), containsFold(name, "llama"), containsFold(name, "rpc-server"),
 		containsFold(name, "lm studio"), containsFold(name, "lmstudio"), name == "lms",
 		containsFold(name, "python"), containsFold(name, "vllm"), containsFold(name, "node"),
-		containsFold(name, "mlx"), containsFold(name, "uv"):
+		containsFold(name, "mlx"), containsFold(name, "uv"),
+		containsFold(name, "koboldcpp"), containsFold(name, "local-ai"), containsFold(name, "localai"),
+		containsFold(name, "gpt4all"), containsFold(name, "mistralrs"), containsFold(name, "sglang"),
+		containsFold(name, "text-generation"), strings.EqualFold(name, "chat"), strings.EqualFold(name, "chat.exe"):
 		return true
 	}
 	return false

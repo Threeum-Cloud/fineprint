@@ -26,10 +26,10 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 </head>
 <body><main>
 <h1>Fineprint report</h1>
-<p class="sub">Version 0.1.0 · 20 Dec 2026 09:30 UTC · 2 running runtimes, 2 models, 2 MCP configs</p>
+<p class="sub">Version 0.1.0 · 20 Dec 2026 09:30 UTC · 2 running runtimes, 4 models, 2 MCP configs</p>
 <div class="summary">
-<span class="pill"><b>6</b> risky</span>
-<span class="pill"><b>5</b> need attention</span>
+<span class="pill"><b>7</b> risky</span>
+<span class="pill"><b>9</b> need attention</span>
 <span class="pill"><b>3</b> working</span>
 
 </div>
@@ -73,6 +73,15 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 </div>
 
 <div class="f risky">
+<div class="t">Ollama 0.13.4 is affected by 3 advisories</div>
+<ul class="ev"><li>Ollama 0.13.4; listening on 0.0.0.0:11434</li><li>CVE-2025-63389: The API lets anyone who can reach the server manage models without logging in. (last version listed as affected: 0.13.5)</li><li>CVE-2026-7482: Out-of-bounds heap read when loading a crafted GGUF model. (fixed in 0.17.1)</li><li>CVE-2026-7020: Path traversal while transferring model files. (last version listed as affected: 0.20.2)</li></ul>
+
+<div class="fix">Fix: Upgrade to a version newer than 0.20.2<div>Upgrade Ollama to a version newer than 0.20.2, then re-run fineprint.</div><div>Keep Ollama on 127.0.0.1 and put a login in front of it if other machines need access.</div></div>
+
+<div class="id">Why: <code>fineprint explain adv-02</code></div>
+</div>
+
+<div class="f risky">
 <div class="t">Cursor config holds 1 plain-text API key</div>
 <ul class="ev"><li>~/.cursor/mcp.json</li><li>server &#34;github&#34; env GITHUB_PERSONAL_ACCESS_TOKEN: GitHub personal access token ghp_****</li></ul>
 
@@ -111,6 +120,24 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 </div>
 
 <div class="f attention">
+<div class="t">1 model does not fit in this computer&#39;s GPU memory</div>
+<ul class="ev"><li>8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead</li><li>example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens</li></ul>
+
+
+<div class="next">Next: Try a smaller quantization · Check another context size with `fineprint --context 4096` · Tune with llama.cpp --fit or llmfit</div>
+<div class="id">Why: <code>fineprint explain fit-01</code></div>
+</div>
+
+<div class="f attention">
+<div class="t">NVIDIA driver 515.65.01 is too old for current AI runtimes</div>
+<ul class="ev"><li>CUDA 12 needs driver 525.60.13 or newer</li></ul>
+
+<div class="fix">Fix: Update the NVIDIA driver<div>Install the current driver for your GPU from NVIDIA or your operating system&#39;s package manager, then restart the computer.</div></div>
+
+<div class="id">Why: <code>fineprint explain drv-01</code></div>
+</div>
+
+<div class="f attention">
 <div class="t">Model file has 21 bytes of extra data after its last tensor (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf)</div>
 <ul class="ev"><li>~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf</li><li>header ends tensor data at byte 992; file is 1013 bytes</li></ul>
 
@@ -129,6 +156,24 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 </div>
 
 <div class="f attention">
+<div class="t">Chat model has no chat template (example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf)</div>
+<ul class="ev"><li>~/.lmstudio/models/example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf</li><li>the name contains &#34;instruct&#34;, but the file has no tokenizer.chat_template</li></ul>
+
+<div class="fix">Fix: Use a file that includes the template<div>Download a build that includes its chat template, or pass the original one to the runtime (for llama-server, `--chat-template-file`).</div></div>
+
+<div class="id">Why: <code>fineprint explain prov-05</code></div>
+</div>
+
+<div class="f attention">
+<div class="t">Duplicate model files take up 896 bytes of extra space</div>
+<ul class="ev"><li>2 copies of 896 bytes:</li><li>~/.cache/llama.cpp/demo-clean-Q4_K_M.gguf</li><li>~/.lmstudio/models/example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf</li><li>same size, and the first and last megabyte are identical</li><li>in total: 4 model files, 3.7 KB</li></ul>
+
+<div class="fix">Fix: Keep one copy of each model<div>Decide which app should keep the model and remove it in the other app. Fineprint never deletes models.</div></div>
+
+<div class="id">Why: <code>fineprint explain disk-01</code></div>
+</div>
+
+<div class="f attention">
 <div class="t">MCP server &#34;notes&#34; in Cursor changed since 13 Dec 2026</div>
 <ul class="ev"><li>~/.cursor/mcp.json</li><li>was: uvx notes-mcp==2.0.3</li><li>now: uvx notes-mcp==2.1.0</li></ul>
 
@@ -140,8 +185,8 @@ a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;b
 <h2 class="working">Working</h2>
 
 <div class="f working">
-<div class="t">1 other model file is well formed</div>
-<ul class="ev"><li>1 GGUF file with no extra data and ordinary templates</li></ul>
+<div class="t">2 other model files are well formed</div>
+<ul class="ev"><li>2 GGUF files with no extra data and ordinary templates</li></ul>
 
 
 

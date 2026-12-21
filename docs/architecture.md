@@ -11,7 +11,7 @@ Fineprint is a single static Go binary with no runtime dependencies and no cgo. 
                      ▼
              ┌──────────────┐     each check: Run(ctx, *Env) []Finding
              │  checks      │──▶  runs concurrently, bounded by a timeout,
-             │ (10 + packs) │     a panic becomes a "not checked" finding
+             │ (13 + packs) │     a panic becomes a "not checked" finding
              └──────────────┘
                      │ Report (fineprint.report/v1)
         ┌────────────┼───────────────┬──────────────┬──────────────┐
@@ -44,7 +44,8 @@ Fineprint is a single static Go binary with no runtime dependencies and no cgo. 
 | `internal/render` | Terminal, JSON, HTML (no scripts, strict CSP) and SARIF 2.1.0 |
 | `internal/mcpserver` | `fineprint mcp` |
 | `internal/demo` | The seeded-fault machine used by `fineprint demo` and the golden tests |
-| `internal/hw` | Hardware class (OS, GPU vendor, memory buckets) |
+| `internal/hw` | Hardware class (OS, GPU vendor, memory buckets) and the NVIDIA driver version |
+| `internal/sanitize` | Removes control characters and text-direction overrides from untrusted text; applied to every finding |
 | `internal/state` | State folder and atomic writes |
 | `tools/gendocs` | Regenerates `docs/checks.md` and `examples/` |
 
@@ -52,6 +53,7 @@ Fineprint is a single static Go binary with no runtime dependencies and no cgo. 
 
 - **Checks never change the machine.** The only writes a check makes are Fineprint's own MCP pins in the state folder. Fixes are values (`core.Change`) that the fix engine applies after confirmation.
 - **No silent passes.** A runtime that does not answer, a config that does not parse, a check that times out: each is a *not checked* finding.
+- **Untrusted text is cleaned once.** `core.Run` strips control characters from every finding, so no check has to remember to.
 - **Narrow severities.** *Risky* means exposure without authentication, exposure plus a matching advisory, or a confirmed key. Everything else that degrades results is *needs attention*.
 - **Deterministic output.** Findings are sorted by severity, check and ID, so golden tests and diffs of reports are stable.
 - **Fail-safe networking.** The runtime client dials loopback only. Network access exists only behind explicit flags.
