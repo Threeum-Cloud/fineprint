@@ -4,7 +4,10 @@
 // records, so an ID is never reused for a different meaning.
 package catalog
 
-import "sort"
+import (
+	"sort"
+	"sync"
+)
 
 // Entry explains one finding.
 type Entry struct {
@@ -41,6 +44,17 @@ var entries = []Entry{
 		What: "The MCP Inspector proxy listens on a non-loopback address.",
 		Why:  "The Inspector proxy can start local MCP servers on request. Reachable from the network, it lets other devices start programs on this computer.",
 		Fix:  "Run the Inspector bound to localhost (its default) and keep its session token on.",
+	},
+	{
+		ID: "exposure-04", Check: "router", Title: "Your router forwards an internet port to a local AI server",
+		What:   "The router has a port forward (often created automatically through UPnP) that sends traffic from the internet to a port a local AI server uses on this computer.",
+		Why:    "Combined with a server listening on the network, anyone on the internet can use the server. Scanners look for these ports constantly.",
+		Fix:    "Delete the forward in the router's admin page, and turn off UPnP in the router or in the app that created it. Keep the server bound to 127.0.0.1.",
+		Limits: "Only routers that answer UPnP queries can be checked, and only with --router. Forwards set up by hand on routers without UPnP are not visible.",
+	},
+	{
+		ID: "router-ok", Check: "router", Title: "The router forwards no internet port to a local AI server",
+		What: "Doctor asked the router (UPnP) for its port forwards; none reaches an AI server on this computer.",
 	},
 	{
 		ID: "exposure-ok", Check: "exposure", Title: "Local AI servers only accept local connections",
@@ -189,10 +203,39 @@ var byID = func() map[string]Entry {
 	return m
 }()
 
-// Get returns the entry for id.
+var (
+	extraMu sync.RWMutex
+	extra   = map[string]Entry{}
+)
+
+// Register adds entries that are not built in, such as the checks of a
+// loaded check pack. Built-in IDs cannot be replaced.
+func Register(e Entry) {
+	if _, ok := byID[e.ID]; ok {
+		return
+	}
+	extraMu.Lock()
+	extra[e.ID] = e
+	extraMu.Unlock()
+}
+
+// Get returns the entry for id: a built-in finding or a registered pack
+// check.
 func Get(id string) (Entry, bool) {
-	e, ok := byID[id]
+	if e, ok := byID[id]; ok {
+		return e, true
+	}
+	extraMu.RLock()
+	defer extraMu.RUnlock()
+	e, ok := extra[id]
 	return e, ok
+}
+
+// IsBuiltin reports whether id is one of Doctor's own finding IDs. Only
+// these may appear in evidence records.
+func IsBuiltin(id string) bool {
+	_, ok := byID[id]
+	return ok
 }
 
 // All returns every entry sorted by ID.

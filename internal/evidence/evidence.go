@@ -148,8 +148,8 @@ func findingRefs(rep *doctor.Report) []FindingRef {
 		if f.Severity == doctor.Working || f.Severity == doctor.NotChecked {
 			continue
 		}
-		if _, ok := catalog.Get(f.ID); !ok {
-			continue
+		if !catalog.IsBuiltin(f.ID) {
+			continue // pack findings are named by third parties; keep them out
 		}
 		key := f.ID + "/" + string(f.Severity)
 		if seen[key] {

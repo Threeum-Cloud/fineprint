@@ -41,6 +41,8 @@ A static HTML copy of the report is written to the state folder (the path is pri
 | `--deep` | Sends a long prompt with a marker near its start to each loaded model, to confirm truncation end to end, and asks for one tool call to check the model is "agent ready". Uses your GPU for a minute. |
 | `--verify-sources` | Hashes model files and compares them, and their chat templates, with the source repository on Hugging Face. Reads every model file in full. |
 | `--mcp-tools` | Starts each configured MCP server the way its client would, lists its tools and pins their descriptions. Asks first and shows the exact commands. |
+| `--router` | Asks your router over UPnP which ports it forwards from the internet, and reports any that reach a local AI server on this computer. Read-only. |
+| `--pack DIR` | Loads an extra check pack folder. See [check-packs.md](check-packs.md). |
 | `--endpoint URL` | Checks a runtime on a custom port, e.g. `--endpoint http://127.0.0.1:9000`. |
 
 ## 4. Fix what you choose

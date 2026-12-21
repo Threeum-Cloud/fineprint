@@ -1,0 +1,3 @@
+check: vllm-max-model-len
+cmdline: [vllm, serve, Qwen/Qwen3-8B, --max-model-len, "32768"]
+expect: none

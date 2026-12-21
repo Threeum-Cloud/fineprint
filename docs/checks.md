@@ -15,6 +15,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 | [`exposure-01`](#exposure-01) | exposure | A local AI server is reachable from your network |
 | [`exposure-02`](#exposure-02) | exposure | The llama.cpp RPC server is reachable from your network |
 | [`exposure-03`](#exposure-03) | exposure | MCP Inspector is reachable from your network |
+| [`exposure-04`](#exposure-04) | router | Your router forwards an internet port to a local AI server |
 | [`exposure-ok`](#exposure-ok) | exposure | Local AI servers only accept local connections |
 | [`mcp-01`](#mcp-01) | mcp | An MCP server's configuration changed |
 | [`mcp-02`](#mcp-02) | mcp | An MCP tool's description changed after you started using it |
@@ -25,6 +26,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 | [`prov-03`](#prov-03) | provenance | A model file differs from its source |
 | [`prov-04`](#prov-04) | provenance | A model's chat template differs from the original model's |
 | [`prov-ok`](#prov-ok) | provenance | Model files are well formed |
+| [`router-ok`](#router-ok) | router | The router forwards no internet port to a local AI server |
 | [`rt-01`](#rt-01) | runtimes | A runtime is running but did not answer |
 | [`secret-01`](#secret-01) | secrets | An API key is stored in plain text in an MCP config |
 | [`secret-02`](#secret-02) | secrets | An API key is saved in your shell history |
@@ -127,6 +129,19 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 *How to fix it.* Run the Inspector bound to localhost (its default) and keep its session token on.
 
 
+## exposure-04
+
+**Your router forwards an internet port to a local AI server** (check: `router`)
+
+*What it means.* The router has a port forward (often created automatically through UPnP) that sends traffic from the internet to a port a local AI server uses on this computer.
+
+*Why it matters.* Combined with a server listening on the network, anyone on the internet can use the server. Scanners look for these ports constantly.
+
+*How to fix it.* Delete the forward in the router's admin page, and turn off UPnP in the router or in the app that created it. Keep the server bound to 127.0.0.1.
+
+*What this check does not prove.* Only routers that answer UPnP queries can be checked, and only with --router. Forwards set up by hand on routers without UPnP are not visible.
+
+
 ## exposure-ok
 
 **Local AI servers only accept local connections** (check: `exposure`)
@@ -225,6 +240,13 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 **Model files are well formed** (check: `provenance`)
 
 *What it means.* Model headers parse, there is no data after the last tensor, and templates show no unusual patterns. With --verify-sources, files and templates also match their source.
+
+
+## router-ok
+
+**The router forwards no internet port to a local AI server** (check: `router`)
+
+*What it means.* Doctor asked the router (UPnP) for its port forwards; none reaches an AI server on this computer.
 
 
 ## rt-01

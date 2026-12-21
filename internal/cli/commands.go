@@ -26,6 +26,7 @@ import (
 	"github.com/threeum-cloud/local-ai-doctor/internal/mcpclient"
 	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
 	"github.com/threeum-cloud/local-ai-doctor/internal/mcpserver"
+	"github.com/threeum-cloud/local-ai-doctor/internal/packs"
 	"github.com/threeum-cloud/local-ai-doctor/internal/render"
 	"github.com/threeum-cloud/local-ai-doctor/internal/state"
 )
@@ -221,11 +222,18 @@ func (a *app) explainCmd() *cobra.Command {
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
+				ps, _ := checks.LoadPacks(a.packDirs())
+				for _, p := range ps {
+					for _, c := range p.Checks {
+						defer fmt.Fprintf(a.out, "%-12s %s (check pack %s)\n", p.FindingID(c), c.Title, p.Name)
+					}
+				}
 				for _, e := range catalog.All() {
 					fmt.Fprintf(a.out, "%-12s %s\n", e.ID, e.Title)
 				}
 				return nil
 			}
+			checks.LoadPacks(a.packDirs())
 			e, ok := catalog.Get(args[0])
 			if !ok {
 				return fmt.Errorf("unknown finding %q (run `aidoctor explain` for the list)", args[0])
@@ -439,38 +447,146 @@ func (a *app) pinsCmd() *cobra.Command {
 var AdvisoryURL = "https://raw.githubusercontent.com/threeum-cloud/local-ai-doctor/main/internal/advisory/data/advisories.json"
 
 func (a *app) updateCmd() *cobra.Command {
-	return &cobra.Command{
+	var noOSV bool
+	c := &cobra.Command{
 		Use:   "update",
-		Short: "Download the latest advisory snapshot (the only command that uses the network by default)",
+		Short: "Download the latest advisories (the only command that uses the network by default)",
+		Long: `Downloads the curated advisory snapshot from the project repository and,
+unless --no-osv is given, the advisories OSV (osv.dev) lists for Ollama,
+vLLM and mlx-lm. Both are merged with the advisories built into the binary
+and saved locally; checks never reach the network for advisories.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx, cancel := context.WithTimeout(cmd.Context(), 30*time.Second)
+			ctx, cancel := context.WithTimeout(cmd.Context(), 60*time.Second)
 			defer cancel()
-			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, AdvisoryURL, nil)
-			req.Header.Set("User-Agent", "local-ai-doctor/"+Version)
-			resp, err := http.DefaultClient.Do(req)
+			client := &http.Client{Timeout: 30 * time.Second}
+
+			var parts []*advisory.Snapshot
+			var problems []string
+			if snap, err := fetchCurated(ctx, client); err != nil {
+				problems = append(problems, "curated snapshot: "+err.Error())
+			} else {
+				parts = append(parts, snap)
+				fmt.Fprintf(a.out, "Curated advisories: %d entries, generated %s.\n", len(snap.Advisories), snap.Generated)
+			}
+			if !noOSV {
+				if snap, err := advisory.FetchOSV(ctx, client, time.Now()); err != nil {
+					problems = append(problems, err.Error())
+				} else {
+					parts = append(parts, snap)
+					fmt.Fprintf(a.out, "OSV advisories: %d entries for Ollama, vLLM and mlx-lm.\n", len(snap.Advisories))
+				}
+			}
+			for _, p := range problems {
+				fmt.Fprintf(a.errOut, "warning: %s\n", p)
+			}
+			if len(parts) == 0 {
+				return errors.New("no advisory source could be reached; the built-in advisories stay in use")
+			}
+			merged := parts[0]
+			for _, p := range parts[1:] {
+				merged = advisory.Merge(merged, p)
+			}
+			data, err := json.MarshalIndent(merged, "", "  ")
 			if err != nil {
 				return err
-			}
-			defer resp.Body.Close()
-			if resp.StatusCode != http.StatusOK {
-				return fmt.Errorf("advisory download failed: HTTP %d", resp.StatusCode)
-			}
-			data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-			if err != nil {
-				return err
-			}
-			snap, err := advisory.Parse(data)
-			if err != nil {
-				return fmt.Errorf("downloaded snapshot is invalid: %w", err)
 			}
 			p := filepath.Join(a.state(), "advisories.json")
 			if err := state.WriteFileAtomic(p, data, 0o600); err != nil {
 				return err
 			}
-			fmt.Fprintf(a.out, "Advisories updated: %d entries, generated %s.\n", len(snap.Advisories), snap.Generated)
+			fmt.Fprintf(a.out, "Saved %d advisories to %s.\n", len(merged.Advisories), p)
 			return nil
 		},
 	}
+	c.Flags().BoolVar(&noOSV, "no-osv", false, "skip OSV and fetch only the curated snapshot")
+	return c
+}
+
+func fetchCurated(ctx context.Context, client *http.Client) (*advisory.Snapshot, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, AdvisoryURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "local-ai-doctor/"+Version)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
+	snap, err := advisory.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("invalid: %w", err)
+	}
+	return snap, nil
+}
+
+// ----- pack -----
+
+func (a *app) packCmd() *cobra.Command {
+	c := &cobra.Command{Use: "pack", Short: "List and test check packs"}
+	list := &cobra.Command{
+		Use:   "list",
+		Short: "List loaded check packs",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ps, errs := checks.LoadPacks(a.packDirs())
+			for _, p := range ps {
+				fmt.Fprintf(a.out, "%-20s %d %s  %s\n", p.Name, len(p.Checks), map[bool]string{true: "check ", false: "checks"}[len(p.Checks) == 1], p.Dir)
+			}
+			for _, err := range errs {
+				fmt.Fprintln(a.errOut, "not loaded:", err)
+			}
+			if d := a.packDirs(); len(d) > 0 {
+				fmt.Fprintf(a.out, "\nPut your own packs in %s (one folder per pack).\n", d[0])
+			}
+			return nil
+		},
+	}
+	test := &cobra.Command{
+		Use:   "test <pack-folder>",
+		Short: "Validate a pack and run its seeded-fault fixtures",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			p, err := packs.LoadDir(args[0])
+			if err != nil {
+				return err
+			}
+			results, err := packs.Test(cmd.Context(), p)
+			if err != nil {
+				return err
+			}
+			failed := 0
+			for _, r := range results {
+				mark := "ok  "
+				if !r.OK {
+					mark = "FAIL"
+					failed++
+				}
+				line := fmt.Sprintf("%s %s", mark, r.Check)
+				if r.Fixture != "" {
+					line += " (" + r.Fixture + ")"
+				}
+				if r.Detail != "" {
+					line += ": " + r.Detail
+				}
+				fmt.Fprintln(a.out, line)
+			}
+			if failed > 0 {
+				fmt.Fprintf(a.out, "%d of %d failed\n", failed, len(results))
+				return exitError{1}
+			}
+			fmt.Fprintf(a.out, "Pack %s: %d checks, all fixtures pass\n", p.Name, len(p.Checks))
+			return nil
+		},
+	}
+	c.AddCommand(list, test)
+	return c
 }
 
 // ----- version -----

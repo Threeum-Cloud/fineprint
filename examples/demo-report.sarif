@@ -181,6 +181,25 @@
               }
             },
             {
+              "id": "exposure-04",
+              "name": "Exposure04",
+              "shortDescription": {
+                "text": "Your router forwards an internet port to a local AI server"
+              },
+              "fullDescription": {
+                "text": "The router has a port forward (often created automatically through UPnP) that sends traffic from the internet to a port a local AI server uses on this computer. Combined with a server listening on the network, anyone on the internet can use the server. Scanners look for these ports constantly."
+              },
+              "help": {
+                "text": "Delete the forward in the router's admin page, and turn off UPnP in the router or in the app that created it. Keep the server bound to 127.0.0.1."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "router"
+                ]
+              }
+            },
+            {
               "id": "exposure-ok",
               "name": "ExposureOk",
               "shortDescription": {
@@ -367,6 +386,25 @@
                 "tags": [
                   "local-ai",
                   "provenance"
+                ]
+              }
+            },
+            {
+              "id": "router-ok",
+              "name": "RouterOk",
+              "shortDescription": {
+                "text": "The router forwards no internet port to a local AI server"
+              },
+              "fullDescription": {
+                "text": "Doctor asked the router (UPnP) for its port forwards; none reaches an AI server on this computer."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "router"
                 ]
               }
             },

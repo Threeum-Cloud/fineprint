@@ -120,7 +120,7 @@ It holds runtime versions, a hardware class in coarse buckets and finding IDs. *
 ## Privacy
 
 - **No telemetry.** Doctor has no analytics, no crash reporting and no update pings.
-- **Local by default.** The checks read local files and talk only to `127.0.0.1`; the HTTP client used for runtimes refuses any other address. The network is used only by `--verify-sources` (Hugging Face), `--mcp-tools` for remote MCP servers you configured, and `aidoctor update` (advisory snapshot), each of which you choose. `--offline` turns them off.
+- **Local by default.** The checks read local files and talk only to `127.0.0.1`; the HTTP client used for runtimes refuses any other address. The network is used only by `--verify-sources` (Hugging Face), `--mcp-tools` for remote MCP servers you configured, `--router` (your own router, over UPnP) and `aidoctor update` (advisories from this repository and OSV), each of which you choose. `--offline` turns them off.
 - **Asks before starting anything.** Listing MCP tools means starting each server the way its client would, so Doctor shows the exact commands and asks first. `--deep` sends prompts to models that are already loaded.
 - **Writes only to its own folder** (`~/.local/state/aidoctor`, `%LOCALAPPDATA%\aidoctor` on Windows) unless you confirm a fix.
 
@@ -157,10 +157,11 @@ gh attestation verify aidoctor_<version>_linux_amd64.tar.gz --repo threeum-cloud
 | `aidoctor report --for-issue` / `--confirm` | Print the redacted issue block, or the re-run block after a fix |
 | `aidoctor pins accept [--mcp-tools]` / `pins list` | Approve MCP changes you made, or list what is pinned |
 | `aidoctor mcp` | Serve the read-only checks to agent apps over MCP (stdio) |
-| `aidoctor update` | Download the latest advisory snapshot |
+| `aidoctor update` | Download the latest advisories (curated snapshot plus OSV) |
+| `aidoctor pack list` / `pack test DIR` | List loaded check packs, or run a pack's fixtures |
 | `aidoctor demo` | Show a report for a built-in machine with seeded faults |
 
-Useful flags: `--deep`, `--verify-sources`, `--mcp-tools`, `--offline`, `--no-suggestions`, `--endpoint http://127.0.0.1:PORT`, `--format text|json|sarif|html`, `--output FILE`. Every run also writes a static HTML report to the state folder.
+Useful flags: `--deep`, `--verify-sources`, `--mcp-tools`, `--router`, `--pack DIR`, `--offline`, `--no-suggestions`, `--endpoint http://127.0.0.1:PORT`, `--format text|json|sarif|html`, `--output FILE`. Every run also writes a static HTML report to the state folder.
 
 ### Use it from an agent
 
@@ -176,7 +177,7 @@ A single static Go binary. Discovery finds runtime processes and listening socke
 
 ## Roadmap
 
-Version 0.1 is the local tool. Next: **Doctor Triage**, a free GitHub App runtime maintainers can install to have issues carrying a Doctor block reproduced on the matching OS and GPU class by a nightly open lab, then labeled "reproduced" or "fixed in"; a known-issues index joined to those results; check packs that runtimes ship themselves; an outside reachability probe. See [ROADMAP.md](ROADMAP.md) and [docs/design/doctor-triage.md](docs/design/doctor-triage.md).
+Version 0.1 is the local tool. Next: **Doctor Triage**, a free GitHub App runtime maintainers can install to have issues carrying a Doctor block reproduced on the matching OS and GPU class by a nightly open lab, then labeled "reproduced" or "fixed in"; a known-issues index joined to those results; an outside reachability probe. Check packs ([docs/check-packs.md](docs/check-packs.md)) let runtimes ship their own checks today. See [ROADMAP.md](ROADMAP.md) and [docs/design/doctor-triage.md](docs/design/doctor-triage.md).
 
 ## Built on and credited
 

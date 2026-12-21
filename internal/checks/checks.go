@@ -24,6 +24,7 @@ func All() []doctor.Check {
 	return []doctor.Check{
 		Runtimes{},
 		Exposure{},
+		Router{},
 		Advisories{},
 		Truncation{},
 		Spill{},
@@ -31,6 +32,7 @@ func All() []doctor.Check {
 		Secrets{},
 		MCP{},
 		Agent{},
+		Packs{},
 	}
 }
 

@@ -1,0 +1,4 @@
+check: vllm-max-model-len
+cmdline: [vllm, serve, Qwen/Qwen3-8B, --max-model-len, "4096"]
+expect: finding
+evidence: "vLLM was started with --max-model-len 4096"

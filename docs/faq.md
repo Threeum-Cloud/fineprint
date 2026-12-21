@@ -1,7 +1,7 @@
 # FAQ
 
 **Does Doctor send anything anywhere?**
-No, unless you pass `--verify-sources`, use `--mcp-tools` with remote MCP servers, or run `aidoctor update`. There is no telemetry. See [privacy.md](privacy.md).
+No, unless you pass `--verify-sources`, use `--mcp-tools` with remote MCP servers, pass `--router`, or run `aidoctor update`. There is no telemetry. See [privacy.md](privacy.md).
 
 **It says "Long prompts are cut short". Is that really a problem?**
 If you only send short prompts, no. If you paste documents, use RAG or run agents, yes: the server drops the start of anything longer than the window and does not tell you. `aidoctor --deep` confirms it with a real long prompt.

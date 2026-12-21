@@ -14,6 +14,7 @@ import (
 	"github.com/threeum-cloud/local-ai-doctor/internal/doctor"
 	"github.com/threeum-cloud/local-ai-doctor/internal/gguf"
 	"github.com/threeum-cloud/local-ai-doctor/internal/mcpconf"
+	"github.com/threeum-cloud/local-ai-doctor/internal/upnp"
 )
 
 func newEnv(t *testing.T) *doctor.Env {
@@ -320,10 +321,36 @@ func TestRuntimesNotAnswering(t *testing.T) {
 
 func TestEveryFindingIDIsInTheCatalog(t *testing.T) {
 	// Every ID a check can emit must be explainable.
-	for _, id := range []string{"exposure-01", "exposure-02", "exposure-03", "exposure-ok", "trunc-01", "trunc-02", "trunc-ok", "spill-01", "spill-ok", "adv-01", "adv-02", "adv-ok", "prov-01", "prov-02", "prov-03", "prov-04", "prov-ok", "secret-01", "secret-02", "secret-03", "secret-ok", "mcp-01", "mcp-02", "mcp-03", "mcp-ok", "agent-01", "agent-ok", "rt-01", "cfg-01"} {
+	for _, id := range []string{"exposure-01", "exposure-02", "exposure-03", "exposure-ok", "trunc-01", "trunc-02", "trunc-ok", "spill-01", "spill-ok", "adv-01", "adv-02", "adv-ok", "prov-01", "prov-02", "prov-03", "prov-04", "prov-ok", "secret-01", "secret-02", "secret-03", "secret-ok", "mcp-01", "mcp-02", "mcp-03", "mcp-ok", "agent-01", "agent-ok", "rt-01", "cfg-01", "exposure-04", "router-ok"} {
 		f := finding(id, doctor.Working, "")
 		if f.Check == "" || f.Title == "" {
 			t.Errorf("%s missing from catalog", id)
 		}
+	}
+}
+
+func TestRouterForward(t *testing.T) {
+	old := RouterMappings
+	defer func() { RouterMappings = old }()
+	RouterMappings = func(context.Context) ([]upnp.Mapping, map[string]bool, error) {
+		return []upnp.Mapping{
+			{ExternalPort: 11434, Protocol: "TCP", InternalPort: 11434, InternalClient: "192.168.1.20", Enabled: true, Description: "ollama"},
+			{ExternalPort: 8443, Protocol: "TCP", InternalPort: 8443, InternalClient: "192.168.1.20", Enabled: true},
+			{ExternalPort: 1234, Protocol: "TCP", InternalPort: 1234, InternalClient: "192.168.1.99", Enabled: true},
+		}, map[string]bool{"192.168.1.20": true}, nil
+	}
+	env := newEnv(t)
+	if fs := (Router{}).Run(context.Background(), env); len(fs) != 0 {
+		t.Fatal("router check must not run without --router")
+	}
+	env.Options.Router = true
+	fs := Router{}.Run(context.Background(), env)
+	only(t, fs, "exposure-04/risky")
+	if !strings.Contains(fs[0].Title, "11434") {
+		t.Errorf("title = %q", fs[0].Title)
+	}
+	env.Options.Offline = true
+	if fs := (Router{}).Run(context.Background(), env); len(fs) != 0 {
+		t.Fatal("--offline must skip the router check")
 	}
 }

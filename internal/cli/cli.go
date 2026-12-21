@@ -44,6 +44,8 @@ type app struct {
 	noColor  bool
 	verbose  bool
 	stateDir string
+
+	extraPacks []string
 }
 
 // ExecuteContext runs the CLI and returns the process exit code:
@@ -99,7 +101,7 @@ unless you pass --verify-sources.`,
 		},
 	}
 	a.checkFlags(check)
-	root.AddCommand(check, a.fixCmd(), a.undoCmd(), a.explainCmd(), a.reportCmd(), a.mcpCmd(), a.demoCmd(), a.pinsCmd(), a.updateCmd(), a.versionCmd())
+	root.AddCommand(check, a.fixCmd(), a.undoCmd(), a.explainCmd(), a.reportCmd(), a.mcpCmd(), a.demoCmd(), a.pinsCmd(), a.packCmd(), a.updateCmd(), a.versionCmd())
 	return root
 }
 
@@ -111,6 +113,8 @@ func (a *app) checkFlags(c *cobra.Command) {
 	f.BoolVar(&a.opts.Offline, "offline", false, "never use the network (overrides --verify-sources)")
 	f.BoolVar(&a.opts.NoSuggestions, "no-suggestions", false, "hide next steps that point to hosted services")
 	f.StringSliceVar(&a.opts.Endpoints, "endpoint", nil, "extra runtime URL on this computer to check, e.g. http://127.0.0.1:9000 (repeatable)")
+	f.StringSliceVar(&a.extraPacks, "pack", nil, "folder holding check packs, in addition to the default pack folder (repeatable)")
+	f.BoolVar(&a.opts.Router, "router", false, "ask your router (UPnP) which ports it forwards to this computer; uses the local network")
 	f.StringVarP(&a.format, "format", "f", "text", "output format: text, json, sarif or html")
 	f.StringVarP(&a.output, "output", "o", "", "write the report to a file instead of standard output")
 	f.BoolVar(&a.noHTML, "no-html", false, "do not write the HTML report to the state folder")
@@ -196,8 +200,18 @@ func (a *app) confirmer() func(string, []string) bool {
 	}
 }
 
+// packDirs returns the default pack folder followed by any --pack folders.
+func (a *app) packDirs() []string {
+	var dirs []string
+	if d, err := os.UserConfigDir(); err == nil {
+		dirs = append(dirs, filepath.Join(d, "aidoctor", "packs"))
+	}
+	return append(dirs, a.extraPacks...)
+}
+
 // buildEnv runs discovery.
 func (a *app) buildEnv(ctx context.Context) (*doctor.Env, error) {
+	a.opts.PackDirs = a.packDirs()
 	d, err := discover.New(a.opts)
 	if err != nil {
 		return nil, err
