@@ -52,6 +52,16 @@ This adds `Signed-off-by: Your Name <you@example.com>`, certifying you wrote the
 - Describe what a user would see before and after.
 - CI must pass on Linux, macOS and Windows.
 
+### CI while the repository is private
+
+GitHub Actions runs only when started by hand until the repository is public, so it uses no paid minutes. Before every push, run the full suite locally:
+
+```sh
+make test race lint docs && git diff --exit-code docs examples
+```
+
+When the repository goes public, the CI and Release workflows get their `push`, `pull_request` and tag triggers back (the lines are kept as comments in each file) and the Dependabot limits are removed.
+
 ## Security issues
 
 Please do not open public issues for vulnerabilities. See [SECURITY.md](SECURITY.md).

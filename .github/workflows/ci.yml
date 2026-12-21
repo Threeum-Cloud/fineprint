@@ -1,9 +1,13 @@
 name: CI
 
+# While the repository is private, CI runs only when started by hand
+# (Actions > CI > Run workflow), so it uses no paid minutes. When the
+# repository goes public, restore these triggers:
+#   push:
+#     branches: [main]
+#   pull_request:
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
