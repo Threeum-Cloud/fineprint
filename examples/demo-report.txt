@@ -57,12 +57,12 @@ NEEDS ATTENTION
  [~] Long prompts are cut short (llama3.2:3b)
      server reports a context of 4,096 tokens; the model was trained for 131,072
      prompts longer than 4,096 tokens lose their beginning without any error
-     with a context of 16,384 tokens, the model would use about 4.0 GB of the 16.0 GB of GPU memory
-     Fix: Set the context length to 16,384 (fineprint fix trunc-01)   Why: fineprint explain trunc-01
- [~] Model runs 19% on the CPU (qwen3:14b)
-     15.4 GB loaded, 12.4 GB in GPU memory
+     with a context of 16,384 tokens stored in 8 bits, the model would use about 3.2 GB of the 16.0 GB of GPU memory
+     Fix: Set the context length to 16,384, and store the context in 8 bits, which takes about half the memory (fineprint fix trunc-01)   Why: fineprint explain trunc-01
+ [~] Model runs 15% on the CPU (qwen3:14b)
+     14.6 GB loaded, 12.4 GB in GPU memory
      quantization Q4_K_M, 14.8B
-     with a context of 40,960 tokens stored in 8 bits, the model would use about 12.4 GB of the 16.0 GB of GPU memory
+     with a context of 40,960 tokens stored in 8 bits, the model would use about 11.7 GB of the 16.0 GB of GPU memory
      Fix: Store the context in 8 bits, which takes about half the memory (fineprint fix spill-01)   Why: fineprint explain spill-01
  [~] 1 model does not fit in this computer's GPU memory
      16.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead

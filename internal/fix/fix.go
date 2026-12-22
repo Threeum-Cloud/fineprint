@@ -395,10 +395,14 @@ func (s Step) unredacted() ([]byte, error) {
 	if bytes.HasPrefix(now, old) {
 		return now, nil // already back
 	}
-	if len(now) < s.WrittenSize || sum(now[:s.WrittenSize]) != s.WrittenSHA256 {
+	size := s.WrittenSize
+	if size == 0 {
+		size = len(now) // a record from before the size was kept
+	}
+	if len(now) < size || sum(now[:size]) != s.WrittenSHA256 {
 		return nil, fmt.Errorf("%s was rewritten after the fix, so nothing was undone, because newer lines would be lost; if a newer fix changed it, undo that one first. The earlier version is in %s", s.path(), s.Backup)
 	}
-	return append(old, now[s.WrittenSize:]...), nil
+	return append(old, now[size:]...), nil
 }
 
 // Preview returns the lines a WriteFile change adds and removes, for display
@@ -431,10 +435,46 @@ func Preview(c core.Change) []string {
 	return out
 }
 
+// newerFirst refuses an undo while a newer fix of the same setting is in
+// place: the setting would stay, and undoing the newer one later would bring
+// this fix back.
+func (e *Engine) newerFirst(rec *Record) error {
+	all, err := e.List()
+	if err != nil {
+		return err
+	}
+	mine := map[string]bool{}
+	for _, s := range rec.Steps {
+		mine[s.target()] = true
+	}
+	for _, r := range all { // newest first
+		if r.ID == rec.ID {
+			break
+		}
+		if r.Undone {
+			continue
+		}
+		for _, s := range r.Steps {
+			if !s.Skipped && s.Change.Kind != core.RunCommand && mine[s.target()] {
+				return fmt.Errorf("a newer fix changed the same thing. Undo that one first: `fineprint undo %s`", r.ID)
+			}
+		}
+	}
+	return nil
+}
+
+// target names what a step changed.
+func (s Step) target() string {
+	return strings.Join(append([]string{string(s.Change.Kind), s.path(), s.Change.Name}, s.Change.Keys...), "\x00")
+}
+
 // Undo reverses one applied fix.
 func (e *Engine) Undo(rec *Record) error {
 	if rec.Undone {
 		return errors.New("already undone")
+	}
+	if err := e.newerFirst(rec); err != nil {
+		return err
 	}
 	if err := e.checkUndo(rec.Steps); err != nil {
 		return err

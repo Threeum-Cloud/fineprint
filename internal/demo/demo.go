@@ -287,7 +287,7 @@ type pretendModel struct {
 func fakeOllama(setting func(string) string) http.Handler {
 	models := []pretendModel{
 		{name: "llama3.2:3b", arch: "llama", quant: "Q4_K_M", params: "3.2B", fixed: 2_400_000_000, perToken: 114_688, trained: 131_072, layers: 28, embd: 3072, heads: 24},
-		{name: "qwen3:14b", arch: "qwen3", quant: "Q4_K_M", params: "14.8B", fixed: 9_800_000_000, perToken: 163_840, trained: 40_960, context: 40_960, layers: 40, embd: 5120, heads: 40},
+		{name: "qwen3:14b", arch: "qwen3", quant: "Q4_K_M", params: "14.8B", fixed: 9_000_000_000, perToken: 163_840, trained: 40_960, context: 40_960, layers: 40, embd: 5120, heads: 40},
 	}
 	const gpu = 16_200_000_000 // what the desktop leaves free
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

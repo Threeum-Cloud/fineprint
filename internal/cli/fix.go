@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -240,6 +241,15 @@ func applyFixes(eng *fix.Engine, chosen []core.Finding) []fixOutcome {
 	var out []fixOutcome
 	for _, f := range chosen {
 		o := fixOutcome{Key: f.Key(), Title: f.Title, finding: f}
+		// One setting can solve two findings. It is changed once, so that
+		// one undo puts it back.
+		if i := slices.IndexFunc(out, func(p fixOutcome) bool {
+			return p.Status != fixFailed && reflect.DeepEqual(p.finding.Fix.Changes, f.Fix.Changes)
+		}); i >= 0 {
+			o.Backup, o.Skipped = out[i].Backup, out[i].Skipped
+			out = append(out, o)
+			continue
+		}
 		rec, err := eng.Apply(f)
 		if err != nil {
 			o.Status, o.Error = fixFailed, err.Error()

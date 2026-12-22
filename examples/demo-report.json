@@ -393,10 +393,10 @@
       "evidence": [
         "server reports a context of 4,096 tokens; the model was trained for 131,072",
         "prompts longer than 4,096 tokens lose their beginning without any error",
-        "with a context of 16,384 tokens, the model would use about 4.0 GB of the 16.0 GB of GPU memory"
+        "with a context of 16,384 tokens stored in 8 bits, the model would use about 3.2 GB of the 16.0 GB of GPU memory"
       ],
       "fix": {
-        "summary": "Set the context length to 16,384",
+        "summary": "Set the context length to 16,384, and store the context in 8 bits, which takes about half the memory",
         "changes": [
           {
             "kind": "write_file",
@@ -404,6 +404,13 @@
             "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_CONTEXT_LENGTH=16384\"\n",
             "mode": 420,
             "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-context.conf setting OLLAMA_CONTEXT_LENGTH=16384"
+          },
+          {
+            "kind": "write_file",
+            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-cache.conf",
+            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_KV_CACHE_TYPE=q8_0\"\n",
+            "mode": 420,
+            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-cache.conf setting OLLAMA_KV_CACHE_TYPE=q8_0"
           },
           {
             "kind": "run_command",
@@ -433,7 +440,7 @@
           }
         ],
         "manual": [
-          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` instead.",
+          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve` instead.",
           "Ollama uses these settings for every model it loads."
         ],
         "requires_admin": true
@@ -443,12 +450,12 @@
       "id": "spill-01",
       "check": "spill",
       "severity": "attention",
-      "title": "Model runs 19% on the CPU (qwen3:14b)",
+      "title": "Model runs 15% on the CPU (qwen3:14b)",
       "subject": "qwen3:14b",
       "evidence": [
-        "15.4 GB loaded, 12.4 GB in GPU memory",
+        "14.6 GB loaded, 12.4 GB in GPU memory",
         "quantization Q4_K_M, 14.8B",
-        "with a context of 40,960 tokens stored in 8 bits, the model would use about 12.4 GB of the 16.0 GB of GPU memory"
+        "with a context of 40,960 tokens stored in 8 bits, the model would use about 11.7 GB of the 16.0 GB of GPU memory"
       ],
       "fix": {
         "summary": "Store the context in 8 bits, which takes about half the memory",

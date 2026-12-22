@@ -180,18 +180,18 @@ footer{margin-top:56px;color:var(--muted);font-size:14px;border-top:1px solid va
 
 <article class="f">
 <div class="t">Long prompts are cut short (llama3.2:3b)</div>
-<ul class="ev"><li>server reports a context of 4,096 tokens; the model was trained for 131,072</li><li>prompts longer than 4,096 tokens lose their beginning without any error</li><li>with a context of 16,384 tokens, the model would use about 4.0 GB of the 16.0 GB of GPU memory</li></ul>
+<ul class="ev"><li>server reports a context of 4,096 tokens; the model was trained for 131,072</li><li>prompts longer than 4,096 tokens lose their beginning without any error</li><li>with a context of 16,384 tokens stored in 8 bits, the model would use about 3.2 GB of the 16.0 GB of GPU memory</li></ul>
 
-<div class="fix"><b>Set the context length to 16,384</b>
+<div class="fix"><b>Set the context length to 16,384, and store the context in 8 bits, which takes about half the memory</b>
 <code class="cmd">fineprint fix trunc-01</code>
-<p>If you start Ollama yourself with <code>ollama serve</code>, start it as <code>OLLAMA_CONTEXT_LENGTH=16384 ollama serve</code> instead.</p><p>Ollama uses these settings for every model it loads.</p></div>
+<p>If you start Ollama yourself with <code>ollama serve</code>, start it as <code>OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve</code> instead.</p><p>Ollama uses these settings for every model it loads.</p></div>
 
 <details><summary>What this means (trunc-01)</summary><p>The context window the server uses is smaller than the one the model was trained for. Prompts longer than the window are silently truncated: the server drops the oldest part (usually your document or the start of the conversation) and answers anyway.</p><p><b>Why it matters.</b> This is the most common reason people think a model &#34;forgets&#34; long documents or ignores instructions given early. Nothing in the reply says it happened.</p><p><b>What this does not prove.</b> Without --deep, Fineprint reads the setting; with --deep it sends a long prompt with a marker near the start and checks that the model can still see it.</p></details>
 </article>
 
 <article class="f">
-<div class="t">Model runs 19% on the CPU (qwen3:14b)</div>
-<ul class="ev"><li>15.4 GB loaded, 12.4 GB in GPU memory</li><li>quantization Q4_K_M, 14.8B</li><li>with a context of 40,960 tokens stored in 8 bits, the model would use about 12.4 GB of the 16.0 GB of GPU memory</li></ul>
+<div class="t">Model runs 15% on the CPU (qwen3:14b)</div>
+<ul class="ev"><li>14.6 GB loaded, 12.4 GB in GPU memory</li><li>quantization Q4_K_M, 14.8B</li><li>with a context of 40,960 tokens stored in 8 bits, the model would use about 11.7 GB of the 16.0 GB of GPU memory</li></ul>
 
 <div class="fix"><b>Store the context in 8 bits, which takes about half the memory</b>
 <code class="cmd">fineprint fix spill-01</code>

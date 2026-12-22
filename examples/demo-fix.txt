@@ -9,8 +9,8 @@ A pretend computer with planted faults. Fineprint found 10 of the 10 it can fix 
   ✓ solved    Ollama saves every prompt to disk
               Stop saving prompts
   ✓ solved    Long prompts are cut short (llama3.2:3b)
-              Set the context length to 16,384
-  ✓ solved    Model runs 19% on the CPU (qwen3:14b)
+              Set the context length to 16,384, and store the context in 8 bits, which takes about half the memory
+  ✓ solved    Model runs 15% on the CPU (qwen3:14b)
               Store the context in 8 bits, which takes about half the memory
   ✓ solved    Duplicate model files take up 896 bytes of extra space
               Store each model once and keep every name working

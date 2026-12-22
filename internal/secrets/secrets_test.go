@@ -86,6 +86,11 @@ func TestRedactWholePrivateKeys(t *testing.T) {
 		"no end, one line": {`echo "` + begin + `\n` + row + "\nls\n", `echo "X` + "\nls\n"},
 		"two keys":         {begin + "\n" + row + "\n" + end + "\n" + begin + "\n" + row + "\n" + end + "\n", "X\nX\n"},
 		"only a search":    {`grep "` + begin + `" a` + "\nls\nmake\n" + `grep "` + end + `" b` + "\n", `grep "X" a` + "\nls\nmake\n" + `grep "` + end + `" b` + "\n"},
+		"commands between": {`echo '` + begin + `' && scp a b && echo '` + end + "'\n", `echo 'X' && scp a b && echo '` + end + "'\n"},
+		"a long path":      {`grep "` + begin + `" a` + "\n/" + strings.Repeat("abcdefgh/", 6) + "run\n", `grep "X" a` + "\n/" + strings.Repeat("abcdefgh/", 6) + "run\n"},
+		"short commands":   {`grep "` + begin + `" a` + "\nls\npwd\n" + end + "\n", `grep "X" a` + "\nls\npwd\n" + end + "\n"},
+		"key in quotes":    {`k = "` + begin + `\n" "` + row + `" "` + end + `"; ls` + "\n", `k = "X\n" "" "` + end + `"; ls` + "\n"},
+		"checksum":         {begin + "\n" + row + "\nAb==\n=x1Yz\n" + end + "\nls\n", "X\nls\n"},
 	}
 	for name, c := range cases {
 		got, n := Redact(c[0], "X")

@@ -118,7 +118,9 @@ func ollamaTruncation(ctx context.Context, env *core.Env, c *rt.Client) ([]core.
 		perModel := fmt.Sprintf("in `ollama run %s`, type `/set parameter num_ctx %d`, then `/save %s`", m.Name, choice.context, m.Name)
 		var others []string
 		if !fits {
-			others = plan.others(suggest)
+			if _, ok := plan.alone().forMore(suggest); ok {
+				others = plan.others()
+			}
 		}
 		switch {
 		case len(others) > 0:

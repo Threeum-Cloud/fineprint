@@ -107,7 +107,7 @@ func TestMemoryAdvice(t *testing.T) {
 		{"another model has no room for a longer context", []loaded{
 			{name: "a", fixed: 1e9, context: 4096, trained: 131072},
 			{name: "b", fixed: 15.9e9, context: 4096, trained: 131072, vram: 14e9}},
-			"", "OLLAMA_KV_CACHE_TYPE=q8_0", ""},
+			"", "", ""},
 		{"another model keeps its own context", []loaded{
 			{name: "a", fixed: 3e9, context: 4096, trained: 131072},
 			{name: "b", fixed: 9e9, context: 4096, trained: 131072, params: "num_ctx 4096"}},
@@ -302,6 +302,10 @@ func TestRestartCommandNeverShowsAKey(t *testing.T) {
 			t.Errorf("%s: %s", args, got)
 		}
 	}
+	p := &core.Process{Cmdline: []string{"vllm", "serve", "--hf-token", "hunter1", "org/model"}}
+	if got := restartCommand(env, p, []string{"--host"}, "::1"); got != "vllm serve --hf-token YOUR_KEY org/model --host ::1" {
+		t.Errorf("the model name is gone: %s", got)
+	}
 	r := &core.Runtime{Kind: core.KindVLLM, Process: &core.Process{Cmdline: []string{"vllm", "--api_key", "x"}}}
 	if !hasAPIKey(r) {
 		t.Error("--api_key is a key too")
@@ -319,6 +323,53 @@ func TestMemoryAdviceForModelsTogether(t *testing.T) {
 	fs := Truncation{}.Run(context.Background(), env)
 	if len(fs) != 2 || settings(fs[0]) != "" || !strings.Contains(dump(fs[:1]), "but not together with b") || !strings.Contains(dump(fs[:1]), "ollama stop b") {
 		t.Errorf("findings = %s", dump(fs))
+	}
+}
+
+func TestSpillAdviceCountsTheOtherModels(t *testing.T) {
+	// a alone would fit with a compact cache, but b holds 5.7 GB.
+	env, _ := ollamaWith(t, loaded{name: "a", fixed: 8.5e9, context: 50000, trained: 50000, vram: 10e9}, loaded{name: "b", fixed: 5e9, context: 4096, trained: 4096})
+	fs := Spill{}.Run(context.Background(), env)
+	if got := settings(fs[0]); got != "OLLAMA_CONTEXT_LENGTH=12288" {
+		t.Errorf("fix sets %q\n%s", got, dump(fs))
+	}
+	env, _ = ollamaWith(t, loaded{name: "a", fixed: 11e9, context: 50000, trained: 50000, vram: 10e9}, loaded{name: "b", fixed: 5e9, context: 4096, trained: 4096})
+	fs = Spill{}.Run(context.Background(), env)
+	if got := settings(fs[0]); got != "" || !strings.Contains(dump(fs), "ollama stop b") {
+		t.Errorf("fix sets %q\n%s", got, dump(fs))
+	}
+}
+
+func TestCompactCacheForModelsTogether(t *testing.T) {
+	// An app gave a more context than the setting. With a compact cache both
+	// fit, and nobody has to unload anything.
+	env, _ := ollamaWith(t, loaded{name: "a", fixed: 9e9, context: 40960, trained: 40960, vram: 13e9}, loaded{name: "b", fixed: 2.4e9, context: 4096, trained: 131072})
+	fs := Spill{}.Run(context.Background(), env)
+	if got := settings(fs[0]); got != "OLLAMA_KV_CACHE_TYPE=q8_0" {
+		t.Errorf("fix sets %q\n%s", got, dump(fs))
+	}
+	// b may grow only as far as a keeps its place.
+	fs = Truncation{}.Run(context.Background(), env)
+	if got := settings(fs[0]); got != "OLLAMA_CONTEXT_LENGTH=15360 OLLAMA_KV_CACHE_TYPE=q8_0" {
+		t.Errorf("fix sets %q\n%s", got, dump(fs))
+	}
+}
+
+func TestAdviceNamesAModelWithoutAPlan(t *testing.T) {
+	env, _ := ollamaWith(t, loaded{name: "a", fixed: 4.7e9, context: 4096, trained: 131072}, loaded{name: "b", fixed: 11.3e9, context: 0, trained: 0})
+	fs := Truncation{}.Run(context.Background(), env)
+	if s := dump(fs); !strings.Contains(s, "but not together with b") || strings.Contains(s, "smaller version") {
+		t.Errorf("findings = %s", s)
+	}
+}
+
+func TestOwnContextAdviceKeepsTheCache(t *testing.T) {
+	// 16,384 tokens fit only with a compact cache, and num_ctx does not
+	// change the cache.
+	env, _ := ollamaWith(t, loaded{name: "a", fixed: 14.2e9, context: 4096, trained: 131072, params: "num_ctx 4096"})
+	fs := Truncation{}.Run(context.Background(), env)
+	if s := dump(fs); !strings.Contains(s, "Raise num_ctx in the model to 12,288") {
+		t.Errorf("findings = %s", s)
 	}
 }
 

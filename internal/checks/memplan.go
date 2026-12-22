@@ -3,6 +3,7 @@ package checks
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,6 +35,7 @@ type memPlan struct {
 	trained  int     // tokens the model supports
 	own      bool    // the model sets its own context, so the setting does not change it
 	onGPU    bool    // the whole model is in the GPU's memory now
+	vram     float64 // GPU memory it uses now
 	cache    string  // OLLAMA_KV_CACHE_TYPE now
 	name     string
 	gpu      *gpuUse
@@ -43,7 +45,8 @@ type memPlan struct {
 // and they share the memory.
 type gpuUse struct {
 	plans   []*memPlan
-	unknown float64 // memory of the models without a plan
+	unknown float64  // memory of the models without a plan
+	others  []string // their names
 }
 
 // newMemPlans plans every loaded model.
@@ -63,7 +66,10 @@ func newMemPlans(ctx context.Context, env *core.Env, c *rt.Client, running []rt.
 			p = newMemPlan(env, m, show, active, cache, parallel)
 		}
 		if p == nil {
-			all.unknown += float64(m.SizeVRAM)
+			if m.SizeVRAM > 0 {
+				all.unknown += float64(m.SizeVRAM)
+				all.others = append(all.others, m.Name)
+			}
 			continue
 		}
 		p.gpu = all
@@ -84,7 +90,7 @@ func newMemPlan(env *core.Env, m rt.OllamaRunning, show rt.OllamaShow, active in
 		return nil
 	}
 	p := &memPlan{limit: fitLimit * float64(budget), perToken: float64(perToken), active: active, trained: show.TrainedContext(),
-		own: show.NumCtx() > 0, onGPU: float64(m.Size-m.SizeVRAM) < spillThreshold*float64(m.Size), cache: cache, name: m.Name}
+		own: show.NumCtx() > 0, onGPU: float64(m.Size-m.SizeVRAM) < spillThreshold*float64(m.Size), vram: float64(m.SizeVRAM), cache: cache, name: m.Name}
 	// Ollama reserves the whole context once for each parallel request.
 	if n, err := strconv.Atoi(strings.TrimSpace(parallel)); err == nil && n > 1 {
 		p.perToken *= float64(n)
@@ -101,57 +107,46 @@ func (p *memPlan) needs(n int, cache string) float64 {
 	return p.fixed + p.perToken*cacheShare[cache]*float64(n)
 }
 
-// largest is the longest context that fits, rounded down to a step.
-func (p *memPlan) largest(cache string) int {
-	n := int((p.limit - p.fixed) / (p.perToken * cacheShare[cache]))
-	if p.trained > 0 {
-		n = min(n, p.trained)
-	}
-	if n < contextStep {
-		return 0
-	}
-	if p.trained > 0 && n == p.trained {
-		return n
-	}
-	return n / contextStep * contextStep
-}
-
 // memChoice is one setting of context length and cache type.
 type memChoice struct {
 	context int
 	cache   string
 }
 
-// under is the memory the model takes with Ollama's settings changed to c.
-func (p *memPlan) under(c memChoice) float64 {
-	n := c.context
-	if p.own {
-		n = p.active
+// beside is the memory another loaded model takes when p's settings change to
+// c.
+func (p *memPlan) beside(o *memPlan, c memChoice) float64 {
+	n := o.active
+	if c.context != p.active && !p.own && !o.own {
+		n = c.context
+		if o.trained > 0 {
+			n = min(n, o.trained)
+		}
+		if o.trained <= 0 || o.active != min(p.active, o.trained) {
+			// An app asked for a context of its own, so a lower setting
+			// may not change it.
+			n = max(n, o.active)
+		}
 	}
-	if p.trained > 0 {
-		n = min(n, p.trained)
-	}
-	return p.needs(n, c.cache)
+	return o.needs(n, c.cache)
 }
 
 // roomFor reports whether every loaded model still fits with the settings c,
-// each by itself and those on the GPU together.
+// each by itself and all of them together.
 func (p *memPlan) roomFor(c memChoice) bool {
-	if p.needs(c.context, c.cache) > p.limit {
-		return false
-	}
-	sum := p.gpu.unknown
+	sum := p.gpu.unknown + p.needs(c.context, c.cache)
 	for _, o := range p.gpu.plans {
-		need := o.under(c)
 		if o == p {
-			need = p.needs(c.context, c.cache)
+			continue
 		}
+		need := p.beside(o, c)
 		if need > p.limit {
 			return false
 		}
-		if o.onGPU || o == p {
-			sum += need
+		if !o.onGPU {
+			need = min(need, o.vram) // at least keep the part that is there
 		}
+		sum += need
 	}
 	return sum <= p.limit
 }
@@ -173,15 +168,16 @@ func (p *memPlan) forMore(want int) (memChoice, bool) {
 	return memChoice{}, false
 }
 
-// others names the other loaded models when this one would have room for want
-// tokens without them.
-func (p *memPlan) others(want int) []string {
-	alone := *p
-	alone.gpu = &gpuUse{plans: []*memPlan{&alone}}
-	if _, ok := alone.forMore(want); !ok {
-		return nil
-	}
-	var names []string
+// alone is the plan for when the other models are unloaded.
+func (p *memPlan) alone() *memPlan {
+	a := *p
+	a.gpu = &gpuUse{plans: []*memPlan{&a}}
+	return &a
+}
+
+// others names the other loaded models.
+func (p *memPlan) others() []string {
+	names := slices.Clone(p.gpu.others)
 	for _, o := range p.gpu.plans {
 		if o != p {
 			names = append(names, o.name)
@@ -194,19 +190,33 @@ func (p *memPlan) others(want int) []string {
 // first a more compact cache at the same context, then a shorter context.
 func (p *memPlan) toFit() (memChoice, bool) {
 	small := p.smallerCache()
-	if small != p.cache && p.needs(p.active, small) <= p.limit {
-		return memChoice{p.active, small}, true
+	if c := (memChoice{p.active, small}); small != p.cache && p.roomFor(c) {
+		return c, true
 	}
-	if n := p.largest(p.cache); n >= 2*minContext && n < p.active {
-		return memChoice{n, p.cache}, true
-	}
-	if n := p.largest(small); n >= minContext && n < p.active {
-		return memChoice{n, small}, true
+	for _, try := range []struct {
+		cache string
+		least int
+	}{{p.cache, 2 * minContext}, {small, minContext}} {
+		for n := (p.active - 1) / contextStep * contextStep; n >= try.least; n -= contextStep {
+			if c := (memChoice{n, try.cache}); p.roomFor(c) {
+				return c, true
+			}
+		}
 	}
 	return memChoice{}, false
 }
 
+func (p *memPlan) canFit() bool {
+	_, ok := p.toFit()
+	return ok
+}
+
+// smallerCache is the most compact cache Fineprint proposes. A model with its
+// own context gets advice about that alone, so its cache stays as it is.
 func (p *memPlan) smallerCache() string {
+	if p.own {
+		return p.cache
+	}
 	if p.cache == "" || p.cache == "f16" {
 		return "q8_0"
 	}

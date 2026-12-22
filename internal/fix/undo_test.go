@@ -135,13 +135,10 @@ func TestUndoNeverLosesAKey(t *testing.T) {
 	first := apply(t, e, redact)
 	write(t, p, read(t, p)+"export B="+keyTwo+"\n", 0o600)
 	second := apply(t, e, redact)
-	if err := e.Undo(first); err != nil {
-		t.Fatal(err)
+	if err := e.Undo(first); err == nil || !strings.Contains(err.Error(), second.ID) {
+		t.Fatalf("the newer fix of the same file comes first: %v", err)
 	}
-	if err := e.Undo(second); err == nil {
-		t.Fatal("undoing the second fix now would drop the first key")
-	}
-	if !strings.Contains(read(t, p), keyOne) || !strings.Contains(read(t, second.Steps[0].Backup), keyTwo) {
+	if !strings.Contains(read(t, first.Steps[0].Backup), keyOne) || !strings.Contains(read(t, second.Steps[0].Backup), keyTwo) {
 		t.Error("a key was lost")
 	}
 	write(t, p, "trimmed by the shell\n", 0o600)
@@ -180,6 +177,37 @@ func TestUndoRefusesWhenTheSettingChangedSince(t *testing.T) {
 	write(t, p, `{"a": 3}`, 0o600)
 	if err := e.Undo(rec); err == nil || read(t, p) != `{"a": 3}` {
 		t.Errorf("undo must keep the later value: %v", err)
+	}
+}
+
+func TestTwoFixesWithTheSameValue(t *testing.T) {
+	fe := &fakeExec{env: map[string]string{}}
+	e := engine(t, "darwin", fe)
+	p := filepath.Join(t.TempDir(), "x.conf")
+	for _, c := range []core.Change{{Kind: core.SetUserEnv, Name: "N", Value: "1"}, {Kind: core.WriteFile, Path: p, Content: "x"}} {
+		first, second := apply(t, e, c), apply(t, e, c)
+		if err := e.Undo(first); err == nil {
+			t.Fatalf("%s: the older fix was undone while the newer one is in place", c.Kind)
+		}
+		for _, r := range []*Record{second, first} {
+			if err := e.Undo(r); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if _, err := os.Stat(p); err == nil || len(fe.env) != 0 {
+		t.Error("something is left after both were undone")
+	}
+}
+
+func TestOldRecordsCanBeUndone(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "h")
+	write(t, p, "export A="+keyOne+"\n", 0o600)
+	e := engine(t, "linux", &fakeExec{})
+	rec := apply(t, e, core.Change{Kind: core.RedactSecrets, Path: p})
+	rec.Steps[0].WrittenSize = 0
+	if err := e.Undo(rec); err != nil || !strings.Contains(read(t, p), keyOne) {
+		t.Errorf("undo: %v", err)
 	}
 }
 
