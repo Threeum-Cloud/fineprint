@@ -38,6 +38,7 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - Fixes for Ollama running as a systemd user service, without administrator rights.
 - `fineprint fix` shows the lines a file change adds and removes.
 - `--router`: reads your router's UPnP port forwards and reports one that sends an internet port to a local AI server on this computer (`exposure-04`).
+- Keys in the saved Terminal sessions on macOS (`~/.zsh_sessions`), which keep a copy of the shell history.
 
 ### Changed
 

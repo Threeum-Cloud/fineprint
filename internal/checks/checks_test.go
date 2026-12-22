@@ -357,3 +357,20 @@ func TestRouterForward(t *testing.T) {
 		t.Fatal("--offline must skip the router check")
 	}
 }
+
+func TestTerminalSessionsAreOneFinding(t *testing.T) {
+	env := newEnv(t)
+	key := fakeKey("sk-proj-", 40)
+	for _, n := range []string{"a.history", "b.history", "clean.history"} {
+		p := filepath.Join(env.Home, core.TerminalSessions, n)
+		put(t, p, "ls\n"+map[bool]string{true: "", false: "export K=" + key + "\n"}[n == "clean.history"])
+		if err := os.Chmod(p, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		env.HistoryFiles = append(env.HistoryFiles, p)
+	}
+	f := Secrets{}.Run(context.Background(), env)[0]
+	if f.ID != "secret-02" || f.Title != "Saved Terminal sessions hold 1 API key" || len(f.Fix.Changes) != 2 || strings.Contains(dump([]core.Finding{f}), key) {
+		t.Errorf("finding = %s", dump([]core.Finding{f}))
+	}
+}

@@ -229,7 +229,7 @@ var entries = []Entry{
 	},
 	{
 		ID: "secret-02", Check: "secrets", Title: "An API key is saved in your shell history",
-		What: "A key was typed or pasted on the command line and the shell saved it to its history file.",
+		What: "A key was typed or pasted on the command line and the shell saved it to its history file. Terminal on macOS also keeps a copy for each window.",
 		Fix:  "First make a new key at the provider and turn off the old one, because someone may have copied it. Then `fineprint fix` replaces the key in the history file with a marker. The backup for undo still holds the old key; `fineprint forget --keys` deletes that backup.",
 	},
 	{

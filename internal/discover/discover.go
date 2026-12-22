@@ -480,6 +480,9 @@ func (d *Discoverer) historyFiles() []string {
 	if hf := d.Getenv("HISTFILE"); hf != "" {
 		files = append(files, hf)
 	}
+	// Terminal on macOS keeps a copy of the history for each window.
+	sessions, _ := filepath.Glob(filepath.Join(h, core.TerminalSessions, "*.history*"))
+	files = append(files, sessions...)
 	if d.OS == "windows" {
 		appData := d.Getenv("APPDATA")
 		if appData == "" {
