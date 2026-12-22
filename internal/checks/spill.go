@@ -77,6 +77,10 @@ func (Spill) Run(ctx context.Context, env *core.Env) []core.Finding {
 				case plan.crowded() && len(others) > 0:
 					f.Evidence = append(f.Evidence, "it fits on the GPU by itself, but "+strings.Join(others, ", ")+" "+plural(len(others), "is", "are")+" loaded too")
 					f.Fix = &core.Fix{Summary: "Unload the other " + plural(len(others), "model", "models") + ", then load this one again", Manual: []string{"Run `ollama stop " + others[0] + "`, and load this model again."}}
+				case m.SizeVRAM == 0:
+					// Ollama puts at least a part of a model on a GPU it uses.
+					f.Evidence = append(f.Evidence, "no part of it is on the GPU, so Ollama is not using the GPU")
+					f.Fix = &core.Fix{Summary: "Restart Ollama, so that it looks for the GPU again", Manual: []string{"Restart Ollama and load the model again. If it still runs on the CPU, update the GPU driver, or check that Ollama supports this GPU."}}
 				case plan.crowded():
 					f.Evidence = append(f.Evidence, "it fits on the GPU by itself, so another program is using GPU memory")
 					f.Fix = &core.Fix{Summary: "Close other programs that use the GPU, then load the model again", Manual: []string{"Games, video editors, browsers and other AI apps use GPU memory. Close them, run `ollama stop " + m.Name + "`, and load the model again."}}

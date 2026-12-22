@@ -129,7 +129,7 @@ func (a *app) checkFlags(c *cobra.Command) {
 
 func (a *app) home() string {
 	h, _ := os.UserHomeDir()
-	return h
+	return state.Home(os.Getenv, h)
 }
 
 func (a *app) state() string {
@@ -319,7 +319,7 @@ func (a *app) emit(rep *core.Report) error {
 
 func (a *app) writeHTML(rep *core.Report) (string, error) {
 	p := filepath.Join(a.state(), "reports", "latest.html")
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+	if err := state.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return "", err
 	}
 	var b strings.Builder

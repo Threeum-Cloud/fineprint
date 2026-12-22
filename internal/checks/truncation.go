@@ -5,12 +5,14 @@ import (
 	"crypto/rand"
 	"fmt"
 	"math/big"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/threeum-cloud/fineprint/internal/core"
 	rt "github.com/threeum-cloud/fineprint/internal/runtime"
+	"github.com/threeum-cloud/fineprint/internal/state"
 )
 
 // Truncation finds servers whose context window is smaller than the
@@ -101,7 +103,7 @@ func ollamaTruncation(ctx context.Context, env *core.Env, c *rt.Client) ([]core.
 		choice := memChoice{suggest, cache}
 		fits := true
 		if plan != nil {
-			choice, fits = plan.forMore(suggest, plans)
+			choice, fits = plan.forMore(suggest)
 		}
 		if !fits && active >= 2*minContext {
 			ok++ // already about as long as this GPU allows
@@ -114,7 +116,14 @@ func ollamaTruncation(ctx context.Context, env *core.Env, c *rt.Client) ([]core.
 			"prompts longer than " + commas(active) + " tokens lose their beginning without any error",
 		}
 		perModel := fmt.Sprintf("in `ollama run %s`, type `/set parameter num_ctx %d`, then `/save %s`", m.Name, choice.context, m.Name)
+		var others []string
+		if !fits {
+			others = plan.others(suggest)
+		}
 		switch {
+		case len(others) > 0:
+			f.Evidence = append(f.Evidence, "a longer context fits on the GPU, but not together with "+strings.Join(others, ", "))
+			f.Fix = &core.Fix{Summary: "Unload the other " + plural(len(others), "model", "models") + ", then check again", Manual: []string{"Run `ollama stop " + others[0] + "`, then run Fineprint again: it works out the context that fits."}}
 		case !fits:
 			// A longer context here would only push more of the model onto
 			// the slow CPU, so say that instead of offering it.
@@ -158,6 +167,9 @@ func ollamaContextSetting(ctx context.Context, env *core.Env) []core.Finding {
 	if err == nil && (n == 0 || n >= smallContext) {
 		return nil // 0 is Ollama's own default
 	}
+	if err == nil && n > 0 && setByFineprint(env, name, value) {
+		return nil // an earlier fix chose it, because no more fits on this GPU
+	}
 	f := finding("trunc-03", core.Attention, "ollama")
 	if err != nil || n < 0 {
 		f.Title = "Ollama's context length setting is not a valid number"
@@ -167,6 +179,33 @@ func ollamaContextSetting(ctx context.Context, env *core.Env) []core.Finding {
 	f.Evidence = []string{name + "=" + truncate(value, 40) + " (" + source + ")"}
 	f.Fix = ollamaEnvFix(env, "Set the context length to "+commas(smallContext), "move Context length to "+commas(smallContext), envVar{name, strconv.Itoa(smallContext)})
 	return []core.Finding{f}
+}
+
+// setByFineprint reports whether a fix that was not undone gave the setting
+// its current value.
+func setByFineprint(env *core.Env, name, value string) bool {
+	manifests, _ := filepath.Glob(filepath.Join(env.StateDir, "backups", "*", "manifest.json"))
+	for _, m := range manifests {
+		var rec struct {
+			Undone bool `json:"undone"`
+			Steps  []struct {
+				Change core.Change `json:"change"`
+			} `json:"steps"`
+		}
+		if err := state.ReadJSON(m, &rec); err != nil || rec.Undone {
+			continue
+		}
+		for _, s := range rec.Steps {
+			c := s.Change
+			if c.Kind == core.SetUserEnv && c.Name == name && c.Value == value {
+				return true
+			}
+			if c.Kind == core.WriteFile && strings.Contains(c.Content, name+"="+value+`"`) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func lmStudioTruncation(ctx context.Context, c *rt.Client) ([]core.Finding, int) {

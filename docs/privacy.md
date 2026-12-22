@@ -24,14 +24,14 @@ Fineprint does not read your documents, browser data, chat history or source cod
 
 Nothing by default. The HTTP client used for runtime checks refuses to connect to anything but loopback addresses, ignores proxy settings and refuses redirects away from loopback.
 
-Four opt-in features use the network:
+Four features use the network, and only when you ask for them:
 
 - `--verify-sources` asks Hugging Face for the published hash of each model file whose source repository is known, and for the original model's chat template. The request names the repository and file, as any download would.
 - `--mcp-tools` connects to remote (HTTP) MCP servers you configured, with the headers you configured, to list their tools.
 - `--router` asks your router, over UPnP on your local network, which ports it forwards from the internet. It only reads the list and never adds or removes a forward. It talks only to private and link-local addresses.
 - `fineprint update` downloads the advisory snapshot from this repository and, unless you add `--no-osv`, queries [OSV](https://osv.dev) for advisories about the packages `github.com/ollama/ollama`, `vllm` and `mlx-lm`. The queries name those packages only, never your versions.
 
-`--offline` disables all four.
+`--offline` blocks the network use of the first three. `fineprint update` is a command of its own, and it runs only when you type it.
 
 There is **no telemetry**: no analytics, no crash reports, no update checks, no unique IDs.
 

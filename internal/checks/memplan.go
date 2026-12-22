@@ -3,6 +3,7 @@ package checks
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/threeum-cloud/fineprint/internal/core"
@@ -26,32 +27,48 @@ var cacheShare = map[string]float64{"": 1, "f16": 1, "q8_0": 34.0 / 64, "q4_0": 
 // in the GPU's memory? The truncation and spill checks both use it, so their
 // advice for one model never pulls in opposite directions.
 type memPlan struct {
-	limit    float64 // bytes one model may use
+	limit    float64 // bytes the models may use
 	fixed    float64 // weights and buffers, which do not grow with context
 	perToken float64 // 16-bit cache bytes per token of context
 	active   int     // tokens now
 	trained  int     // tokens the model supports
+	own      bool    // the model sets its own context, so the setting does not change it
+	onGPU    bool    // the whole model is in the GPU's memory now
 	cache    string  // OLLAMA_KV_CACHE_TYPE now
 	name     string
+	gpu      *gpuUse
 }
 
-// newMemPlans plans every loaded model. They are looked at together because
-// Ollama's settings apply to all of them.
+// gpuUse is every model on the GPU. Ollama's settings apply to all of them,
+// and they share the memory.
+type gpuUse struct {
+	plans   []*memPlan
+	unknown float64 // memory of the models without a plan
+}
+
+// newMemPlans plans every loaded model.
 func newMemPlans(ctx context.Context, env *core.Env, c *rt.Client, running []rt.OllamaRunning) map[string]*memPlan {
 	cache, _ := ollamaSetting(ctx, env, "OLLAMA_KV_CACHE_TYPE")
+	parallel, _ := ollamaSetting(ctx, env, "OLLAMA_NUM_PARALLEL")
+	all := &gpuUse{}
 	plans := map[string]*memPlan{}
 	for _, m := range running {
 		show, err := c.OllamaShowModel(ctx, m.Name)
-		if err != nil {
-			continue
-		}
 		active := m.ContextLength
 		if active == 0 {
 			active = show.NumCtx()
 		}
-		if p := newMemPlan(env, m, show, active, cache); p != nil {
-			plans[m.Name] = p
+		var p *memPlan
+		if err == nil {
+			p = newMemPlan(env, m, show, active, cache, parallel)
 		}
+		if p == nil {
+			all.unknown += float64(m.SizeVRAM)
+			continue
+		}
+		p.gpu = all
+		all.plans = append(all.plans, p)
+		plans[m.Name] = p
 	}
 	return plans
 }
@@ -59,14 +76,19 @@ func newMemPlans(ctx context.Context, env *core.Env, c *rt.Client, running []rt.
 // newMemPlan returns nil when there is too little information to plan: no
 // GPU, an unknown amount of GPU memory, or a model without the usual
 // attention sizes.
-func newMemPlan(env *core.Env, m rt.OllamaRunning, show rt.OllamaShow, active int, cache string) *memPlan {
+func newMemPlan(env *core.Env, m rt.OllamaRunning, show rt.OllamaShow, active int, cache, parallel string) *memPlan {
 	share, known := cacheShare[cache]
-	budget, _ := memoryBudget(env.Hardware)
+	budget, what := memoryBudget(env.Hardware)
 	perToken, ok := gguf.FromInfo(show.ModelInfo).KVCacheBytes(1)
-	if !known || !ok || budget == 0 || !hasGPU(env.Hardware) || active <= 0 || m.Size <= 0 {
+	if !known || !ok || budget == 0 || what == systemMemory || !hasGPU(env.Hardware) || active <= 0 || m.Size <= 0 {
 		return nil
 	}
-	p := &memPlan{limit: fitLimit * float64(budget), perToken: float64(perToken), active: active, trained: show.TrainedContext(), cache: cache, name: m.Name}
+	p := &memPlan{limit: fitLimit * float64(budget), perToken: float64(perToken), active: active, trained: show.TrainedContext(),
+		own: show.NumCtx() > 0, onGPU: float64(m.Size-m.SizeVRAM) < spillThreshold*float64(m.Size), cache: cache, name: m.Name}
+	// Ollama reserves the whole context once for each parallel request.
+	if n, err := strconv.Atoi(strings.TrimSpace(parallel)); err == nil && n > 1 {
+		p.perToken *= float64(n)
+	}
 	p.fixed = float64(m.Size) - p.perToken*share*float64(active)
 	if p.fixed <= 0 {
 		return nil // the numbers do not add up, for example with sliding-window attention
@@ -100,36 +122,72 @@ type memChoice struct {
 	cache   string
 }
 
-// forMore picks the best way to get closer to want tokens of context, or
-// false when nothing noticeably longer than today's context fits. The
-// setting is shared, so it must not push another loaded model off the GPU.
-func (p *memPlan) forMore(want int, all map[string]*memPlan) (memChoice, bool) {
-	c, ok := p.alone(want)
-	if !ok {
-		return c, false
+// under is the memory the model takes with Ollama's settings changed to c.
+func (p *memPlan) under(c memChoice) float64 {
+	n := c.context
+	if p.own {
+		n = p.active
 	}
-	for _, o := range all {
-		if o != p && o.needs(c.context, c.cache) > o.limit {
-			if n := o.largest(c.cache); n >= p.active+2*contextStep {
-				c.context = min(c.context, n)
-			}
-		}
+	if p.trained > 0 {
+		n = min(n, p.trained)
 	}
-	return c, true
+	return p.needs(n, c.cache)
 }
 
-func (p *memPlan) alone(want int) (memChoice, bool) {
-	if p.needs(want, p.cache) <= p.limit {
-		return memChoice{want, p.cache}, true
+// roomFor reports whether every loaded model still fits with the settings c,
+// each by itself and those on the GPU together.
+func (p *memPlan) roomFor(c memChoice) bool {
+	if p.needs(c.context, c.cache) > p.limit {
+		return false
 	}
+	sum := p.gpu.unknown
+	for _, o := range p.gpu.plans {
+		need := o.under(c)
+		if o == p {
+			need = p.needs(c.context, c.cache)
+		}
+		if need > p.limit {
+			return false
+		}
+		if o.onGPU || o == p {
+			sum += need
+		}
+	}
+	return sum <= p.limit
+}
+
+// forMore picks the best way to get closer to want tokens of context, or
+// false when nothing noticeably longer than today's context fits.
+func (p *memPlan) forMore(want int) (memChoice, bool) {
 	small := p.smallerCache()
-	if p.needs(want, small) <= p.limit {
-		return memChoice{want, small}, true
+	for _, cache := range []string{p.cache, small} {
+		if c := (memChoice{want, cache}); p.roomFor(c) {
+			return c, true
+		}
 	}
-	if n := min(want, p.largest(small)); n >= p.active+2*contextStep {
-		return memChoice{n, small}, true
+	for n := want; n >= p.active+2*contextStep; n = (n - 1) / contextStep * contextStep {
+		if c := (memChoice{n, small}); p.roomFor(c) {
+			return c, true
+		}
 	}
 	return memChoice{}, false
+}
+
+// others names the other loaded models when this one would have room for want
+// tokens without them.
+func (p *memPlan) others(want int) []string {
+	alone := *p
+	alone.gpu = &gpuUse{plans: []*memPlan{&alone}}
+	if _, ok := alone.forMore(want); !ok {
+		return nil
+	}
+	var names []string
+	for _, o := range p.gpu.plans {
+		if o != p {
+			names = append(names, o.name)
+		}
+	}
+	return names
 }
 
 // toFit picks the smallest sacrifice that puts the whole model on the GPU:

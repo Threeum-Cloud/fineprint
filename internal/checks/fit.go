@@ -40,8 +40,11 @@ func memoryBudget(h hw.Info) (uint64, string) {
 		// Below 2 GB it is an integrated GPU that borrows system memory.
 		return h.GPUMemoryBytes, "GPU memory"
 	}
-	return h.RAMBytes, "system memory"
+	return h.RAMBytes, systemMemory
 }
+
+// systemMemory is what memoryBudget calls the memory of the CPU.
+const systemMemory = "system memory"
 
 // Run implements core.Check.
 func (Fit) Run(ctx context.Context, env *core.Env) []core.Finding {

@@ -22,6 +22,7 @@ import (
 	"github.com/threeum-cloud/fineprint/internal/hw"
 	"github.com/threeum-cloud/fineprint/internal/mcpconf"
 	rt "github.com/threeum-cloud/fineprint/internal/runtime"
+	"github.com/threeum-cloud/fineprint/internal/state"
 )
 
 // Default ports per runtime.
@@ -59,7 +60,7 @@ func New(opts core.Options) (*Discoverer, error) {
 	return &Discoverer{
 		OS:            runtime.GOOS,
 		Arch:          runtime.GOARCH,
-		Home:          home,
+		Home:          state.Home(os.Getenv, home),
 		Getenv:        os.Getenv,
 		HTTP:          LoopbackClient(4 * time.Second),
 		Options:       opts,

@@ -51,7 +51,7 @@ The Linux fixes apply when Ollama runs as the `ollama` systemd service installed
 
 Make a new key at the provider first, and turn off the old one: someone may have copied it. The backup for undo still holds the old key. Delete it with `fineprint forget --keys`. If you undo the fix, the copy in the backup is deleted for you.
 
-The history fix is computed when it is applied, so lines your shell added after the check are kept. Undo restores the file exactly as it was before the fix; lines added between the fix and the undo are lost, so undo soon or not at all. Open a new terminal afterwards: a running shell may write its in-memory history back.
+The history fix is computed when it is applied, so lines your shell added after the check are kept. Undo puts the keys back and keeps every line added since. If your shell rewrote the file in the meantime, for example to shorten it, undo stops and tells you where the earlier version is. Open a new terminal afterwards: a running shell may write its in-memory history back.
 
 ## Manual fixes
 
@@ -67,9 +67,11 @@ Everything else (llama-server and vLLM flags, LM Studio settings, moving keys ou
 | Two files stored once | Each name gets its own full copy again |
 | One value in Fineprint's own MCP list | Set back, without touching the other values |
 | An environment variable | Restored to its previous value, or removed if it was not set |
-| A command (reload, restart) | Its paired undo command runs after the files are restored |
+| A command (reload, restart) | Its paired undo command runs after every file is restored |
 
-Undo stops without changing anything when a configuration file was edited after the fix, because restoring it would lose the edit, or when the backup no longer matches the hash recorded with it.
+Undo stops without changing anything when a file or a setting was changed after the fix, because restoring it would lose that change, or when the backup no longer matches the hash recorded with it.
+
+With `sudo`, Fineprint still uses the folders of the person who typed the command, and every file keeps its owner.
 
 Fixes only write to ordinary files, never through a symbolic link. The exception is a shell history file that is itself a link, for example into a dotfiles folder: the real file is changed and the link is kept.
 
