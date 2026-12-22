@@ -139,17 +139,7 @@ func (a *app) runFix(ctx context.Context, rep *core.Report, args []string, all b
 			return err
 		}
 	case all:
-		var left []string
-		for _, f := range fixable {
-			if f.Fix.Decide {
-				left = append(left, f.ID)
-				continue
-			}
-			chosen = append(chosen, f)
-		}
-		if len(left) > 0 && !a.json() {
-			fmt.Fprintf(a.out, "Left out, because only you can decide: %s. Use `fineprint fix <id>` for these.\n", strings.Join(left, ", "))
-		}
+		chosen = a.withoutDecisions(fixable)
 	case a.json():
 		return a.writeJSON(out)
 	default:
@@ -160,7 +150,11 @@ func (a *app) runFix(ctx context.Context, rep *core.Report, args []string, all b
 		}
 		fmt.Fprint(a.out, "Apply which? (numbers like 1,3, \"all\", or Enter for none) ")
 		line, _ := a.readLine()
-		chosen = pickByNumber(fixable, line)
+		if strings.EqualFold(strings.TrimSpace(line), "all") {
+			chosen = a.withoutDecisions(fixable)
+		} else {
+			chosen = pickByNumber(fixable, line)
+		}
 	}
 	if len(chosen) == 0 {
 		if a.json() {
@@ -203,6 +197,24 @@ func (a *app) runFix(ctx context.Context, rep *core.Report, args []string, all b
 		}
 	}
 	return nil
+}
+
+// withoutDecisions leaves out the fixes that only the user can judge, such as
+// approving a changed MCP server.
+func (a *app) withoutDecisions(fixable []core.Finding) []core.Finding {
+	var chosen []core.Finding
+	var left []string
+	for _, f := range fixable {
+		if f.Fix.Decide {
+			left = append(left, f.ID)
+			continue
+		}
+		chosen = append(chosen, f)
+	}
+	if len(left) > 0 && !a.json() {
+		fmt.Fprintf(a.out, "Left out, because only you can decide: %s. Use `fineprint fix <id>` for these.\n", strings.Join(left, ", "))
+	}
+	return chosen
 }
 
 func (a *app) listFixes(fixable []core.Finding) {

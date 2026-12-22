@@ -47,9 +47,11 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - One Ollama setting per systemd drop-in file, so that two fixes never overwrite each other.
 - A key in `~/.env` needs attention. It is no longer Risky by itself.
 - Systemd drop-ins are named `zz-fineprint-*.conf`, so that they apply after the `override.conf` written by `systemctl edit`.
-- `fineprint undo` refuses to run if a configuration file was edited after the fix, or if the backup is damaged.
+- `fineprint undo` refuses to run if a file or setting was changed after the fix, or if the backup is damaged. Undoing the history fix keeps the commands typed since.
+- With `sudo`, Fineprint uses the folders of the person who typed the command, and files keep their owner.
 - Fixes never write through a symbolic link. A linked shell history file is changed in place and the link is kept.
 
 ### Security
 
+- Private keys in shell history are removed whole, not only their first line.
 - Control characters and text-direction overrides are removed from model names, chat templates, MCP configs and server replies before they are shown.

@@ -118,6 +118,21 @@ func TestFixWithoutTerminal(t *testing.T) {
 	b.says("✓ Solved: Long prompts are cut short (llama3.2:3b)")
 }
 
+func TestAllAtThePromptLeavesDecisionsToYou(t *testing.T) {
+	b := newBench(t, " All\ny\n")
+	if err := b.fix(false); err != nil {
+		t.Fatal(err)
+	}
+	b.says("only you can decide: cloud-01, mcp-01")
+	rep, _ := b.check(context.Background())
+	if _, there := rep.Find("mcp-01"); !there {
+		t.Error("\"all\" approved a changed MCP server")
+	}
+	if _, there := rep.Find("trunc-01"); there {
+		t.Error("\"all\" did not fix the rest")
+	}
+}
+
 func TestFixAllLeavesDecisionsToYou(t *testing.T) {
 	b := newBench(t, "")
 	b.yes = true

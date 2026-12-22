@@ -73,3 +73,27 @@ func TestRedact(t *testing.T) {
 		t.Fatalf("other lines changed: %q", out)
 	}
 }
+
+func TestRedactWholePrivateKeys(t *testing.T) {
+	row := strings.Repeat("MIIEowIBAAKCAQEA", 4)
+	begin, end := "-----BEGIN RSA PRIVATE KEY-----", "-----END RSA PRIVATE KEY-----"
+	cases := map[string][2]string{
+		"zsh":              {"ls\ncat <<EOF > k\\\n" + begin + "\\\n" + row + "\\\n" + row + "\\\nAb==\\\n" + end + "\\\nEOF\nmake\n", "ls\ncat <<EOF > k\\\nX\\\nEOF\nmake\n"},
+		"bash":             {begin + "\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,AB\n\n" + row + "\n" + end + "\nls\n", "X\nls\n"},
+		"windows":          {begin + "\r\n" + row + "\r\n" + end + "\r\nls\r\n", "X\r\nls\r\n"},
+		"one line":         {`echo "` + begin + `\n` + row + `\n` + end + `" > k; ls` + "\n", `echo "X" > k; ls` + "\n"},
+		"no end":           {begin + "\n" + row + "\n" + row + "\nls\nmake\n", "X\nls\nmake\n"},
+		"no end, one line": {`echo "` + begin + `\n` + row + "\nls\n", `echo "X` + "\nls\n"},
+		"two keys":         {begin + "\n" + row + "\n" + end + "\n" + begin + "\n" + row + "\n" + end + "\n", "X\nX\n"},
+		"only a search":    {`grep "` + begin + `" a` + "\nls\nmake\n" + `grep "` + end + `" b` + "\n", `grep "X" a` + "\nls\nmake\n" + `grep "` + end + `" b` + "\n"},
+	}
+	for name, c := range cases {
+		got, n := Redact(c[0], "X")
+		if got != c[1] {
+			t.Errorf("%s:\n got %q\nwant %q", name, got, c[1])
+		}
+		if want := len(ScanText(c[0])); n != want {
+			t.Errorf("%s: removed %d, and the report said %d", name, n, want)
+		}
+	}
+}

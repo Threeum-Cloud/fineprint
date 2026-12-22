@@ -97,7 +97,7 @@ The second time you run Fineprint, it also says what is new and what is gone. If
 ## Private by design
 
 - **No telemetry.** No analytics, no crash reports, no check for updates.
-- **Local.** The checks read local files and talk only to this computer. Four options use a network, and you turn each one on yourself: `--verify-sources`, `--mcp-tools`, `--router` and `fineprint update`. `--offline` blocks them all.
+- **Local.** The checks read local files and talk only to this computer. A network is used only when you ask for it: with `--verify-sources`, `--mcp-tools` or `--router` (`--offline` blocks these), and by `fineprint update`, which downloads the newest advisories.
 - **Keys stay hidden.** Reports show `sk-proj-****`, never the key.
 
 The details: [docs/privacy.md](docs/privacy.md) and [docs/threat-model.md](docs/threat-model.md).

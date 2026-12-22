@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 
 	"github.com/threeum-cloud/fineprint/internal/state"
 )
@@ -65,4 +66,44 @@ func setJSON(path string, keys []string, value string) (prev string, existed boo
 		return "", false, err
 	}
 	return prev, existed, adminOr(state.WriteFileAtomic(path, append(out, '\n'), mode))
+}
+
+// getJSON returns the JSON text at keys in the object in path.
+func getJSON(path string, keys []string) (value string, set bool, err error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, adminOr(err)
+	}
+	var v any
+	if v, err = decodeJSON(data); err != nil {
+		return "", false, fmt.Errorf("%s is not valid JSON: %w", path, err)
+	}
+	for _, k := range keys {
+		obj, ok := v.(map[string]any)
+		if !ok {
+			return "", false, nil
+		}
+		if v, ok = obj[k]; !ok {
+			return "", false, nil
+		}
+	}
+	b, err := json.Marshal(v)
+	return string(b), true, err
+}
+
+func sameJSON(a, b string) bool {
+	x, err1 := decodeJSON([]byte(a))
+	y, err2 := decodeJSON([]byte(b))
+	return err1 == nil && err2 == nil && reflect.DeepEqual(x, y)
+}
+
+// decodeJSON keeps numbers as they are written.
+func decodeJSON(data []byte) (v any, err error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	err = dec.Decode(&v)
+	return v, err
 }

@@ -33,9 +33,6 @@ import (
 
 func pickByNumber(fs []core.Finding, line string) []core.Finding {
 	line = strings.TrimSpace(strings.ToLower(line))
-	if line == "all" {
-		return fs
-	}
 	var out []core.Finding
 	for _, p := range strings.Split(line, ",") {
 		p = strings.TrimSpace(p)

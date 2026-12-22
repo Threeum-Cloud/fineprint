@@ -19,7 +19,7 @@ type loaded struct {
 	name             string
 	fixed            int64 // weights and buffers
 	context, trained int
-	vram             int64 // 0: all of it
+	vram             int64 // 0: all of it, -1: none
 	params           string
 }
 
@@ -38,6 +38,7 @@ func ollamaWith(t *testing.T, models ...loaded) (*core.Env, *core.Runtime) {
 				if vram == 0 {
 					vram = size
 				}
+				vram = max(vram, 0)
 				out = append(out, map[string]any{"name": m.name, "size": size, "size_vram": vram, "context_length": m.context})
 			}
 			json.NewEncoder(w).Encode(map[string]any{"models": out})
@@ -101,8 +102,16 @@ func TestMemoryAdvice(t *testing.T) {
 			"-", "OLLAMA_CONTEXT_LENGTH=25600", ""},
 		{"another loaded model limits the shared setting", []loaded{
 			{name: "a", fixed: 3e9, context: 4096, trained: 131072},
-			{name: "b", fixed: 14.2e9, context: 8192, trained: 131072}},
-			"OLLAMA_CONTEXT_LENGTH=12288", "-", ""},
+			{name: "b", fixed: 12e9, context: 4096, trained: 131072}},
+			"OLLAMA_CONTEXT_LENGTH=7168 OLLAMA_KV_CACHE_TYPE=q8_0", "-", ""},
+		{"another model has no room for a longer context", []loaded{
+			{name: "a", fixed: 1e9, context: 4096, trained: 131072},
+			{name: "b", fixed: 15.9e9, context: 4096, trained: 131072, vram: 14e9}},
+			"", "OLLAMA_KV_CACHE_TYPE=q8_0", ""},
+		{"another model keeps its own context", []loaded{
+			{name: "a", fixed: 3e9, context: 4096, trained: 131072},
+			{name: "b", fixed: 9e9, context: 4096, trained: 131072, params: "num_ctx 4096"}},
+			"OLLAMA_CONTEXT_LENGTH=16384", "-", ""},
 		{"crowded out by another model", []loaded{
 			{name: "a", fixed: 9e9, context: 32768, trained: 32768, vram: 6e9},
 			{name: "b", fixed: 9e9, context: 16384, trained: 32768}},
@@ -150,18 +159,18 @@ func TestMemPlanNeedsFacts(t *testing.T) {
 	env.Hardware = hw.Info{GPUVendor: hw.VendorNVIDIA, GPUMemoryBytes: 16 << 30}
 	m := rt.OllamaRunning{Size: 1000, SizeVRAM: 1000}
 	info := map[string]any{"general.architecture": "x", "x.block_count": 40.0, "x.attention.head_count": 40.0, "x.attention.key_length": 128.0}
-	if newMemPlan(env, m, rt.OllamaShow{ModelInfo: info}, 4096, "") != nil {
+	if newMemPlan(env, m, rt.OllamaShow{ModelInfo: info}, 4096, "", "") != nil {
 		t.Error("a cache larger than the whole model cannot be right")
 	}
 	m.Size = 50e9
-	if newMemPlan(env, m, rt.OllamaShow{ModelInfo: info}, 4096, "") == nil {
+	if newMemPlan(env, m, rt.OllamaShow{ModelInfo: info}, 4096, "", "") == nil {
 		t.Error("these facts are enough")
 	}
 	info["x.attention.head_count_kv"] = nil // Ollama left out a long list
-	if newMemPlan(env, m, rt.OllamaShow{ModelInfo: info}, 4096, "") != nil {
+	if newMemPlan(env, m, rt.OllamaShow{ModelInfo: info}, 4096, "", "") != nil {
 		t.Error("an unknown head count must not be guessed")
 	}
-	if newMemPlan(newEnv(t), m, rt.OllamaShow{}, 4096, "") != nil {
+	if newMemPlan(newEnv(t), m, rt.OllamaShow{}, 4096, "", "") != nil {
 		t.Error("no GPU, no plan")
 	}
 }
@@ -279,6 +288,82 @@ func TestRestartCommand(t *testing.T) {
 	if got := restartCommand(env, &core.Process{Cmdline: []string{`C:\AI tools\llama-server.exe`, `-m`, `C:\m.gguf`}}, []string{"--host"}, "::1"); got != `"C:\AI tools\llama-server.exe" -m C:\m.gguf --host ::1` {
 		t.Errorf("windows: %s", got)
 	}
+}
+
+func TestRestartCommandNeverShowsAKey(t *testing.T) {
+	env := newEnv(t)
+	for _, args := range []string{
+		"--api-key hunter1 hunter2 --port 1", "--api_key hunter1", "--api_key=hunter1", "--api-key=hunter1 hunter2",
+		"--api-key -hunter1", "--hf-token hunter1", "-hft hunter1", "--some-new-token hunter1",
+	} {
+		p := &core.Process{Cmdline: append([]string{"vllm", "serve", "m"}, strings.Fields(args)...)}
+		got := restartCommand(env, p, []string{"--host"}, "127.0.0.1")
+		if strings.Contains(got, "hunter") || !strings.Contains(got, "YOUR_KEY") || !strings.HasSuffix(got, "--host 127.0.0.1") {
+			t.Errorf("%s: %s", args, got)
+		}
+	}
+	r := &core.Runtime{Kind: core.KindVLLM, Process: &core.Process{Cmdline: []string{"vllm", "--api_key", "x"}}}
+	if !hasAPIKey(r) {
+		t.Error("--api_key is a key too")
+	}
+}
+
+func ollamaService(t *testing.T, setting string) {
+	t.Helper()
+	put(t, filepath.Join(SystemdUnitDirs[0], "ollama.service"), "[Service]\nEnvironment="+setting+"\n")
+}
+
+func TestMemoryAdviceForModelsTogether(t *testing.T) {
+	env, _ := ollamaWith(t, loaded{name: "a", fixed: 7e9, context: 4096, trained: 131072}, loaded{name: "b", fixed: 8e9, context: 4096, trained: 131072})
+	ollamaService(t, "OLLAMA_KV_CACHE_TYPE=q8_0")
+	fs := Truncation{}.Run(context.Background(), env)
+	if len(fs) != 2 || settings(fs[0]) != "" || !strings.Contains(dump(fs[:1]), "but not together with b") || !strings.Contains(dump(fs[:1]), "ollama stop b") {
+		t.Errorf("findings = %s", dump(fs))
+	}
+}
+
+func TestMemoryAdviceCountsParallelRequests(t *testing.T) {
+	// Four requests at once reserve the context four times: 8 GB of model and
+	// 2.7 GB of context now, 18.7 GB with 16,384 tokens.
+	env, _ := ollamaWith(t, loaded{name: "a", fixed: 8e9 + 3*4096*testPerToken, context: 4096, trained: 131072})
+	ollamaService(t, "OLLAMA_NUM_PARALLEL=4")
+	fs := Truncation{}.Run(context.Background(), env)
+	if got := settings(fs[0]); got != "OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_KV_CACHE_TYPE=q8_0" {
+		t.Errorf("fix sets %q\n%s", got, dump(fs))
+	}
+}
+
+func TestModelThatDoesNotUseTheGPU(t *testing.T) {
+	env, r := ollamaWith(t, loaded{name: "a", fixed: 5e9, context: 4096, trained: 4096, vram: -1})
+	fs := Spill{}.Run(context.Background(), env)
+	if s := dump(fs); !strings.Contains(s, "Ollama is not using the GPU") || strings.Contains(s, "another program") {
+		t.Errorf("findings = %s", s)
+	}
+	// An integrated GPU borrows system memory, so there is nothing to plan.
+	env.Hardware = hw.Info{GPUVendor: hw.VendorAMD, GPUMemoryBytes: 512 << 20, RAMBytes: 32 << 30}
+	fs = Spill{}.Run(context.Background(), env)
+	if s := dump(fs); strings.Contains(s, "fits on the GPU") || r == nil {
+		t.Errorf("findings = %s", s)
+	}
+}
+
+func TestContextChosenByAFixIsNotReported(t *testing.T) {
+	noSystemUnits(t)
+	env := newEnv(t)
+	env.Runtimes = []*core.Runtime{{Kind: core.KindOllama, Installed: true}}
+	run := func() []core.Finding { return Truncation{}.Run(context.Background(), env) }
+	ollamaService(t, "OLLAMA_CONTEXT_LENGTH=10240")
+	only(t, run(), "trunc-03/attention")
+	record := func(undone string, c core.Change) {
+		b, _ := json.Marshal(c)
+		put(t, filepath.Join(env.StateDir, "backups", "x", "manifest.json"), `{"undone": `+undone+`, "steps": [{"change": `+string(b)+`}]}`)
+	}
+	record("false", core.Change{Kind: core.WriteFile, Content: "[Service]\nEnvironment=\"OLLAMA_CONTEXT_LENGTH=10240\"\n"})
+	only(t, run())
+	record("false", core.Change{Kind: core.SetUserEnv, Name: "OLLAMA_CONTEXT_LENGTH", Value: "10240"})
+	only(t, run())
+	record("true", core.Change{Kind: core.SetUserEnv, Name: "OLLAMA_CONTEXT_LENGTH", Value: "10240"})
+	only(t, run(), "trunc-03/attention")
 }
 
 func TestSettingsUseOneFileEach(t *testing.T) {
