@@ -11,7 +11,7 @@ Fineprint is a single static Go binary with no runtime dependencies and no cgo. 
                      ▼
              ┌──────────────┐     each check: Run(ctx, *Env) []Finding
              │  checks      │──▶  runs concurrently, bounded by a timeout,
-             │ (13 + packs) │     a panic becomes a "not checked" finding
+             │ (16 + packs) │     a panic becomes a "not checked" finding
              └──────────────┘
                      │ Report (fineprint.report/v1)
         ┌────────────┼───────────────┬──────────────┬──────────────┐
@@ -31,7 +31,7 @@ Fineprint is a single static Go binary with no runtime dependencies and no cgo. 
 | `internal/runtime` | Minimal clients for Ollama, llama-server, LM Studio, vLLM and OpenAI-compatible APIs; responses capped at 8 MiB |
 | `internal/mcpconf` | Parsers for twelve MCP clients' config formats (JSON, JSONC, YAML, TOML) and server fingerprints |
 | `internal/mcpclient` | `initialize` + `tools/list` over stdio and Streamable HTTP |
-| `internal/checks` | The checks, the Ollama fix builders and the MCP pin store |
+| `internal/checks` | The checks, the memory plan that keeps their advice consistent, the Ollama fix builders and the MCP pin store |
 | `internal/core` | Core types (`Finding`, `Fix`, `Change`, `Report`, `Env`) and the concurrent runner |
 | `internal/catalog` | Every finding ID with its plain explanation; the source for `explain` and `docs/checks.md` |
 | `internal/advisory` | Advisory snapshot (embedded, updatable, merged with OSV results), version-range matching |
@@ -43,11 +43,12 @@ Fineprint is a single static Go binary with no runtime dependencies and no cgo. 
 | `internal/fix` | Apply, roll back and undo changes; backups and manifests |
 | `internal/render` | Terminal, JSON, HTML (no scripts, strict CSP) and SARIF 2.1.0 |
 | `internal/mcpserver` | `fineprint mcp` |
-| `internal/demo` | The seeded-fault machine used by `fineprint demo` and the golden tests |
+| `internal/demo` | The pretend computer used by `fineprint demo` and the tests. Its Ollama reads the service's settings on every request, so a fix really changes what the next check sees |
 | `internal/hw` | Hardware class (OS, GPU vendor, memory buckets) and the NVIDIA driver version |
 | `internal/sanitize` | Removes control characters and text-direction overrides from untrusted text; applied to every finding |
+| `internal/track` | The ignore list, and what changed since the last check |
 | `internal/state` | State folder and atomic writes |
-| `tools/gendocs` | Regenerates `docs/checks.md` and `examples/` |
+| `tools/gendocs` | Regenerates `docs/checks.md`, `examples/` and the pictures in `docs/images/` |
 
 ## Principles
 
@@ -64,10 +65,10 @@ Fineprint is a single static Go binary with no runtime dependencies and no cgo. 
 2. Implement `core.Check` in `internal/checks` and add it to `All()`.
 3. Add a unit test with a fake runtime (`httptest`) or fixture files.
 4. Seed the fault in `internal/demo` and update the golden report (`go test ./internal/demo -update`).
-5. Run `go run ./tools/gendocs` to refresh `docs/checks.md` and `examples/`.
+5. Run `go run ./tools/gendocs` to refresh `docs/checks.md`, `examples/` and the pictures.
 
 CI fails if step 5 was skipped.
 
 ## Report schema
 
-`--format json` emits `fineprint.report/v1`: `tool`, `started_at`, `duration_ns`, an `inventory` (runtimes with versions and endpoints, counts of models and MCP configs) and `findings` (`id`, `check`, `severity`, `title`, `subject`, `evidence`, `fix`, `next`, `refs`). Fields are added, never renamed or removed, within v1. Unlike issue blocks, JSON reports contain local paths and are meant to stay on the machine.
+`--format json` emits `fineprint.report/v1`: `tool`, `started_at`, `duration_ns`, an `inventory` (runtimes with versions and endpoints, counts of models and MCP configs) `findings` (`id`, `check`, `severity`, `title`, `subject`, `evidence`, `fix`, `next`, `refs`, `new`), `ignored` and `since` (what is new and gone after the last check). Fields are added, never renamed or removed, within v1. Unlike issue blocks, JSON reports contain local paths and are meant to stay on the machine.

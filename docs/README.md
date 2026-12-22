@@ -4,7 +4,7 @@
 |---|---|
 | [Getting started](getting-started.md) | Install, first run, flags, exit codes |
 | [Checks and findings](checks.md) | Every finding ID with its explanation (generated) |
-| [Fixes and undo](fixes.md) | What `fineprint fix` changes on each OS and how undo works |
+| [Fixes and undo](fixes.md) | What each fix changes, how undo works, and using fixes from another program |
 | [Privacy](privacy.md) | What Fineprint reads, sends and writes |
 | [Threat model](threat-model.md) | What Fineprint detects, what it does not, and its own attack surface |
 | [evidence-record/v1](evidence-record-v1.md) | The issue-block format and how redaction is enforced |

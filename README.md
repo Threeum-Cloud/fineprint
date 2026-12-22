@@ -1,198 +1,172 @@
 <h1 align="center">Fineprint</h1>
 
 <p align="center">
-  <strong>Reads the fine print of your local AI setup: one command finds what is quietly wrong, explains it in plain words, and offers a fix you can undo.</strong>
+  <strong>One command finds what is quietly wrong with your local AI, says it in plain words, and fixes it. Every fix can be undone.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/threeum-cloud/fineprint/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/threeum-cloud/fineprint/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <img alt="No telemetry" src="https://img.shields.io/badge/telemetry-none-brightgreen">
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey">
+  <a href="https://github.com/Threeum-Cloud/fineprint/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Threeum-Cloud/fineprint/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-8db4f0"></a>
+  <img alt="Telemetry: none" src="https://img.shields.io/badge/telemetry-none-8db4f0">
+  <img alt="Runs on macOS, Linux and Windows" src="https://img.shields.io/badge/runs%20on-macOS%20%7C%20Linux%20%7C%20Windows-8db4f0">
 </p>
 
-Your model "forgets" the start of long documents. It runs at a few tokens per second. An agent app suddenly behaves differently. Most of the time the cause is not the model: it is a context window left at a default, a model that spilled half onto the CPU, a server listening on your whole network, or a tool description that changed after you approved it. It is all in the fine print, and nothing in the reply tells you.
+<p align="center">
+  <img src="docs/images/check.svg" alt="Fineprint checks a computer. It lists what to do first: Ollama is reachable from the whole network, and the shell history holds an API key. Each problem has a fix command." width="860">
+</p>
 
-`fineprint` finds those problems across **Ollama, llama.cpp, LM Studio, vLLM, MLX** and **every MCP client config** on the machine, in one run, without sending anything anywhere.
+Your model forgets the start of a long document. It answers one word at a time. A page in your browser can talk to it. Most of the time the model is fine, and a setting is wrong, but nothing tells you.
 
-```console
-$ fineprint
-Fineprint 0.1.0 · 2 runtimes, 4 models, 2 MCP configs
-Summary: 3 working, 9 need attention, 7 risky
+Fineprint tells you. It works with **Ollama, llama.cpp, LM Studio, vLLM, MLX** and the tool settings of **12 AI apps**. It needs no account, and nothing leaves your computer.
 
-RISKY
- [!] Ollama is reachable from your whole network
-     listening on 0.0.0.0:11434 (ollama)
-     Fix: Bind Ollama to 127.0.0.1 (fineprint fix)   Why: fineprint explain exposure-01
- [!] llama.cpp RPC server is affected by 2 advisories with no fix yet
-     llama.cpp RPC server unknown version; listening on 0.0.0.0:50052
-     CVE-2026-155920: Out-of-bounds read and write in the RPC server: a quantized tensor with a zero stride skips the bounds check.
-     Fix: Apply the mitigation (there is no fixed release to upgrade to)   Why: fineprint explain adv-01
- [!] Shell history holds 1 API key
-     ~/.zsh_history
-     line 3: OpenAI API key sk-proj-****
-     Fix: Remove the keys from the history file (fineprint fix)   Why: fineprint explain secret-02
+## Start in three steps
 
-NEEDS ATTENTION
- [~] Long prompts are cut short (qwen3:8b)
-     server reports a context of 4,096 tokens; the model was trained for 40,960
-     prompts longer than 4,096 tokens lose their beginning without any error
-     Fix: Set the context length to 16,384 (fineprint fix)   Why: fineprint explain trunc-01
- [~] Model runs 38% on the CPU (qwen3:8b)
-     10.2 GB loaded, 6.3 GB in GPU memory
-     Next: Try a smaller quantization | Lower the context size | Tune with llama.cpp --fit or llmfit | Run this model on MindYard (opt-in)
- [~] 1 model does not fit in this computer's GPU memory
-     8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead
-     example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens
- [~] MCP server "notes" in Cursor changed since 13 Dec 2026
-     was: uvx notes-mcp==2.0.3
-     now: uvx notes-mcp==2.1.0
-
-Next: fineprint fix | fineprint report --for-issue
-```
-
-<sub>Shortened output of `fineprint demo`, which runs every check against a built-in machine with seeded faults. Full output: [examples/demo-report.txt](examples/demo-report.txt) · [HTML report](examples/demo-report.html) · [JSON](examples/demo-report.json) · [SARIF](examples/demo-report.sarif).</sub>
-
-## Quick start
+**1. Install**
 
 ```sh
 # macOS and Linux
-curl -fsSL https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.sh | sh
-
-# Windows (PowerShell)
-irm https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.ps1 | iex
-
-# Or, with Go 1.26+
-go install github.com/threeum-cloud/fineprint/cmd/fineprint@latest
+curl -fsSL https://raw.githubusercontent.com/Threeum-Cloud/fineprint/main/scripts/install.sh | sh
 ```
 
-Then:
+```powershell
+# Windows
+irm https://raw.githubusercontent.com/Threeum-Cloud/fineprint/main/scripts/install.ps1 | iex
+```
+
+> [!NOTE]
+> The first release is not out yet, so these two commands do not work today. Until then, with Go 1.26 or newer: clone this repository, run `make build`, and use `./bin/fineprint`.
+
+**2. Check your computer.** It takes about a second and only reads.
 
 ```sh
-fineprint          # check this computer (about a second; reads only)
-fineprint demo     # see a full report without touching anything
+fineprint
 ```
 
-Homebrew, winget and `.deb`/`.rpm` packages are listed under [Install](#install).
+**3. Fix what you choose**
 
-## What it checks
-
-| Check | What Fineprint looks at | How it decides |
-|---|---|---|
-| **Network exposure** | Listening sockets of Ollama, llama-server, LM Studio, vLLM, MLX, llama.cpp `rpc-server` and MCP Inspector, IPv4 and IPv6. Also KoboldCpp, llamafile, LocalAI, GPT4All, Jan, SGLang, text-generation-inference, text-generation-webui, TabbyAPI and mistral.rs (sockets only) | A runtime with no login listening on a non-loopback address is **Risky**; with `--api-key` set it needs attention |
-| **Security advisories** | Runtime versions and the flags that make an advisory exploitable (`rpc-server` running, `--sleep-idle-seconds`, `--slot-save-path`, non-loopback bind) | An advisory is reported **only when its preconditions are present**. No fix yet: "affected, no fix" plus the mitigation |
-| **Silent truncation** | Context size the server actually uses vs. the model's trained context (Ollama `/api/ps` and `/api/show`, llama-server `/props` and `/v1/models`, LM Studio `/api/v0/models`), or Ollama's context setting when no model is loaded | `--deep` confirms it end to end: a marker near the start of a long prompt, then "what was the marker?" |
-| **CPU spill** | Ollama's `size` vs. `size_vram` for each loaded model, llama-server's GPU flags, and Ollama's log on macOS and Windows when no model is loaded | More than 5% in system memory, or a GPU that is present and not used |
-| **Memory fit** | The size and header of every model file vs. GPU memory (or unified or system memory) | Before you load it: file + context cache + overhead. `--context N` sets the context, 8,192 by default |
-| **GPU driver** | NVIDIA driver version, or an NVIDIA GPU without a working driver (Linux) | Older than the oldest driver CUDA 12 supports |
-| **Model provenance** | GGUF headers of every model file (Ollama, LM Studio, Hugging Face cache, llama.cpp cache): data after the last tensor, chat-template red flags, chat models with no template | `--verify-sources` compares file hashes and templates with Hugging Face. Verdicts are only *matches source*, *differs from source* or *unknown source*, never "safe" |
-| **Disk use** | Model files of the same size in different apps | Identical first and last megabyte (`--verify-sources` compares whole files). Links are not counted |
-| **Plain-text keys** | MCP configs, shell history, `~/.env` | Provider-shaped keys only (OpenAI, Anthropic, Hugging Face, GitHub, AWS, Google, OpenRouter, Groq, Slack, Stripe…). Values are always masked |
-| **MCP drift** | Every server in Claude Desktop, Claude Code, Cursor, VS Code, Cline, Windsurf, Zed, Gemini CLI, LM Studio, OpenCode, Goose and Codex | Trust on first use. `--mcp-tools` (asks first) pins each tool's name, description and schema, and flags descriptions that address the model |
-| **Agent ready** | `--deep` asks the loaded model for one tool call | The reply must be a well-formed call to the right tool |
-
-Every finding has a stable ID and a plain explanation: `fineprint explain trunc-01`. The full list is in [docs/checks.md](docs/checks.md).
-
-## Fix, then undo
-
-```console
-$ fineprint fix
-Fixes available:
-  1. Ollama is reachable from your whole network
-     Bind Ollama to 127.0.0.1 (needs sudo)
-  2. Long prompts are cut short (qwen3:8b)
-     Set the context length to 16,384 (needs sudo)
-  3. Shell history holds 1 API key
-     Remove the keys from the history file
-Apply which? (numbers like 1,3, "all", or Enter for none) 1,2
+```sh
+fineprint fix
 ```
 
-Every change is shown before it happens, with the lines it adds or removes, and backed up first. Undo refuses to run if it would lose edits you made to a configuration file after the fix. `fineprint undo` restores the most recent fix; `fineprint undo --list` shows them all. Fixes follow each runtime's own documented method (a systemd drop-in on Linux, `launchctl setenv` for the macOS app, a user environment variable on Windows). Fixes that Fineprint cannot apply safely are shown as exact manual steps. See [docs/fixes.md](docs/fixes.md).
+Want to look first? `fineprint demo --fix` shows the whole story on a pretend computer. It does not read or change yours.
 
-## Report a bug the maintainers can act on
+## What it finds
 
-When a problem remains, `fineprint report --for-issue` prints a small, redacted block to paste into the runtime's GitHub issue:
+| You notice | What is wrong | One-command fix |
+|---|---|:---:|
+| The model forgets the start of long text | The context is set too small, so the start is cut off without an error | ✓ |
+| Answers are slow | Part of the model runs on the CPU, because it does not fit on the GPU | ✓ |
+| Nothing | Your whole network can use your AI server, with no password | ✓ |
+| Nothing | Any website you open can use your AI server through your browser | ✓ |
+| Nothing | A model in your list runs on someone else's servers, not here | ✓ |
+| Nothing | Ollama saves every prompt to disk | ✓ |
+| Nothing | An API key is in your shell history, or other users of the computer can open a file with your keys | ✓ |
+| The disk is full | Two apps each keep a copy of the same model | ✓ |
+| An AI app behaves differently | A tool (MCP server) changed after you approved it | ✓ |
+| A model does not load | It is larger than your GPU's memory. Fineprint says so before you load it | |
+| Nothing | Your version has a known security hole, and your settings make it matter | |
+| Strange answers | The model file has extra data, no chat template, or differs from the original | |
 
-```html
-<!-- fineprint:evidence-record/v1 -->
-{ "runtimes": [{"kind": "ollama", "version": "0.13.4"}],
-  "hardware": {"os": "linux", "gpu_vendor": "nvidia", "gpu_memory": "0-8GB", "ram": "24-48GB"},
-  "findings": [{"id": "trunc-01", "severity": "attention"}], ... }
-<!-- /fineprint:evidence-record/v1 sha256:… -->
-```
+The fixes for memory problems use your real numbers. Before Fineprint suggests a longer context, it works out whether the model still fits on your GPU.
 
-It holds runtime versions, a hardware class in coarse buckets and finding IDs. **No paths, host names, user names, IP addresses, ports or secrets**: the format is a fixed allowlist, enforced by a test that fails the build. The content hash makes edited blocks detectable. Fineprint never posts anything; you paste it yourself. After the fix ships, `fineprint report --confirm` prints the matching re-run record. Format: [docs/evidence-record-v1.md](docs/evidence-record-v1.md).
+Each finding has an ID and a plain explanation, for example `fineprint explain trunc-01`. All of them: [docs/checks.md](docs/checks.md).
 
-## Privacy
+## Fix it, check it, undo it
 
-- **No telemetry.** Fineprint has no analytics, no crash reporting and no update pings.
-- **Local by default.** The checks read local files and talk only to `127.0.0.1`; the HTTP client used for runtimes refuses any other address. The network is used only by `--verify-sources` (Hugging Face), `--mcp-tools` for remote MCP servers you configured, `--router` (your own router, over UPnP) and `fineprint update` (advisories from this repository and OSV), each of which you choose. `--offline` turns them off.
-- **Asks before starting anything.** Listing MCP tools means starting each server the way its client would, so Fineprint shows the exact commands and asks first. `--deep` sends prompts to models that are already loaded.
-- **Writes only to its own folder** (`~/.local/state/fineprint`, `%LOCALAPPDATA%\fineprint` on Windows) unless you confirm a fix.
+<p align="center">
+  <img src="docs/images/fix.svg" alt="fineprint demo --fix: ten problems are found and solved, then all ten fixes are undone." width="700">
+</p>
 
-Details and the threat model: [docs/privacy.md](docs/privacy.md), [docs/threat-model.md](docs/threat-model.md).
+- You see each change before it happens, and nothing changes without your yes.
+- Everything is backed up first. `fineprint undo` puts back the last fix, and `fineprint undo --all` puts back all of them.
+- After a fix, Fineprint checks again and says whether the problem is solved.
+- When it cannot fix something safely, it gives you the exact command to run.
 
-## Install
+A test does this for ten planted faults: find it, fix it, check again, undo it, and compare every file with the original. More: [docs/fixes.md](docs/fixes.md).
 
-| Platform | Command |
+## A report you can keep
+
+Each check also writes a report you can open in your browser. It is one file, with no scripts, and it loads nothing from the internet.
+
+<p align="center">
+  <img src="docs/images/report.png" alt="The Fineprint report in a browser. The title says: Your local AI has seven risks to fix. A box lists what to do first." width="760">
+</p>
+
+The second time you run Fineprint, it also says what is new and what is gone. If you decide to live with something, hide it with `fineprint ignore <id>`.
+
+## Private by design
+
+- **No telemetry.** No analytics, no crash reports, no check for updates.
+- **Local.** The checks read local files and talk only to this computer. Four options use a network, and you turn each one on yourself: `--verify-sources`, `--mcp-tools`, `--router` and `fineprint update`. `--offline` blocks them all.
+- **Keys stay hidden.** Reports show `sk-proj-****`, never the key.
+
+The details: [docs/privacy.md](docs/privacy.md) and [docs/threat-model.md](docs/threat-model.md).
+
+## Use it with other tools
+
+| For | Use |
 |---|---|
-| macOS, Linux | `curl -fsSL https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.sh \| sh` |
-| Homebrew | `brew install --cask threeum-cloud/tap/fineprint` |
-| Windows | `winget install ThreeumCloud.Fineprint` or the PowerShell script above |
-| Debian, Ubuntu | download `fineprint_<version>_linux_amd64.deb` from [Releases](https://github.com/threeum-cloud/fineprint/releases) |
-| Fedora, RHEL | download the `.rpm` from Releases |
-| Go | `go install github.com/threeum-cloud/fineprint/cmd/fineprint@latest` |
-
-Release binaries are built reproducibly, signed with [Sigstore](https://www.sigstore.dev/) (keyless) and published with SLSA build provenance and an SBOM. Verify a download:
-
-```sh
-cosign verify-blob --certificate-identity-regexp 'https://github.com/threeum-cloud/fineprint/' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --bundle checksums.txt.sigstore.json checksums.txt
-gh attestation verify fineprint_<version>_linux_amd64.tar.gz --repo threeum-cloud/fineprint
-```
+| Scripts and apps | `fineprint --format json`, and `fineprint fix --format json` to list or apply fixes |
+| CI and code scanning | `fineprint --format sarif`. The exit code is 0 when all is well, 1 when something needs attention, 3 when something is risky, and 2 when Fineprint could not run |
+| AI apps, over MCP | `{ "mcpServers": { "fineprint": { "command": "fineprint", "args": ["mcp"] } } }`. It can read and explain, and it cannot change anything |
+| Bug reports | `fineprint report --for-issue` prints a short block for a GitHub issue. It has versions, sizes and finding IDs, and no paths, names, addresses or keys. You read it and paste it yourself |
+| Your own checks | A [check pack](docs/check-packs.md) is a small YAML file |
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `fineprint` / `fineprint check` | Run the checks. Exit code 0 when nothing needs attention, 1 when something does, 3 when something is risky, 2 on error |
-| `fineprint fix [id...]` | Apply the fixes you choose, with backups |
-| `fineprint undo [--list]` | Undo the most recent fix, or list them |
-| `fineprint explain [id]` | Explain a finding, or list them all |
-| `fineprint report --for-issue` / `--confirm` | Print the redacted issue block, or the re-run block after a fix |
-| `fineprint pins accept [--mcp-tools]` / `pins list` | Approve MCP changes you made, or list what is pinned |
-| `fineprint mcp` | Serve the read-only checks to agent apps over MCP (stdio) |
-| `fineprint update` | Download the latest advisories (curated snapshot plus OSV) |
-| `fineprint pack list` / `pack test DIR` | List loaded check packs, or run a pack's fixtures |
-| `fineprint demo` | Show a report for a built-in machine with seeded faults |
+| `fineprint` | Check this computer |
+| `fineprint fix [id]` | Choose fixes from a list, or apply one. `--all` applies every fix that needs no decision from you |
+| `fineprint undo` | Put back the last fix. `--all` puts back all, `--list` shows them |
+| `fineprint explain [id]` | Say what a finding means and why it matters |
+| `fineprint ignore <id>` | Hide a finding. `--list` and `--remove` manage the list |
+| `fineprint forget --keys` | Delete the backups that still hold old keys |
+| `fineprint demo` | Show a report for a pretend computer. `--fix` also fixes it and undoes it |
+| `fineprint report` | Print the block for a bug report |
+| `fineprint pins` | List or accept the MCP servers that Fineprint remembers |
+| `fineprint pack` | List check packs, or test one |
+| `fineprint update` | Download the newest security advisories |
+| `fineprint mcp` | Serve the checks to AI apps |
 
-Useful flags: `--deep`, `--context N`, `--verify-sources`, `--mcp-tools`, `--router`, `--pack DIR`, `--offline`, `--no-suggestions`, `--endpoint http://127.0.0.1:PORT`, `--format text|json|sarif|html`, `--output FILE`. Every run also writes a static HTML report to the state folder.
+Options that look deeper: `--deep` sends a long test prompt to each loaded model, `--verify-sources` compares model files with Hugging Face, `--mcp-tools` watches tool descriptions, and `--router` asks your router what it opens to the internet. See [Getting started](docs/getting-started.md).
 
-### Use it from an agent
+## Other ways to install
 
-```json
-{ "mcpServers": { "fineprint": { "command": "fineprint", "args": ["mcp"] } } }
+These start with the first release.
+
+| System | Command |
+|---|---|
+| Homebrew | `brew install --cask threeum-cloud/tap/fineprint` |
+| Windows | `winget install ThreeumCloud.Fineprint` |
+| Debian, Ubuntu, Fedora | The `.deb` or `.rpm` from [Releases](https://github.com/Threeum-Cloud/fineprint/releases) |
+| Go | `go install github.com/threeum-cloud/fineprint/cmd/fineprint@latest` |
+
+<details>
+<summary>Check that a download is really ours</summary>
+
+Each release is signed with [Sigstore](https://www.sigstore.dev/) and has SLSA build provenance and an SBOM.
+
+```sh
+cosign verify-blob --certificate-identity-regexp '(?i)^https://github.com/threeum-cloud/fineprint/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --bundle checksums.txt.sigstore.json checksums.txt
+gh attestation verify fineprint_<version>_linux_amd64.tar.gz --repo Threeum-Cloud/fineprint
 ```
 
-The server offers `run_checks` and `explain`. Both are read-only; fixes are only ever applied by you at the terminal. See [docs/mcp.md](docs/mcp.md).
+</details>
 
-## How it works
+## Help and contribute
 
-A single static Go binary. Discovery finds runtime processes and listening sockets ([gopsutil](https://github.com/shirou/gopsutil)), probes each runtime's API on loopback, walks the model folders and parses every MCP client config. Each check is independent, returns versioned JSON findings and never changes the machine; fixes are data that a separate engine applies with backups. The GGUF reader and the JSONC parser are fuzzed. Architecture: [docs/architecture.md](docs/architecture.md).
+- Something wrong or missing? [Open an issue](https://github.com/Threeum-Cloud/fineprint/issues/new/choose). A problem that Fineprint should catch is the best kind.
+- Want to add a check, an app or a fix? [CONTRIBUTING.md](CONTRIBUTING.md) shows how, step by step.
+- Found a security problem? Please report it [privately](SECURITY.md).
+- What comes next: [ROADMAP.md](ROADMAP.md). What changed: [CHANGELOG.md](CHANGELOG.md). How it works inside: [docs/architecture.md](docs/architecture.md).
 
-## Roadmap
+## Thanks
 
-Version 0.1 is the local tool. Next: **Fineprint Triage**, a free GitHub App runtime maintainers can install to have issues carrying a Fineprint block reproduced on the matching OS and GPU class by a nightly open lab, then labeled "reproduced" or "fixed in"; a known-issues index joined to those results; an outside reachability probe. Check packs ([docs/check-packs.md](docs/check-packs.md)) let runtimes ship their own checks today. See [ROADMAP.md](ROADMAP.md) and [docs/design/triage.md](docs/design/triage.md).
-
-## Built on and credited
-
-Fineprint stands on other people's work: [gopsutil](https://github.com/shirou/gopsutil) for processes and sockets, [gitleaks](https://github.com/gitleaks/gitleaks) for the shape of its secret rules, Trail of Bits' [mcp-context-protector](https://github.com/trailofbits/mcp-context-protector) for the trust-on-first-use approach to MCP tools, Pillar Security's chat-template research for the template heuristics, and the GGUF specification from [ggml](https://github.com/ggml-org/ggml). llama.cpp's `--fit` and llmfit are the tools Fineprint points to for tuning. See [NOTICE](NOTICE).
-
-## Contributing
-
-Checks, MCP client parsers, runtime adapters and fixes are all welcome. Each check comes with a seeded-fault fixture and a golden report, so a new check proves itself in CI on Linux, macOS and Windows. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Commits are signed off under the [DCO](https://developercertificate.org/).
+Fineprint uses the work of others: [gopsutil](https://github.com/shirou/gopsutil) finds processes and sockets, [gitleaks](https://github.com/gitleaks/gitleaks) shaped the key rules, Trail of Bits' [mcp-context-protector](https://github.com/trailofbits/mcp-context-protector) shaped the way it remembers MCP tools, and Pillar Security's research shaped the chat template checks. The full list is in [NOTICE](NOTICE).
 
 ## License
 
-[Apache License 2.0](LICENSE). Fineprint is part of the open-source tools maintained by [Threeum Cloud](https://github.com/threeum-cloud). It works fully on its own; the only mention of a hosted service is one opt-in next step when a model does not fit your hardware, hidden with `--no-suggestions`.
+[Apache License 2.0](LICENSE). Fineprint is one of the open tools from [Threeum Cloud](https://github.com/Threeum-Cloud), and it is complete on its own. When a model does not fit your computer, the last of the suggestions is our hosted service. `--no-suggestions` hides it.
