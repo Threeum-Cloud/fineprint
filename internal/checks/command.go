@@ -51,11 +51,11 @@ func restartCommand(env *core.Env, p *core.Process, flags []string, value string
 			}
 			done = true
 		case i > 0 && secretFlag(name):
-			// A key can start with a dash, and vLLM takes several keys.
+			// A key can start with a dash, and vLLM takes several API keys.
 			if !joined {
 				i++
 			}
-			for i+1 < len(p.Cmdline) && !strings.HasPrefix(p.Cmdline[i+1], "-") {
+			for name == "--api-key" && i+1 < len(p.Cmdline) && !strings.HasPrefix(p.Cmdline[i+1], "-") {
 				i++
 			}
 			out = append(out, written, "YOUR_KEY")

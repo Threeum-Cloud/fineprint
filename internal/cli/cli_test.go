@@ -118,6 +118,18 @@ func TestFixWithoutTerminal(t *testing.T) {
 	b.says("✓ Solved: Long prompts are cut short (llama3.2:3b)")
 }
 
+func TestOneSettingForTwoFindingsIsChangedOnce(t *testing.T) {
+	b := newBench(t, "")
+	c := core.Change{Kind: core.WriteFile, Path: filepath.Join(b.e.Home, "x.conf"), Content: "x"}
+	mk := func(s string) core.Finding {
+		return core.Finding{ID: "trunc-01", Subject: s, Fix: &core.Fix{Changes: []core.Change{c}}}
+	}
+	out := applyFixes(b.eng, []core.Finding{mk("a"), mk("b")})
+	if recs, _ := b.eng.List(); len(recs) != 1 || out[0].Backup == "" || out[0].Backup != out[1].Backup {
+		t.Errorf("%d backups, outcomes %+v", len(recs), out)
+	}
+}
+
 func TestAllAtThePromptLeavesDecisionsToYou(t *testing.T) {
 	b := newBench(t, " All\ny\n")
 	if err := b.fix(false); err != nil {

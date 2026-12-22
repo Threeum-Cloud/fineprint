@@ -998,14 +998,14 @@
           "ruleId": "trunc-01",
           "level": "warning",
           "message": {
-            "text": "Long prompts are cut short (llama3.2:3b): server reports a context of 4,096 tokens; the model was trained for 131,072; prompts longer than 4,096 tokens lose their beginning without any error; with a context of 16,384 tokens, the model would use about 4.0 GB of the 16.0 GB of GPU memory"
+            "text": "Long prompts are cut short (llama3.2:3b): server reports a context of 4,096 tokens; the model was trained for 131,072; prompts longer than 4,096 tokens lose their beginning without any error; with a context of 16,384 tokens stored in 8 bits, the model would use about 3.2 GB of the 16.0 GB of GPU memory"
           }
         },
         {
           "ruleId": "spill-01",
           "level": "warning",
           "message": {
-            "text": "Model runs 19% on the CPU (qwen3:14b): 15.4 GB loaded, 12.4 GB in GPU memory; quantization Q4_K_M, 14.8B; with a context of 40,960 tokens stored in 8 bits, the model would use about 12.4 GB of the 16.0 GB of GPU memory"
+            "text": "Model runs 15% on the CPU (qwen3:14b): 14.6 GB loaded, 12.4 GB in GPU memory; quantization Q4_K_M, 14.8B; with a context of 40,960 tokens stored in 8 bits, the model would use about 11.7 GB of the 16.0 GB of GPU memory"
           }
         },
         {

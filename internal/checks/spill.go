@@ -74,16 +74,19 @@ func (Spill) Run(ctx context.Context, env *core.Env) []core.Finding {
 					}
 				}
 				switch {
-				case plan.crowded() && len(others) > 0:
+				case plan.crowded() && len(others) > 0 && (!ok || choice.context != plan.active):
 					f.Evidence = append(f.Evidence, "it fits on the GPU by itself, but "+strings.Join(others, ", ")+" "+plural(len(others), "is", "are")+" loaded too")
 					f.Fix = &core.Fix{Summary: "Unload the other " + plural(len(others), "model", "models") + ", then load this one again", Manual: []string{"Run `ollama stop " + others[0] + "`, and load this model again."}}
 				case m.SizeVRAM == 0:
 					// Ollama puts at least a part of a model on a GPU it uses.
 					f.Evidence = append(f.Evidence, "no part of it is on the GPU, so Ollama is not using the GPU")
 					f.Fix = &core.Fix{Summary: "Restart Ollama, so that it looks for the GPU again", Manual: []string{"Restart Ollama and load the model again. If it still runs on the CPU, update the GPU driver, or check that Ollama supports this GPU."}}
-				case plan.crowded():
+				case plan.crowded() && len(others) == 0:
 					f.Evidence = append(f.Evidence, "it fits on the GPU by itself, so another program is using GPU memory")
 					f.Fix = &core.Fix{Summary: "Close other programs that use the GPU, then load the model again", Manual: []string{"Games, video editors, browsers and other AI apps use GPU memory. Close them, run `ollama stop " + m.Name + "`, and load the model again."}}
+				case !ok && len(others) > 0 && plan.alone().canFit():
+					f.Evidence = append(f.Evidence, "there is no room for it on the GPU together with "+strings.Join(others, ", "))
+					f.Fix = &core.Fix{Summary: "Unload the other " + plural(len(others), "model", "models") + ", then check again", Manual: []string{"Run `ollama stop " + others[0] + "`, load this model again, and run Fineprint again: it works out the context that fits."}}
 				case !ok:
 					f.Evidence = append(f.Evidence, plan.noRoom(smallContext))
 					f.Fix = &core.Fix{Summary: "Use a smaller version of this model", Manual: []string{"On the model's page at ollama.com, open Tags and pick a smaller version."}}
