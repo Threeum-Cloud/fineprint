@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/threeum-cloud/fineprint/internal/brand"
 	"github.com/threeum-cloud/fineprint/internal/catalog"
 	"github.com/threeum-cloud/fineprint/internal/core"
 )
@@ -18,6 +19,9 @@ var htmlTmpl = template.Must(template.New("report").Funcs(template.FuncMap{
 	"auto":  func(f *core.Fix) bool { return f.Automatic() },
 	"first": firstStep,
 	"rich":  rich,
+	"logo": func() template.HTML {
+		return template.HTML(brand.Logo("currentColor", brand.Blue)) //nolint:gosec // fixed drawing
+	},
 	"about": func(id string) *catalog.Entry {
 		if e, ok := catalog.Get(id); ok && e.What != "" {
 			return &e
@@ -38,6 +42,7 @@ var htmlTmpl = template.Must(template.New("report").Funcs(template.FuncMap{
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:820px;margin:0 auto;padding:56px 24px 80px}
+.logo{display:block;width:158px;height:36px;margin:0 0 40px;color:var(--fg)}
 h1{font-size:32px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px;font-weight:650}
 .sub{color:var(--muted);margin:0}
 .counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:32px 0 0;padding:0;list-style:none}
@@ -75,6 +80,7 @@ footer{margin-top:56px;color:var(--muted);font-size:14px;border-top:1px solid va
 </style>
 </head>
 <body><main>
+<svg class="logo" viewBox="0 0 464 106" role="img" aria-label="Fineprint">{{logo}}</svg>
 <h1>{{.Headline}}</h1>
 <p class="sub">Fineprint {{.Rep.Tool.Version}} · {{.Rep.StartedAt.Format "2 January 2006, 15:04 MST"}} · {{len .Running}} running runtimes, {{.Rep.Inventory.Models}} models, {{.Rep.Inventory.MCPConfigs}} MCP configs</p>
 {{with .Rep.Since}}<p class="sub">Since {{.At.Format "2 January, 15:04 MST"}}: {{.New}} new, {{len .Gone}} gone</p>{{end}}

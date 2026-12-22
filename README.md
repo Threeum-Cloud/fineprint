@@ -1,18 +1,31 @@
-<h1 align="center">Fineprint</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-animated-dark.svg">
+    <img src="docs/brand/logo-animated-light.svg" alt="Fineprint" width="380">
+  </picture>
+</h1>
 
 <p align="center">
-  <strong>One command finds what is quietly wrong with your local AI, says it in plain words, and fixes it. Every fix can be undone.</strong>
+  <strong>Find what is quietly wrong with your local AI. Fix it with one command. Undo it if you want.</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/Threeum-Cloud/fineprint/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Threeum-Cloud/fineprint/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-8db4f0"></a>
-  <img alt="Telemetry: none" src="https://img.shields.io/badge/telemetry-none-8db4f0">
-  <img alt="Runs on macOS, Linux and Windows" src="https://img.shields.io/badge/runs%20on-macOS%20%7C%20Linux%20%7C%20Windows-8db4f0">
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-8db4f0?labelColor=14171c"></a>
+  <img alt="Telemetry: none" src="https://img.shields.io/badge/telemetry-none-8db4f0?labelColor=14171c">
+  <img alt="Runs on macOS, Linux and Windows" src="https://img.shields.io/badge/runs%20on-macOS%20%7C%20Linux%20%7C%20Windows-8db4f0?labelColor=14171c">
 </p>
 
 <p align="center">
-  <img src="docs/images/check.svg" alt="Fineprint checks a computer. It lists what to do first: Ollama is reachable from the whole network, and the shell history holds an API key. Each problem has a fix command." width="860">
+  <a href="#start-in-three-steps">Start</a> ·
+  <a href="#what-it-finds">What it finds</a> ·
+  <a href="#fix-it-check-it-undo-it">Fixes</a> ·
+  <a href="#private-by-design">Privacy</a> ·
+  <a href="docs/README.md">Docs</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/story.svg" alt="An animation of real output on a pretend computer. Fineprint lists what to do first: Ollama is reachable from the whole network, and the shell history holds an API key. Then it solves ten problems and undoes everything." width="880">
 </p>
 
 Your model forgets the start of a long document. It answers one word at a time. A page in your browser can talk to it. Most of the time the model is fine, and a setting is wrong, but nothing tells you.
@@ -74,7 +87,10 @@ Each finding has an ID and a plain explanation, for example `fineprint explain t
 ## Fix it, check it, undo it
 
 <p align="center">
-  <img src="docs/images/fix.svg" alt="fineprint demo --fix: ten problems are found and solved, then all ten fixes are undone." width="700">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/cycle-dark.svg">
+    <img src="docs/images/cycle-light.svg" alt="Show: you see every change before it happens. Fix: it saves a backup, then makes the change. Check: it checks again and says if the problem is solved. Undo: one command puts everything back." width="880">
+  </picture>
 </p>
 
 - You see each change before it happens, and nothing changes without your yes.
@@ -137,9 +153,8 @@ These start with the first release.
 
 | System | Command |
 |---|---|
-| Homebrew | `brew install --cask threeum-cloud/tap/fineprint` |
-| Windows | `winget install ThreeumCloud.Fineprint` |
-| Debian, Ubuntu, Fedora | The `.deb` or `.rpm` from [Releases](https://github.com/Threeum-Cloud/fineprint/releases) |
+| Debian, Ubuntu | `sudo dpkg -i fineprint_*.deb`, with the file from [Releases](https://github.com/Threeum-Cloud/fineprint/releases) |
+| Fedora and others | `sudo rpm -i --nosignature fineprint_*.rpm`, with the file from [Releases](https://github.com/Threeum-Cloud/fineprint/releases). The signature is on `checksums.txt`, not in the package, so check that first (below) |
 | Go | `go install github.com/threeum-cloud/fineprint/cmd/fineprint@latest` |
 
 <details>
@@ -147,10 +162,13 @@ These start with the first release.
 
 Each release is signed with [Sigstore](https://www.sigstore.dev/) and has SLSA build provenance and an SBOM.
 
+Do this in the folder with your download, `checksums.txt` and `checksums.txt.sigstore.json`.
+
 ```sh
 cosign verify-blob --certificate-identity-regexp '(?i)^https://github.com/threeum-cloud/fineprint/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --bundle checksums.txt.sigstore.json checksums.txt
+shasum -a 256 --ignore-missing -c checksums.txt
 gh attestation verify fineprint_<version>_linux_amd64.tar.gz --repo Threeum-Cloud/fineprint
 ```
 

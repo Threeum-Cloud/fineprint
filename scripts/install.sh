@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install Fineprint (fineprint) on macOS or Linux.
+# Install Fineprint on macOS or Linux.
 #
 #   curl -fsSL https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.sh | sh
 #
@@ -18,6 +18,9 @@ say() { printf '%s\n' "$*"; }
 fail() { printf 'fineprint install: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "needs $1"; }
 
+# Everything is in one function, so a download that stops halfway runs
+# nothing.
+main() {
 need uname
 need tar
 if command -v curl >/dev/null 2>&1; then
@@ -46,7 +49,7 @@ version="${FINEPRINT_VERSION:-}"
 if [ -z "$version" ]; then
   version=$(fetch_stdout "https://api.github.com/repos/$REPO/releases/latest" |
     sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n 1)
-  [ -n "$version" ] || fail "could not find the latest release"
+  [ -n "$version" ] || fail "could not find the latest release. See https://github.com/$REPO/releases"
 fi
 version=${version#v}
 
@@ -61,7 +64,8 @@ fi
 archive="fineprint_${version}_${os}_${arch}.tar.gz"
 base="https://github.com/$REPO/releases/download/v$version"
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT INT TERM
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' INT TERM
 
 say "Downloading fineprint $version for $os/$arch"
 fetch "$base/$archive" "$tmp/$archive"
@@ -70,7 +74,7 @@ fetch "$base/checksums.txt" "$tmp/checksums.txt"
 if command -v cosign >/dev/null 2>&1; then
   fetch "$base/checksums.txt.sigstore.json" "$tmp/checksums.txt.sigstore.json"
   cosign verify-blob \
-    --certificate-identity-regexp "^https://github.com/$REPO/" \
+    --certificate-identity-regexp "(?i)^https://github.com/$REPO/" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
     --bundle "$tmp/checksums.txt.sigstore.json" "$tmp/checksums.txt" >/dev/null 2>&1 ||
     fail "Sigstore signature of checksums.txt did not verify"
@@ -88,7 +92,7 @@ fi
 say "Checksum verified"
 
 tar -xzf "$tmp/$archive" -C "$tmp" fineprint
-mkdir -p "$bindir"
+mkdir -p "$bindir" 2>/dev/null && [ -w "$bindir" ] || fail "cannot write to $bindir. Choose another folder with FINEPRINT_BIN_DIR"
 install -m 0755 "$tmp/fineprint" "$bindir/fineprint" 2>/dev/null || { cp "$tmp/fineprint" "$bindir/fineprint"; chmod 0755 "$bindir/fineprint"; }
 say "Installed $bindir/fineprint"
 
@@ -98,3 +102,6 @@ case ":$PATH:" in
 esac
 say ""
 say "Next: run 'fineprint' to check this computer, or 'fineprint demo' to see an example report."
+}
+
+main

@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1017 638" width="1017" height="638" role="img" aria-label="Fineprint checks a pretend computer and lists what to do first. Then it fixes ten problems, checks again, and undoes everything.">
+<style>.later{opacity:0}
+@media (prefers-reduced-motion:no-preference){.later{opacity:1}.t{animation:23s linear infinite both}
+@keyframes k1{0%,0.04%{opacity:0}0.83%,40.00%{opacity:1}41.30%,to{opacity:0}}.k1{animation-name:k1}
+@keyframes k2{0%,0.87%{opacity:0}1.65%,40.00%{opacity:1}41.30%,to{opacity:0}}.k2{animation-name:k2}
+@keyframes k3{0%,1.02%{opacity:0}1.80%,40.00%{opacity:1}41.30%,to{opacity:0}}.k3{animation-name:k3}
+@keyframes k4{0%,1.17%{opacity:0}1.96%,40.00%{opacity:1}41.30%,to{opacity:0}}.k4{animation-name:k4}
+@keyframes k5{0%,1.33%{opacity:0}2.11%,40.00%{opacity:1}41.30%,to{opacity:0}}.k5{animation-name:k5}
+@keyframes k6{0%,1.48%{opacity:0}2.26%,40.00%{opacity:1}41.30%,to{opacity:0}}.k6{animation-name:k6}
+@keyframes k7{0%,1.63%{opacity:0}2.41%,40.00%{opacity:1}41.30%,to{opacity:0}}.k7{animation-name:k7}
+@keyframes k8{0%,1.78%{opacity:0}2.57%,40.00%{opacity:1}41.30%,to{opacity:0}}.k8{animation-name:k8}
+@keyframes k9{0%,1.93%{opacity:0}2.72%,40.00%{opacity:1}41.30%,to{opacity:0}}.k9{animation-name:k9}
+@keyframes k10{0%,2.09%{opacity:0}2.87%,40.00%{opacity:1}41.30%,to{opacity:0}}.k10{animation-name:k10}
+@keyframes k11{0%,2.39%{opacity:0}3.17%,40.00%{opacity:1}41.30%,to{opacity:0}}.k11{animation-name:k11}
+@keyframes k12{0%,2.54%{opacity:0}3.33%,40.00%{opacity:1}41.30%,to{opacity:0}}.k12{animation-name:k12}
+@keyframes k13{0%,2.70%{opacity:0}3.48%,40.00%{opacity:1}41.30%,to{opacity:0}}.k13{animation-name:k13}
+@keyframes k14{0%,2.85%{opacity:0}3.63%,40.00%{opacity:1}41.30%,to{opacity:0}}.k14{animation-name:k14}
+@keyframes k15{0%,3.91%{opacity:0}4.70%,40.00%{opacity:1}41.30%,to{opacity:0}}.k15{animation-name:k15}
+@keyframes k16{0%,4.48%{opacity:0}5.26%,40.00%{opacity:1}41.30%,to{opacity:0}}.k16{animation-name:k16}
+@keyframes k17{0%,6.91%{opacity:0}7.70%,40.00%{opacity:1}41.30%,to{opacity:0}}.k17{animation-name:k17}
+@keyframes k18{0%,7.48%{opacity:0}8.26%,40.00%{opacity:1}41.30%,to{opacity:0}}.k18{animation-name:k18}
+@keyframes k19{0%,8.04%{opacity:0}8.83%,40.00%{opacity:1}41.30%,to{opacity:0}}.k19{animation-name:k19}
+@keyframes k20{0%,8.61%{opacity:0}9.39%,40.00%{opacity:1}41.30%,to{opacity:0}}.k20{animation-name:k20}
+@keyframes k21{0%,9.17%{opacity:0}9.96%,40.00%{opacity:1}41.30%,to{opacity:0}}.k21{animation-name:k21}
+@keyframes k22{0%,9.74%{opacity:0}10.52%,40.00%{opacity:1}41.30%,to{opacity:0}}.k22{animation-name:k22}
+@keyframes k23{0%,10.30%{opacity:0}11.09%,40.00%{opacity:1}41.30%,to{opacity:0}}.k23{animation-name:k23}
+@keyframes k24{0%,12.74%{opacity:0}13.52%,40.00%{opacity:1}41.30%,to{opacity:0}}.k24{animation-name:k24}
+@keyframes k25{0%,13.30%{opacity:0}14.09%,40.00%{opacity:1}41.30%,to{opacity:0}}.k25{animation-name:k25}
+@keyframes k26{0%,13.87%{opacity:0}14.65%,40.00%{opacity:1}41.30%,to{opacity:0}}.k26{animation-name:k26}
+@keyframes k27{0%,14.43%{opacity:0}15.22%,40.00%{opacity:1}41.30%,to{opacity:0}}.k27{animation-name:k27}
+@keyframes k28{0%,15.00%{opacity:0}15.78%,40.00%{opacity:1}41.30%,to{opacity:0}}.k28{animation-name:k28}
+@keyframes k29{0%,15.57%{opacity:0}16.35%,40.00%{opacity:1}41.30%,to{opacity:0}}.k29{animation-name:k29}
+@keyframes k30{0%,16.13%{opacity:0}16.91%,40.00%{opacity:1}41.30%,to{opacity:0}}.k30{animation-name:k30}
+@keyframes k31{0%,16.70%{opacity:0}17.48%,40.00%{opacity:1}41.30%,to{opacity:0}}.k31{animation-name:k31}
+@keyframes k32{0%,40.87%{opacity:0}41.65%,97.39%{opacity:1}98.70%,to{opacity:0}}.k32{animation-name:k32}
+@keyframes k33{0%,42.61%{opacity:0}43.39%,97.39%{opacity:1}98.70%,to{opacity:0}}.k33{animation-name:k33}
+@keyframes k34{0%,42.76%{opacity:0}43.54%,97.39%{opacity:1}98.70%,to{opacity:0}}.k34{animation-name:k34}
+@keyframes k35{0%,42.91%{opacity:0}43.70%,97.39%{opacity:1}98.70%,to{opacity:0}}.k35{animation-name:k35}
+@keyframes k36{0%,43.07%{opacity:0}43.85%,97.39%{opacity:1}98.70%,to{opacity:0}}.k36{animation-name:k36}
+@keyframes k37{0%,43.22%{opacity:0}44.00%,97.39%{opacity:1}98.70%,to{opacity:0}}.k37{animation-name:k37}
+@keyframes k38{0%,43.37%{opacity:0}44.15%,97.39%{opacity:1}98.70%,to{opacity:0}}.k38{animation-name:k38}
+@keyframes k39{0%,43.52%{opacity:0}44.30%,97.39%{opacity:1}98.70%,to{opacity:0}}.k39{animation-name:k39}
+@keyframes k40{0%,43.67%{opacity:0}44.46%,97.39%{opacity:1}98.70%,to{opacity:0}}.k40{animation-name:k40}
+@keyframes k41{0%,43.83%{opacity:0}44.61%,97.39%{opacity:1}98.70%,to{opacity:0}}.k41{animation-name:k41}
+@keyframes k42{0%,44.13%{opacity:0}44.91%,97.39%{opacity:1}98.70%,to{opacity:0}}.k42{animation-name:k42}
+@keyframes k43{0%,44.28%{opacity:0}45.07%,97.39%{opacity:1}98.70%,to{opacity:0}}.k43{animation-name:k43}
+@keyframes k44{0%,44.43%{opacity:0}45.22%,97.39%{opacity:1}98.70%,to{opacity:0}}.k44{animation-name:k44}
+@keyframes k45{0%,44.59%{opacity:0}45.37%,97.39%{opacity:1}98.70%,to{opacity:0}}.k45{animation-name:k45}
+@keyframes k46{0%,44.89%{opacity:0}45.67%,97.39%{opacity:1}98.70%,to{opacity:0}}.k46{animation-name:k46}
+@keyframes k47{0%,45.04%{opacity:0}45.83%,97.39%{opacity:1}98.70%,to{opacity:0}}.k47{animation-name:k47}
+@keyframes k48{0%,45.20%{opacity:0}45.98%,97.39%{opacity:1}98.70%,to{opacity:0}}.k48{animation-name:k48}
+@keyframes k49{0%,45.35%{opacity:0}46.13%,97.39%{opacity:1}98.70%,to{opacity:0}}.k49{animation-name:k49}
+@keyframes k50{0%,45.50%{opacity:0}46.28%,97.39%{opacity:1}98.70%,to{opacity:0}}.k50{animation-name:k50}
+@keyframes k51{0%,47.83%{opacity:0}48.61%,97.39%{opacity:1}98.70%,to{opacity:0}}.k51{animation-name:k51}
+@keyframes k52{0%,49.65%{opacity:0}50.43%,97.39%{opacity:1}98.70%,to{opacity:0}}.k52{animation-name:k52}
+@keyframes k53{0%,49.65%{opacity:0}50.43%,97.39%{opacity:1}98.70%,to{opacity:0}}.k53{animation-name:k53}
+@keyframes k54{0%,51.48%{opacity:0}52.26%,97.39%{opacity:1}98.70%,to{opacity:0}}.k54{animation-name:k54}
+@keyframes k55{0%,51.48%{opacity:0}52.26%,97.39%{opacity:1}98.70%,to{opacity:0}}.k55{animation-name:k55}
+@keyframes k56{0%,53.30%{opacity:0}54.09%,97.39%{opacity:1}98.70%,to{opacity:0}}.k56{animation-name:k56}
+@keyframes k57{0%,53.30%{opacity:0}54.09%,97.39%{opacity:1}98.70%,to{opacity:0}}.k57{animation-name:k57}
+@keyframes k58{0%,55.13%{opacity:0}55.91%,97.39%{opacity:1}98.70%,to{opacity:0}}.k58{animation-name:k58}
+@keyframes k59{0%,55.13%{opacity:0}55.91%,97.39%{opacity:1}98.70%,to{opacity:0}}.k59{animation-name:k59}
+@keyframes k60{0%,56.96%{opacity:0}57.74%,97.39%{opacity:1}98.70%,to{opacity:0}}.k60{animation-name:k60}
+@keyframes k61{0%,56.96%{opacity:0}57.74%,97.39%{opacity:1}98.70%,to{opacity:0}}.k61{animation-name:k61}
+@keyframes k62{0%,58.78%{opacity:0}59.57%,97.39%{opacity:1}98.70%,to{opacity:0}}.k62{animation-name:k62}
+@keyframes k63{0%,58.78%{opacity:0}59.57%,97.39%{opacity:1}98.70%,to{opacity:0}}.k63{animation-name:k63}
+@keyframes k64{0%,60.61%{opacity:0}61.39%,97.39%{opacity:1}98.70%,to{opacity:0}}.k64{animation-name:k64}
+@keyframes k65{0%,60.61%{opacity:0}61.39%,97.39%{opacity:1}98.70%,to{opacity:0}}.k65{animation-name:k65}
+@keyframes k66{0%,62.43%{opacity:0}63.22%,97.39%{opacity:1}98.70%,to{opacity:0}}.k66{animation-name:k66}
+@keyframes k67{0%,62.43%{opacity:0}63.22%,97.39%{opacity:1}98.70%,to{opacity:0}}.k67{animation-name:k67}
+@keyframes k68{0%,64.26%{opacity:0}65.04%,97.39%{opacity:1}98.70%,to{opacity:0}}.k68{animation-name:k68}
+@keyframes k69{0%,64.26%{opacity:0}65.04%,97.39%{opacity:1}98.70%,to{opacity:0}}.k69{animation-name:k69}
+@keyframes k70{0%,66.09%{opacity:0}66.87%,97.39%{opacity:1}98.70%,to{opacity:0}}.k70{animation-name:k70}
+@keyframes k71{0%,66.09%{opacity:0}66.87%,97.39%{opacity:1}98.70%,to{opacity:0}}.k71{animation-name:k71}
+@keyframes k72{0%,71.30%{opacity:0}72.09%,97.39%{opacity:1}98.70%,to{opacity:0}}.k72{animation-name:k72}
+}</style>
+<rect x=".5" y=".5" width="1016" height="637" rx="14" fill="#14171c" stroke="#2b313b"/>
+<path d="M1 44h1015" stroke="#2b313b"/>
+<g fill="#3a414d"><circle cx="26" cy="22" r="5.5"/><circle cx="45" cy="22" r="5.5"/><circle cx="64" cy="22" r="5.5"/></g>
+<g transform="translate(457.5 10.5) scale(.22)"><g transform="translate(0 12) scale(1.25)"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="l1" pathLength="1" d="M8 12h48" stroke="#aab1be" stroke-width="2.4"/><path class="l2" pathLength="1" d="M8 24h48" stroke="#aab1be" stroke-width="4.6"/><path class="l3" pathLength="1" d="M8 39h20" stroke="#aab1be" stroke-width="7.5"/><path class="l4" pathLength="1" d="M8 55h12" stroke="#aab1be" stroke-width="7.5"/><path class="ck" pathLength="1" d="M34 47l8 8 16-17" stroke="#8db4f0" stroke-width="8.5"/></g></g><g class="word" transform="translate(100 2)"><g fill="none" stroke="#aab1be" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(5 0)"><path d="M23 19h-2a12 12 0 0 0-12 12v49M0 44h21" stroke-width="5"/></g><g transform="translate(39 0)"><path d="M0 44v36" stroke-width="5"/><circle cy="27" r="3.4" fill="#8db4f0" stroke="none"/></g><g transform="translate(57 0)"><path d="M0 44v36M0 60a15.5 16 0 0 1 31 0v20" stroke-width="5"/></g><g transform="translate(105 0)"><path d="M0 62h35a17.5 18 0 1 0-6 13" stroke-width="5"/></g><g transform="translate(161 0)"><path d="M0 44v54M0 62a18 18 0 1 1 36 0a18 18 0 1 1-36 0" stroke-width="9.5"/></g><g transform="translate(218 0)"><path d="M0 44v36M0 61a16 16 0 0 1 17-16.5" stroke-width="9.5"/></g><g transform="translate(251 0)"><path d="M0 44v36" stroke-width="9.5"/><circle cy="27" r="6.5" fill="#8db4f0" stroke="none"/></g><g transform="translate(275 0)"><path d="M0 44v36M0 60a16 16 0 0 1 32 0v20" stroke-width="9.5"/></g><g transform="translate(324 0)"><path d="M9 27v40a13 13 0 0 0 13 13h3M0 44h23" stroke-width="9.5"/></g></g></g></g>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#e6e9ee" xml:space="preserve">
+<g class="s">
+<text y="74"><tspan class="t k1" x="28" fill="#8b93a1">$</tspan><tspan class="t k2" x="44.9">f</tspan><tspan class="t k3" x="53.3">i</tspan><tspan class="t k4" x="61.7">n</tspan><tspan class="t k5" x="70.2">e</tspan><tspan class="t k6" x="78.6">p</tspan><tspan class="t k7" x="87.0">r</tspan><tspan class="t k8" x="95.4">i</tspan><tspan class="t k9" x="103.9">n</tspan><tspan class="t k10" x="112.3">t</tspan><tspan class="t k11" x="129.2">d</tspan><tspan class="t k12" x="137.6">e</tspan><tspan class="t k13" x="146.0">m</tspan><tspan class="t k14" x="154.4">o</tspan></text>
+<text class="t k15" y="104"><tspan x="28.0">Fine</tspan><tspan x="61.7" font-weight="600">print 0.1.0</tspan><tspan x="162.9">· 2 runtimes, 4 models, 2 MCP configs</tspan></text>
+<text class="t k16" y="126"><tspan x="28.0">Summary: 3 working, 14 need attention, 7 risky</tspan></text>
+<text class="t k17" y="170"><tspan x="28.0" fill="#8db4f0" font-weight="600">DO THIS FIRST</tspan></text>
+<text class="t k18" y="192"><tspan x="36.4">1. Ollama is reachable from your whole network</tspan></text>
+<text class="t k19" y="214"><tspan x="61.7" fill="#8db4f0">fineprint fix exposure-01</tspan></text>
+<text class="t k20" y="236"><tspan x="36.4">2. Shell history holds 1 API key</tspan></text>
+<text class="t k21" y="258"><tspan x="61.7" fill="#8db4f0">fineprint fix secret-02</tspan></text>
+<text class="t k22" y="280"><tspan x="36.4">3. llama.cpp RPC server is reachable from your whole network</tspan></text>
+<text class="t k23" y="302"><tspan x="61.7" fill="#8db4f0">rpc-server -H 127.0.0.1 -p 50052</tspan></text>
+<text class="t k24" y="346"><tspan x="28.0" fill="#ff8a7f" font-weight="600">RISKY</tspan></text>
+<text class="t k25" y="368"><tspan x="36.4" fill="#ff8a7f">[!]</tspan><tspan x="70.2">Ollama is reachable from your whole network</tspan></text>
+<text class="t k26" y="390"><tspan x="36.4" fill="#ff8a7f">[!]</tspan><tspan x="70.2">llama.cpp RPC server is reachable from your whole network</tspan></text>
+<text class="t k27" y="412"><tspan x="36.4" fill="#ff8a7f">[!]</tspan><tspan x="70.2">llama.cpp RPC server is affected by 2 advisories with no fix yet</tspan></text>
+<text class="t k28" y="434"><tspan x="36.4" fill="#ff8a7f">[!]</tspan><tspan x="70.2">llama.cpp RPC server may be affected by 3 fixed advisories</tspan></text>
+<text class="t k29" y="456"><tspan x="36.4" fill="#ff8a7f">[!]</tspan><tspan x="70.2">Ollama 0.13.4 is affected by 3 advisories</tspan></text>
+<text class="t k30" y="478"><tspan x="36.4" fill="#ff8a7f">[!]</tspan><tspan x="70.2">Cursor config holds 1 plain-text API key</tspan></text>
+<text class="t k31" y="500"><tspan x="36.4" fill="#ff8a7f">[!]</tspan><tspan x="70.2">Shell history holds 1 API key</tspan></text>
+</g>
+<g class="s later">
+<text y="74"><tspan class="t k32" x="28" fill="#8b93a1">$</tspan><tspan class="t k33" x="44.9">f</tspan><tspan class="t k34" x="53.3">i</tspan><tspan class="t k35" x="61.7">n</tspan><tspan class="t k36" x="70.2">e</tspan><tspan class="t k37" x="78.6">p</tspan><tspan class="t k38" x="87.0">r</tspan><tspan class="t k39" x="95.4">i</tspan><tspan class="t k40" x="103.9">n</tspan><tspan class="t k41" x="112.3">t</tspan><tspan class="t k42" x="129.2">d</tspan><tspan class="t k43" x="137.6">e</tspan><tspan class="t k44" x="146.0">m</tspan><tspan class="t k45" x="154.4">o</tspan><tspan class="t k46" x="171.3">-</tspan><tspan class="t k47" x="179.7">-</tspan><tspan class="t k48" x="188.2">f</tspan><tspan class="t k49" x="196.6">i</tspan><tspan class="t k50" x="205.0">x</tspan></text>
+<text class="t k51" y="104"><tspan x="28.0">A pretend computer with planted faults. Fineprint found 10 of the 10 it can fix by itself.</tspan></text>
+<text class="t k52" y="148"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">Ollama is reachable from your whole network</tspan></text>
+<text class="t k53" y="170"><tspan x="146.0" fill="#8b93a1">Bind Ollama to 127.0.0.1</tspan></text>
+<text class="t k54" y="192"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">Any website you open can use Ollama</tspan></text>
+<text class="t k55" y="214"><tspan x="146.0" fill="#8b93a1">Allow only pages on this computer</tspan></text>
+<text class="t k56" y="236"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">1 Ollama model does not run on this computer</tspan></text>
+<text class="t k57" y="258"><tspan x="146.0" fill="#8b93a1">Turn off Ollama&#39;s cloud features, if everything should stay here</tspan></text>
+<text class="t k58" y="280"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">Ollama saves every prompt to disk</tspan></text>
+<text class="t k59" y="302"><tspan x="146.0" fill="#8b93a1">Stop saving prompts</tspan></text>
+<text class="t k60" y="324"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">Long prompts are cut short (llama3.2:3b)</tspan></text>
+<text class="t k61" y="346"><tspan x="146.0" fill="#8b93a1">Set the context length to 16,384, and store the context in 8 bits, which takes about half the memory</tspan></text>
+<text class="t k62" y="368"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">Model runs 15% on the CPU (qwen3:14b)</tspan></text>
+<text class="t k63" y="390"><tspan x="146.0" fill="#8b93a1">Store the context in 8 bits, which takes about half the memory</tspan></text>
+<text class="t k64" y="412"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">Duplicate model files take up 896 bytes of extra space</tspan></text>
+<text class="t k65" y="434"><tspan x="146.0" fill="#8b93a1">Store each model once and keep every name working</tspan></text>
+<text class="t k66" y="456"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">Shell history holds 1 API key</tspan></text>
+<text class="t k67" y="478"><tspan x="146.0" fill="#8b93a1">Remove the keys from the history file</tspan></text>
+<text class="t k68" y="500"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">Other users of this computer can open 1 file with your API keys</tspan></text>
+<text class="t k69" y="522"><tspan x="146.0" fill="#8b93a1">Make the file private</tspan></text>
+<text class="t k70" y="544"><tspan x="44.9" fill="#7fd6a0">✓ solved</tspan><tspan x="146.0">MCP server &#34;notes&#34; in Cursor changed since 13 Dec 2026</tspan></text>
+<text class="t k71" y="566"><tspan x="146.0" fill="#8b93a1">Accept the change, if you made it</tspan></text>
+<text class="t k72" y="610"><tspan x="28.0" fill="#8db4f0">Then Fineprint undid all of it</tspan><tspan x="280.9">: 10 backups restored, and the 10 faults are back.</tspan></text>
+</g>
+</g>
+</svg>

@@ -38,7 +38,8 @@ func Text(w io.Writer, rep *core.Report, st Style) {
 			running++
 		}
 	}
-	fmt.Fprintf(w, "%sFineprint %s%s · %d %s, %d %s, %d MCP %s\n", p.bold, rep.Tool.Version, p.reset,
+	// Thin and bold, like the logo.
+	fmt.Fprintf(w, "Fine%sprint %s%s · %d %s, %d %s, %d MCP %s\n", p.bold, rep.Tool.Version, p.reset,
 		running, plural(running, "runtime", "runtimes"), inv.Models, plural(inv.Models, "model", "models"),
 		inv.MCPConfigs, plural(inv.MCPConfigs, "config", "configs"))
 	c := rep.Counts()
