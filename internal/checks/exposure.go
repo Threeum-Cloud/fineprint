@@ -134,15 +134,15 @@ func exposureFix(env *core.Env, r *core.Runtime) *core.Fix {
 				break
 			}
 		}
-		return ollamaEnvFix(env, "OLLAMA_HOST", "127.0.0.1:"+port, "Bind Ollama to 127.0.0.1", "zz-fineprint-host.conf")
+		return ollamaEnvFix(env, "Bind Ollama to 127.0.0.1", `turn off "Expose Ollama to the network"`, envVar{"OLLAMA_HOST", "127.0.0.1:" + port})
 	case core.KindLlamaServer:
-		return &core.Fix{Summary: "Restart llama-server with --host 127.0.0.1", Manual: []string{"Stop llama-server and start it again with `--host 127.0.0.1` (the default). Add `--api-key` if other machines must reach it."}}
+		return &core.Fix{Summary: "Restart llama-server with --host 127.0.0.1", Manual: []string{"Stop llama-server and start it again with `--host 127.0.0.1` (the default). Add `--api-key` if other machines must reach it."}, Command: restartCommand(env, r.Process, []string{"--host"}, "127.0.0.1")}
 	case core.KindLlamaRPC:
-		return &core.Fix{Summary: "Restart rpc-server on 127.0.0.1", Manual: []string{"Stop rpc-server and start it again without `-H` (it binds to 127.0.0.1 by default).", "Reach it from other machines through an SSH tunnel: `ssh -N -L 50052:127.0.0.1:50052 user@worker`."}}
+		return &core.Fix{Summary: "Restart rpc-server on 127.0.0.1", Manual: []string{"Stop rpc-server and start it again without `-H` (it binds to 127.0.0.1 by default).", "Reach it from other machines through an SSH tunnel: `ssh -N -L 50052:127.0.0.1:50052 user@worker`."}, Command: restartCommand(env, r.Process, []string{"-H", "--host"}, "127.0.0.1")}
 	case core.KindLMStudio:
 		return &core.Fix{Summary: "Turn off serving on the local network", Manual: []string{"In LM Studio open the Developer tab, Server Settings, and turn off \"Serve on Local Network\"."}}
 	case core.KindVLLM:
-		return &core.Fix{Summary: "Restart vLLM with --host 127.0.0.1", Manual: []string{"Start vLLM with `--host 127.0.0.1`, and add `--api-key` if it must be reachable from other machines."}}
+		return &core.Fix{Summary: "Restart vLLM with --host 127.0.0.1", Manual: []string{"Start vLLM with `--host 127.0.0.1`, and add `--api-key` if it must be reachable from other machines."}, Command: restartCommand(env, r.Process, []string{"--host"}, "127.0.0.1")}
 	case core.KindMCPInspector:
 		return &core.Fix{Summary: "Run the Inspector on localhost", Manual: []string{"Restart the MCP Inspector without HOST=0.0.0.0 and keep its session token on."}}
 	}

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 807 609" width="807" height="609" role="img" aria-label="Fineprint fixes ten problems, checks again, and undoes everything">
+<rect x=".5" y=".5" width="806" height="608" rx="12" fill="#14171c" stroke="#2b313b"/>
+<g fill="#3a414d"><circle cx="24" cy="22" r="5.5"/><circle cx="42" cy="22" r="5.5"/><circle cx="60" cy="22" r="5.5"/></g>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#e6e9ee" xml:space="preserve">
+<text y="58"><tspan x="24.0" fill="#8b93a1">$</tspan><tspan x="40.9">fineprint demo --fix</tspan></text>
+<text y="79"><tspan x="24.0">A pretend computer with planted faults. Fineprint found 10 of the 10 it can fix by itself.</tspan></text>
+<text y="121"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">Ollama is reachable from your whole network</tspan></text>
+<text y="142"><tspan x="142.0" fill="#8b93a1">Bind Ollama to 127.0.0.1</tspan></text>
+<text y="163"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">Any website you open can use Ollama</tspan></text>
+<text y="184"><tspan x="142.0" fill="#8b93a1">Allow only pages on this computer</tspan></text>
+<text y="205"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">1 Ollama model does not run on this computer</tspan></text>
+<text y="226"><tspan x="142.0" fill="#8b93a1">Turn off Ollama&#39;s cloud features, if everything should stay here</tspan></text>
+<text y="247"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">Ollama saves every prompt to disk</tspan></text>
+<text y="268"><tspan x="142.0" fill="#8b93a1">Stop saving prompts</tspan></text>
+<text y="289"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">Long prompts are cut short (llama3.2:3b)</tspan></text>
+<text y="310"><tspan x="142.0" fill="#8b93a1">Set the context length to 16,384</tspan></text>
+<text y="331"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">Model runs 19% on the CPU (qwen3:14b)</tspan></text>
+<text y="352"><tspan x="142.0" fill="#8b93a1">Store the context in 8 bits, which takes about half the memory</tspan></text>
+<text y="373"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">Duplicate model files take up 896 bytes of extra space</tspan></text>
+<text y="394"><tspan x="142.0" fill="#8b93a1">Store each model once and keep every name working</tspan></text>
+<text y="415"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">Shell history holds 1 API key</tspan></text>
+<text y="436"><tspan x="142.0" fill="#8b93a1">Remove the keys from the history file</tspan></text>
+<text y="457"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">Other users of this computer can open 1 file with your API keys</tspan></text>
+<text y="478"><tspan x="142.0" fill="#8b93a1">Make the file private</tspan></text>
+<text y="499"><tspan x="40.9" fill="#7fd6a0">✓ solved</tspan><tspan x="142.0">MCP server &#34;notes&#34; in Cursor changed since 13 Dec 2026</tspan></text>
+<text y="520"><tspan x="142.0" fill="#8b93a1">Accept the change, if you made it</tspan></text>
+<text y="562"><tspan x="24.0">Then Fineprint undid all of it: 10 backups restored, and the 10 faults are back.</tspan></text>
+<text y="583"><tspan x="24.0">Check your own computer: fineprint</tspan></text>
+</g>
+</svg>

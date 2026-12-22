@@ -44,7 +44,7 @@ type Server struct {
 	Scope string `json:"scope,omitempty"`
 }
 
-// Fingerprint hashes what defines the server's behaviour: transport,
+// Fingerprint hashes what defines the server's behavior: transport,
 // command, arguments, URL and the names (not values) of environment
 // variables and headers. Secret values never enter the hash, so rotating a
 // key does not count as drift.

@@ -1,0 +1,315 @@
+package checks
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/hw"
+	rt "github.com/threeum-cloud/fineprint/internal/runtime"
+)
+
+type loaded struct {
+	name             string
+	fixed            int64 // weights and buffers
+	context, trained int
+	vram             int64 // 0: all of it
+	params           string
+}
+
+// 40 layers, 8 key/value heads of 128 values: 163,840 bytes per token.
+const testPerToken = 163_840
+
+func ollamaWith(t *testing.T, models ...loaded) (*core.Env, *core.Runtime) {
+	t.Helper()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/ps":
+			var out []map[string]any
+			for _, m := range models {
+				size := m.fixed + testPerToken*int64(m.context)
+				vram := m.vram
+				if vram == 0 {
+					vram = size
+				}
+				out = append(out, map[string]any{"name": m.name, "size": size, "size_vram": vram, "context_length": m.context})
+			}
+			json.NewEncoder(w).Encode(map[string]any{"models": out})
+		case "/api/show":
+			var req struct{ Model string }
+			json.NewDecoder(r.Body).Decode(&req)
+			for _, m := range models {
+				if m.name == req.Model {
+					json.NewEncoder(w).Encode(map[string]any{"parameters": m.params, "model_info": map[string]any{
+						"general.architecture": "llama", "llama.context_length": m.trained, "llama.block_count": 40, "llama.attention.head_count": 40,
+						"llama.attention.head_count_kv": 8, "llama.attention.key_length": 128, "llama.attention.value_length": 128}})
+				}
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(s.Close)
+	noSystemUnits(t)
+	env := newEnv(t)
+	put(t, filepath.Join(SystemdUnitDirs[0], "ollama.service"), "[Service]\n")
+	env.Hardware = hw.Info{GPUVendor: hw.VendorNVIDIA, GPUMemoryBytes: 16 << 30} // limit: 16.3e9
+	r := &core.Runtime{Kind: core.KindOllama, Endpoint: s.URL, Reachable: true}
+	env.Runtimes = []*core.Runtime{r}
+	return env, r
+}
+
+func settings(f core.Finding) string {
+	var out []string
+	if f.Fix != nil {
+		for _, c := range f.Fix.Changes {
+			if c.Kind == core.WriteFile {
+				_, v, _ := strings.Cut(c.Content, "Environment=")
+				out = append(out, strings.Trim(strings.TrimSpace(v), `"`))
+			}
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// The two memory checks must agree: never "raise the context" for a model
+// that already does not fit.
+func TestMemoryAdvice(t *testing.T) {
+	cases := []struct {
+		name         string
+		models       []loaded
+		trunc, spill string // settings of the fix, or "-" for no finding
+		says         string
+	}{
+		{"room for more", []loaded{{name: "a", fixed: 5e9, context: 4096, trained: 131072}},
+			"OLLAMA_CONTEXT_LENGTH=16384", "-", ""},
+		{"room only with a compact cache", []loaded{{name: "a", fixed: 14.2e9, context: 4096, trained: 131072}},
+			"OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_KV_CACHE_TYPE=q8_0", "-", ""},
+		{"room for a little more", []loaded{{name: "a", fixed: 15.4e9, context: 4096, trained: 131072}},
+			"OLLAMA_CONTEXT_LENGTH=10240 OLLAMA_KV_CACHE_TYPE=q8_0", "-", ""},
+		{"model too large for the card", []loaded{{name: "a", fixed: 20e9, context: 4096, trained: 131072, vram: 15e9}},
+			"", "", "a version of about 13.9 GB or less leaves room for 16,384 tokens"},
+		{"too much context", []loaded{{name: "a", fixed: 10e9, context: 40960, trained: 40960, vram: 14e9}},
+			"-", "OLLAMA_KV_CACHE_TYPE=q8_0", ""},
+		{"far too much context", []loaded{{name: "a", fixed: 12e9, context: 131072, trained: 131072, vram: 14e9}},
+			"-", "OLLAMA_CONTEXT_LENGTH=25600", ""},
+		{"another loaded model limits the shared setting", []loaded{
+			{name: "a", fixed: 3e9, context: 4096, trained: 131072},
+			{name: "b", fixed: 14.2e9, context: 8192, trained: 131072}},
+			"OLLAMA_CONTEXT_LENGTH=12288", "-", ""},
+		{"crowded out by another model", []loaded{
+			{name: "a", fixed: 9e9, context: 32768, trained: 32768, vram: 6e9},
+			{name: "b", fixed: 9e9, context: 16384, trained: 32768}},
+			"-", "", "it fits on the GPU by itself, but b is loaded too"},
+		{"the model sets its own context", []loaded{{name: "a", fixed: 5e9, context: 4096, trained: 131072, params: "num_ctx 4096"}},
+			"", "-", ""},
+		{"nearly as long as the card allows", []loaded{{name: "a", fixed: 15.4e9, context: 9216, trained: 131072, vram: 16.9e9}},
+			"-", "-", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			env, _ := ollamaWith(t, c.models...)
+			check := func(fs []core.Finding, id, want string) {
+				t.Helper()
+				for _, f := range fs {
+					if f.ID != id {
+						continue
+					}
+					if want == "-" {
+						t.Fatalf("unexpected finding: %s", dump([]core.Finding{f}))
+					}
+					if got := settings(f); got != want {
+						t.Errorf("%s fix sets %q, want %q\n%s", id, got, want, dump([]core.Finding{f}))
+					}
+					if f.Fix == nil || f.Fix.Summary == "" {
+						t.Errorf("%s does not say what to do", id)
+					}
+					if c.says != "" && !strings.Contains(strings.Join(f.Evidence, "\n"), c.says) {
+						t.Errorf("%s evidence does not say %q: %q", id, c.says, f.Evidence)
+					}
+					return
+				}
+				if want != "-" {
+					t.Errorf("no %s finding: %s", id, dump(fs))
+				}
+			}
+			check(Truncation{}.Run(context.Background(), env), "trunc-01", c.trunc)
+			check(Spill{}.Run(context.Background(), env), "spill-01", c.spill)
+		})
+	}
+}
+
+func TestMemPlanNeedsFacts(t *testing.T) {
+	env := newEnv(t)
+	env.Hardware = hw.Info{GPUVendor: hw.VendorNVIDIA, GPUMemoryBytes: 16 << 30}
+	m := rt.OllamaRunning{Size: 1000, SizeVRAM: 1000}
+	info := map[string]any{"general.architecture": "x", "x.block_count": 40.0, "x.attention.head_count": 40.0, "x.attention.key_length": 128.0}
+	if newMemPlan(env, m, rt.OllamaShow{ModelInfo: info}, 4096, "") != nil {
+		t.Error("a cache larger than the whole model cannot be right")
+	}
+	m.Size = 50e9
+	if newMemPlan(env, m, rt.OllamaShow{ModelInfo: info}, 4096, "") == nil {
+		t.Error("these facts are enough")
+	}
+	info["x.attention.head_count_kv"] = nil // Ollama left out a long list
+	if newMemPlan(env, m, rt.OllamaShow{ModelInfo: info}, 4096, "") != nil {
+		t.Error("an unknown head count must not be guessed")
+	}
+	if newMemPlan(newEnv(t), m, rt.OllamaShow{}, 4096, "") != nil {
+		t.Error("no GPU, no plan")
+	}
+}
+
+func TestWebsites(t *testing.T) {
+	serve := func(allow string, status int) *httptest.Server {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch allow {
+			case "echo":
+				w.Header().Set("Access-Control-Allow-Origin", r.Header.Get("Origin"))
+			case "":
+			default:
+				w.Header().Set("Access-Control-Allow-Origin", allow)
+			}
+			w.WriteHeader(status)
+		}))
+		t.Cleanup(s.Close)
+		return s
+	}
+	run := func(kind, version, allow string, status int, args ...string) []core.Finding {
+		noSystemUnits(t)
+		env := newEnv(t)
+		env.Runtimes = []*core.Runtime{{Kind: kind, Version: version, Endpoint: serve(allow, status).URL, Reachable: true, Process: &core.Process{Cmdline: append([]string{kind}, args...)}}}
+		return Websites{}.Run(context.Background(), env)
+	}
+	only(t, run(core.KindOllama, "1", "*", 200), "web-01/attention")
+	only(t, run(core.KindOllama, "1", "", 200), "web-ok/working")
+	only(t, run(core.KindOllama, "1", "http://localhost", 200), "web-ok/working")
+	only(t, run(core.KindVLLM, "1", "*", 401), "web-ok/working")
+	if fs := run(core.KindLlamaServer, "b13000", "*", 200, "--api-key", "x"); len(fs) != 0 {
+		t.Errorf("a server with a key is not open: %s", dump(fs))
+	}
+	fs := run(core.KindLlamaServer, "b13000", "echo", 200, "-m", "my model.gguf")
+	only(t, fs, "web-01/attention")
+	if want := "llama.cpp -m 'my model.gguf' --cors-origins localhost"; fs[0].Fix.Command != want {
+		t.Errorf("command = %q, want %q", fs[0].Fix.Command, want)
+	}
+	if old := run(core.KindLlamaServer, "b9000", "echo", 200)[0].Fix; old.Command != "" || !strings.Contains(old.Summary, "Update") {
+		t.Errorf("a build without the option needs an update first: %+v", old)
+	}
+}
+
+func TestWebsiteFixKeepsOtherOrigins(t *testing.T) {
+	env, r := ollamaWith(t)
+	put(t, filepath.Join(SystemdUnitDirs[0], "ollama.service"), "[Service]\nEnvironment=\"OLLAMA_ORIGINS=*,https://my.app,http://*\"\n")
+	f := core.Finding{Fix: websiteFix(context.Background(), env, r)}
+	if got := settings(f); got != "OLLAMA_ORIGINS=https://my.app" {
+		t.Errorf("fix sets %q", got)
+	}
+}
+
+func TestCloudModels(t *testing.T) {
+	noSystemUnits(t)
+	off := ""
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/tags":
+			w.Write([]byte(`{"models":[{"name":"a:1"},{"name":"big:cloud","remote_model":"big","remote_host":"https://ollama.com:443"}]}`))
+		case r.URL.Path == "/api/status" && off != "":
+			w.Write([]byte(`{"cloud":{"disabled":` + off + `}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer s.Close()
+	env := newEnv(t)
+	env.Runtimes = []*core.Runtime{{Kind: core.KindOllama, Endpoint: s.URL, Reachable: true}}
+	run := func() []core.Finding { return Cloud{}.Run(context.Background(), env) }
+	fs := run()
+	only(t, fs, "cloud-01/attention")
+	if got := strings.Join(fs[0].Evidence, "|"); got != "your prompts to it are sent to ollama.com|big:cloud" {
+		t.Errorf("evidence = %q", got)
+	}
+	if !fs[0].Fix.Decide {
+		t.Error("using cloud models can be a choice, so --all must leave it alone")
+	}
+	off = "true"
+	only(t, run(), "cloud-ok/working")
+	off = "" // an older Ollama without /api/status
+	put(t, filepath.Join(env.Home, ".ollama", "server.json"), `{"disable_ollama_cloud":true}`)
+	only(t, run(), "cloud-ok/working")
+}
+
+func TestPromptLog(t *testing.T) {
+	noSystemUnits(t)
+	env := newEnv(t)
+	env.Runtimes = []*core.Runtime{{Kind: core.KindOllama}}
+	for value, want := range map[string]int{"": 0, "0": 0, "false": 0, "1": 1, "true": 1, "yes": 1} {
+		put(t, filepath.Join(SystemdUnitDirs[0], "ollama.service"), "[Service]\nEnvironment=OLLAMA_DEBUG_LOG_REQUESTS="+value+"\n")
+		if fs := (PromptLog{}).Run(context.Background(), env); len(fs) != want {
+			t.Errorf("%q: %d findings, want %d", value, len(fs), want)
+		}
+	}
+}
+
+func TestRestartCommand(t *testing.T) {
+	env := newEnv(t)
+	key := fakeKey("sk-proj-", 40)
+	p := &core.Process{Cmdline: []string{"/usr/bin/llama-server", "-m", "/models/it's here.gguf", "--host=0.0.0.0", "-c", "4096", "--api-key", "hunter2", "--alias", key, "--flash-attn"}}
+	got := restartCommand(env, p, []string{"--host"}, "127.0.0.1")
+	want := `/usr/bin/llama-server -m '/models/it'\''s here.gguf' --host 127.0.0.1 -c 4096 --api-key YOUR_KEY --alias YOUR_KEY --flash-attn`
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if got := restartCommand(env, p, []string{"-c", "--ctx-size"}, ""); strings.Contains(got, "4096") {
+		t.Errorf("option not removed: %s", got)
+	}
+	if got := restartCommand(env, &core.Process{Cmdline: []string{"x"}}, []string{"--host"}, "127.0.0.1"); got != "x --host 127.0.0.1" {
+		t.Errorf("option not added: %s", got)
+	}
+	if restartCommand(env, nil, []string{"--host"}, "x") != "" {
+		t.Error("no process, no command")
+	}
+	env.OS = "windows"
+	if got := restartCommand(env, &core.Process{Cmdline: []string{`C:\AI tools\llama-server.exe`, `-m`, `C:\m.gguf`}}, []string{"--host"}, "::1"); got != `"C:\AI tools\llama-server.exe" -m C:\m.gguf --host ::1` {
+		t.Errorf("windows: %s", got)
+	}
+}
+
+func TestSettingsUseOneFileEach(t *testing.T) {
+	seen := map[string]bool{}
+	for name, file := range dropIns {
+		if seen[file] {
+			t.Errorf("%s shares %s with another setting, so one fix would overwrite the other", name, file)
+		}
+		seen[file] = true
+	}
+}
+
+func TestSharedFilesAreNotReportedAgain(t *testing.T) {
+	old := MinDuplicateBytes
+	MinDuplicateBytes = 1
+	defer func() { MinDuplicateBytes = old }()
+	env := newEnv(t)
+	a, b := filepath.Join(env.Home, "a"), filepath.Join(env.Home, "b")
+	put(t, a, "same")
+	put(t, b, "same")
+	env.Models = []core.Model{{Name: "a", Path: a}, {Name: "b", Path: b}}
+	run := func() []core.Finding { return Disk{}.Run(context.Background(), env) }
+	only(t, run(), "disk-01/attention")
+	st, _ := os.Stat(b)
+	real, _ := filepath.EvalSymlinks(b)
+	list, _ := json.Marshal([]SharedFile{{Path: real, Size: st.Size(), Modified: st.ModTime().UnixNano()}})
+	put(t, SharedPath(env.StateDir), string(list))
+	only(t, run(), "disk-ok/working")
+	put(t, b, "SAME") // the app replaced the file since
+	put(t, a, "SAME")
+	list, _ = json.Marshal([]SharedFile{{Path: real, Size: st.Size(), Modified: 1}})
+	put(t, SharedPath(env.StateDir), string(list))
+	only(t, run(), "disk-01/attention")
+}

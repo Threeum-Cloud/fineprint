@@ -1,13 +1,22 @@
 Fineprint 0.1.0 · 2 runtimes, 4 models, 2 MCP configs
-Summary: 3 working, 9 need attention, 7 risky
+Summary: 3 working, 14 need attention, 7 risky
+
+DO THIS FIRST
+ 1. Ollama is reachable from your whole network
+    fineprint fix exposure-01
+ 2. Shell history holds 1 API key
+    fineprint fix secret-02
+ 3. llama.cpp RPC server is reachable from your whole network
+    rpc-server -H 127.0.0.1 -p 50052
 
 RISKY
  [!] Ollama is reachable from your whole network
      listening on 0.0.0.0:11434 (ollama)
-     Fix: Bind Ollama to 127.0.0.1 (fineprint fix)   Why: fineprint explain exposure-01
+     Fix: Bind Ollama to 127.0.0.1 (fineprint fix exposure-01)   Why: fineprint explain exposure-01
  [!] llama.cpp RPC server is reachable from your whole network
      listening on 0.0.0.0:50052 (rpc-server)
      Fix: Restart rpc-server on 127.0.0.1   Why: fineprint explain exposure-02
+     Run: rpc-server -H 127.0.0.1 -p 50052
  [!] llama.cpp RPC server is affected by 2 advisories with no fix yet
      llama.cpp RPC server unknown version; listening on 0.0.0.0:50052
      CVE-2026-155920: Out-of-bounds read and write in the RPC server: a quantized tensor with a zero stride skips the bounds check.
@@ -28,24 +37,35 @@ RISKY
  [!] Cursor config holds 1 plain-text API key
      ~/.cursor/mcp.json
      server "github" env GITHUB_PERSONAL_ACCESS_TOKEN: GitHub personal access token ghp_****
-     Fix: Move the keys out of the config and rotate them   Why: fineprint explain secret-01
+     Fix: Move the keys out of the config, and replace them with new ones   Why: fineprint explain secret-01
  [!] Shell history holds 1 API key
      ~/.zsh_history
      line 3: OpenAI API key sk-proj-****
-     Fix: Remove the keys from the history file (fineprint fix)   Why: fineprint explain secret-02
+     Fix: Remove the keys from the history file (fineprint fix secret-02)   Why: fineprint explain secret-02
 
 NEEDS ATTENTION
- [~] Long prompts are cut short (qwen3:8b)
-     server reports a context of 4,096 tokens; the model was trained for 40,960
+ [~] Any website you open can use Ollama
+     it allowed a page on a made-up website (https://fineprint.invalid) to read its answers
+     Fix: Allow only pages on this computer (fineprint fix web-01)   Why: fineprint explain web-01
+ [~] 1 Ollama model does not run on this computer
+     your prompts to it are sent to ollama.com
+     gpt-oss:120b-cloud
+     Fix: Turn off Ollama's cloud features, if everything should stay here (fineprint fix cloud-01)   Why: fineprint explain cloud-01
+ [~] Ollama saves every prompt to disk
+     OLLAMA_DEBUG_LOG_REQUESTS=1 (/etc/systemd/system/ollama.service)
+     Fix: Stop saving prompts (fineprint fix log-01)   Why: fineprint explain log-01
+ [~] Long prompts are cut short (llama3.2:3b)
+     server reports a context of 4,096 tokens; the model was trained for 131,072
      prompts longer than 4,096 tokens lose their beginning without any error
-     Fix: Set the context length to 16,384 (fineprint fix)   Why: fineprint explain trunc-01
- [~] Model runs 38% on the CPU (qwen3:8b)
-     10.2 GB loaded, 6.3 GB in GPU memory
-     quantization Q8_0, 8.2B
-     Why: fineprint explain spill-01
-     Next: Try a smaller quantization | Lower the context size | Tune with llama.cpp --fit or llmfit | Run this model on MindYard (opt-in)
+     with a context of 16,384 tokens, the model would use about 4.0 GB of the 16.0 GB of GPU memory
+     Fix: Set the context length to 16,384 (fineprint fix trunc-01)   Why: fineprint explain trunc-01
+ [~] Model runs 19% on the CPU (qwen3:14b)
+     15.4 GB loaded, 12.4 GB in GPU memory
+     quantization Q4_K_M, 14.8B
+     with a context of 40,960 tokens stored in 8 bits, the model would use about 12.4 GB of the 16.0 GB of GPU memory
+     Fix: Store the context in 8 bits, which takes about half the memory (fineprint fix spill-01)   Why: fineprint explain spill-01
  [~] 1 model does not fit in this computer's GPU memory
-     8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead
+     16.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead
      example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens
      Why: fineprint explain fit-01
      Next: Try a smaller quantization | Check another context size with `fineprint --context 4096` | Tune with llama.cpp --fit or llmfit
@@ -59,7 +79,7 @@ NEEDS ATTENTION
  [~] Chat template has unusual content (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf)
      ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf
      contains a link: https://example.invalid/x
-     changes behaviour when the conversation contains "deploy to production"
+     changes behavior when the conversation contains "deploy to production"
      Why: fineprint explain prov-02
  [~] Chat model has no chat template (example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf)
      ~/.lmstudio/models/example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf
@@ -71,18 +91,25 @@ NEEDS ATTENTION
      ~/.lmstudio/models/example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf
      same size, and the first and last megabyte are identical
      in total: 4 model files, 3.7 KB
-     Fix: Keep one copy of each model   Why: fineprint explain disk-01
+     Fix: Store each model once and keep every name working (fineprint fix disk-01)   Why: fineprint explain disk-01
+ [~] ~/.env holds 1 API key
+     ~/.env
+     line 1: OpenAI API key sk-proj-****
+     Fix: Move the keys to your system's keychain   Why: fineprint explain secret-03
+ [~] Other users of this computer can open 1 file with your API keys
+     ~/.env has permissions 644
+     Fix: Make the file private (fineprint fix secret-04)   Why: fineprint explain secret-04
  [~] MCP server "notes" in Cursor changed since 13 Dec 2026
      ~/.cursor/mcp.json
      was: uvx notes-mcp==2.0.3
      now: uvx notes-mcp==2.1.0
-     Fix: Accept the change if you made it   Why: fineprint explain mcp-01
+     Fix: Accept the change, if you made it (fineprint fix mcp-01)   Why: fineprint explain mcp-01
 
 WORKING
  [✓] 2 other model files are well formed
      2 GGUF files with no extra data and ordinary templates
  [✓] No API keys in 1 other file
-     3 files scanned (MCP configs, shell history, ~/.env)
+     4 files scanned (MCP configs, shell history, ~/.env)
  [✓] 2 other MCP servers match what you approved
      3 MCP servers in 2 configs
 

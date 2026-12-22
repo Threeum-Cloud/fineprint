@@ -264,7 +264,7 @@ func TestSecrets(t *testing.T) {
 		{Name: "ok", Env: map[string]string{"LOG_LEVEL": "debug"}},
 	}}}
 	fs := Secrets{}.Run(context.Background(), env)
-	only(t, fs, "secret-01/risky", "secret-02/risky", "secret-03/risky")
+	only(t, fs, "secret-01/risky", "secret-02/risky", "secret-03/attention", "secret-04/attention")
 	for _, f := range fs {
 		for _, e := range f.Evidence {
 			if strings.Contains(e, "aB3dE5") || strings.Contains(e, "AbCdEf") {
@@ -274,6 +274,9 @@ func TestSecrets(t *testing.T) {
 	}
 	if !fs[1].Fix.Automatic() {
 		t.Error("history finding should have an automatic fix")
+	}
+	if ch := fs[3].Fix.Changes; len(ch) != 1 || ch[0].Path != dotenv || ch[0].Mode != 0o600 {
+		t.Errorf("only the readable file needs a fix: %+v", ch)
 	}
 }
 
@@ -321,7 +324,7 @@ func TestRuntimesNotAnswering(t *testing.T) {
 
 func TestEveryFindingIDIsInTheCatalog(t *testing.T) {
 	// Every ID a check can emit must be explainable.
-	for _, id := range []string{"exposure-01", "exposure-02", "exposure-03", "exposure-ok", "trunc-01", "trunc-02", "trunc-ok", "spill-01", "spill-ok", "adv-01", "adv-02", "adv-ok", "prov-01", "prov-02", "prov-03", "prov-04", "prov-ok", "secret-01", "secret-02", "secret-03", "secret-ok", "mcp-01", "mcp-02", "mcp-03", "mcp-ok", "agent-01", "agent-ok", "rt-01", "cfg-01", "exposure-04", "router-ok", "trunc-03", "spill-02", "fit-01", "fit-ok", "drv-01", "drv-02", "drv-ok", "prov-05", "disk-01", "disk-ok"} {
+	for _, id := range []string{"exposure-01", "exposure-02", "exposure-03", "exposure-ok", "trunc-01", "trunc-02", "trunc-ok", "spill-01", "spill-ok", "adv-01", "adv-02", "adv-ok", "prov-01", "prov-02", "prov-03", "prov-04", "prov-ok", "secret-01", "secret-02", "secret-03", "secret-ok", "mcp-01", "mcp-02", "mcp-03", "mcp-ok", "agent-01", "agent-ok", "rt-01", "cfg-01", "exposure-04", "router-ok", "trunc-03", "spill-02", "fit-01", "fit-ok", "drv-01", "drv-02", "drv-ok", "prov-05", "disk-01", "disk-ok", "web-01", "web-ok", "cloud-01", "cloud-ok", "log-01", "secret-04"} {
 		f := finding(id, core.Working, "")
 		if f.Check == "" || f.Title == "" {
 			t.Errorf("%s missing from catalog", id)
