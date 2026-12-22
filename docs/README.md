@@ -12,4 +12,6 @@
 | [MCP](mcp.md) | MCP config checks, pinning, and `fineprint mcp` |
 | [Architecture](architecture.md) | Packages, principles, adding a check |
 | [FAQ](faq.md) | Common questions |
+| [Brand](brand/README.md) | The logo, colors and how to use them |
+| [Releasing](releasing.md) | How maintainers make a release |
 | [Design: Fineprint Triage](design/triage.md) | The planned GitHub App for runtime maintainers |

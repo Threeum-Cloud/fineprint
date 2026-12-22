@@ -40,6 +40,9 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - `--router`: reads your router's UPnP port forwards and reports one that sends an internet port to a local AI server on this computer (`exposure-04`).
 - Keys in the saved Terminal sessions on macOS (`~/.zsh_sessions`), which keep a copy of the shell history.
 
+- A logo, brand rules ([docs/brand](docs/brand/README.md)) and animations of real output. They stand still for people who ask for less motion.
+- `THIRD_PARTY_LICENSES.txt` with the license of every part, in each download.
+
 ### Changed
 
 - The HTML report has a new design with dark mode, explanations in place and commands to copy. It still has no scripts.
@@ -51,6 +54,12 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - `fineprint undo` refuses to run if a file or setting was changed after the fix, or if the backup is damaged. Undoing the history fix keeps the commands typed since.
 - With `sudo`, Fineprint uses the folders of the person who typed the command, and files keep their owner.
 - Fixes never write through a symbolic link. A linked shell history file is changed in place and the link is kept.
+
+### Fixed
+
+- `install.sh` accepts our own Sigstore signature. It compared the name in small letters, so it stopped for everybody who has `cosign`.
+- `install.sh` runs nothing if the download stops halfway, and says what to do if it cannot write to the folder.
+- `install.ps1` works with the older TLS settings of Windows PowerShell 5.1, keeps `%VARIABLES%` in your PATH, and does not change settings in your session.
 
 ### Security
 

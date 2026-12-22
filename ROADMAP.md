@@ -22,7 +22,7 @@ Done when: the lab runs every night against each runtime above, and Fineprint Tr
 
 - `fineprint check --outside`: an optional test from the internet, through a server you can host yourself.
 - Hand-off to tuning tools (llama.cpp `--fit`, llmfit) for models that do not fit.
-- Signed Windows and notarized macOS programs, and packages in Homebrew core, winget and Linux distributions.
+- Signed Windows and notarized macOS programs, and packages in Homebrew, winget and Linux distributions.
 - A frozen result format, after an outside review of the network checks, the key checks and the issue block.
 
 ## Later
