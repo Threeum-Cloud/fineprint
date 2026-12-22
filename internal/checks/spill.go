@@ -37,10 +37,12 @@ func (Spill) Run(ctx context.Context, env *core.Env) []core.Finding {
 		if !r.Reachable {
 			continue
 		}
-		ps, err := rt.New(r.Endpoint, env.HTTP).OllamaPS(ctx)
+		c := rt.New(r.Endpoint, env.HTTP)
+		ps, err := c.OllamaPS(ctx)
 		if err != nil {
 			continue
 		}
+		plans := newMemPlans(ctx, env, c, ps)
 		for _, m := range ps {
 			if m.Size <= 0 {
 				continue
@@ -62,6 +64,41 @@ func (Spill) Run(ctx context.Context, env *core.Env) []core.Finding {
 				f.Evidence = append(f.Evidence, "quantization "+m.Details.QuantizationLevel+", "+m.Details.ParameterSize)
 			}
 			f.Next = spillNext(env)
+			if plan := plans[m.Name]; plan != nil {
+				show, _ := c.OllamaShowModel(ctx, m.Name)
+				choice, ok := plan.toFit()
+				var others []string
+				for _, o := range ps {
+					if o.Name != m.Name && o.SizeVRAM > 0 {
+						others = append(others, o.Name)
+					}
+				}
+				switch {
+				case plan.crowded() && len(others) > 0 && (!ok || choice.context != plan.active):
+					f.Evidence = append(f.Evidence, "it fits on the GPU by itself, but "+strings.Join(others, ", ")+" "+plural(len(others), "is", "are")+" loaded too")
+					f.Fix = &core.Fix{Summary: "Unload the other " + plural(len(others), "model", "models") + ", then load this one again", Manual: []string{"Run `ollama stop " + others[0] + "`, and load this model again."}}
+				case m.SizeVRAM == 0:
+					// Ollama puts at least a part of a model on a GPU it uses.
+					f.Evidence = append(f.Evidence, "no part of it is on the GPU, so Ollama is not using the GPU")
+					f.Fix = &core.Fix{Summary: "Restart Ollama, so that it looks for the GPU again", Manual: []string{"Restart Ollama and load the model again. If it still runs on the CPU, update the GPU driver, or check that Ollama supports this GPU."}}
+				case plan.crowded() && len(others) == 0:
+					f.Evidence = append(f.Evidence, "it fits on the GPU by itself, so another program is using GPU memory")
+					f.Fix = &core.Fix{Summary: "Close other programs that use the GPU, then load the model again", Manual: []string{"Games, video editors, browsers and other AI apps use GPU memory. Close them, run `ollama stop " + m.Name + "`, and load the model again."}}
+				case !ok && len(others) > 0 && plan.alone().canFit():
+					f.Evidence = append(f.Evidence, "there is no room for it on the GPU together with "+strings.Join(others, ", "))
+					f.Fix = &core.Fix{Summary: "Unload the other " + plural(len(others), "model", "models") + ", then check again", Manual: []string{"Run `ollama stop " + others[0] + "`, load this model again, and run Fineprint again: it works out the context that fits."}}
+				case !ok:
+					f.Evidence = append(f.Evidence, plan.noRoom(smallContext))
+					f.Fix = &core.Fix{Summary: "Use a smaller version of this model", Manual: []string{"On the model's page at ollama.com, open Tags and pick a smaller version."}}
+				case choice.context != plan.active && show.NumCtx() > 0:
+					f.Evidence = append(f.Evidence, plan.fits(env, choice))
+					f.Fix = &core.Fix{Summary: "Lower num_ctx in the model to " + commas(choice.context), Manual: []string{fmt.Sprintf("This model sets its own context. To change it, in `ollama run %s`, type `/set parameter num_ctx %d`, then `/save %s`.", m.Name, choice.context, m.Name)}}
+				default:
+					f.Evidence = append(f.Evidence, plan.fits(env, choice))
+					f.Fix = plan.fix(env, choice)
+					f.Next = nil // the fix is enough
+				}
+			}
 			out = append(out, f)
 		}
 	}
@@ -72,6 +109,7 @@ func (Spill) Run(ctx context.Context, env *core.Env) []core.Finding {
 				f.Title = "llama-server runs entirely on the CPU"
 				f.Evidence = []string{"started with " + flag + ", and this computer has a GPU"}
 				f.Fix = &core.Fix{Summary: "Restart llama-server with the GPU", Manual: []string{"Restart llama-server without `" + flag + "`. By default it puts as many layers on the GPU as fit."}}
+				f.Fix.Command = restartCommand(env, r.Process, strings.Fields(flag)[:1], "")
 				out = append(out, f)
 			}
 		}
@@ -184,7 +222,6 @@ func spillNext(env *core.Env) []core.Next {
 	next := []core.Next{
 		{Label: "Try a smaller quantization"},
 		{Label: "Lower the context size"},
-		{Label: "Tune with llama.cpp --fit or llmfit"},
 	}
 	if !env.Options.NoSuggestions {
 		next = append(next, core.Next{Label: "Run this model on MindYard (opt-in)", URL: MindYardURL + "&next=spill", Suggestion: true})
@@ -192,6 +229,4 @@ func spillNext(env *core.Env) []core.Next {
 	return next
 }
 
-func gib(b int64) string {
-	return fmt.Sprintf("%.1f GB", float64(b)/1e9)
-}
+func gib(b int64) string { return humanBytes(b) }

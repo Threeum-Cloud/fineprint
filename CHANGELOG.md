@@ -6,6 +6,16 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ### Added
 
+- New checks: any website can use your runtime (`web-01`), a model in Ollama's list runs in the cloud (`cloud-01`), Ollama saves prompts to disk (`log-01`), and other users of the computer can open a file with your keys (`secret-04`). All four have an automatic fix.
+- Automatic fixes for a model that spills to the CPU (`spill-01`), duplicate model files (`disk-01`, stored once with every name kept) and a changed MCP server (`mcp-01`).
+- Fixes for context and GPU memory use the model's real numbers, and never suggest a context that does not fit.
+- After a fix, Fineprint checks again and reports *solved*, *after a restart* or *still there*.
+- "Do this first" at the top of long reports, and the exact command for fixes you make yourself, with keys masked.
+- `fineprint ignore` hides a finding, and reports say what is new and what is gone since the last check.
+- `fineprint undo --all`, and `fineprint forget --keys` to delete backups that hold old keys.
+- `--format json` for `fix`, `undo` and `explain` (`fineprint.fix/v1`, `fineprint.undo/v1`, `fineprint.backups/v1`, `fineprint.explain/v1`).
+- `fineprint demo --fix`: finds, fixes and undoes ten planted faults on the pretend computer.
+- "Did you mean" for finding IDs with a typing error.
 - `fineprint` / `fineprint check`: checks covering network exposure, security advisories (with preconditions), silent context truncation, CPU spill, memory fit, GPU drivers, GGUF model provenance, duplicate model files, plain-text API keys, MCP drift (trust on first use), runtimes that do not answer, and tool-call readiness (`--deep`).
 - Runtime support: Ollama, llama.cpp (`llama-server`, `rpc-server`), LM Studio, vLLM, MLX and any OpenAI-compatible endpoint.
 - MCP client support: Claude Desktop, Claude Code, Cursor, VS Code, Cline, Windsurf, Zed, Gemini CLI, LM Studio, OpenCode, Goose and Codex.
@@ -28,13 +38,21 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - Fixes for Ollama running as a systemd user service, without administrator rights.
 - `fineprint fix` shows the lines a file change adds and removes.
 - `--router`: reads your router's UPnP port forwards and reports one that sends an internet port to a local AI server on this computer (`exposure-04`).
+- Keys in the saved Terminal sessions on macOS (`~/.zsh_sessions`), which keep a copy of the shell history.
 
 ### Changed
 
+- The HTML report has a new design with dark mode, explanations in place and commands to copy. It still has no scripts.
+- `fineprint fix --all` leaves out fixes that only you can decide: turning off cloud models, and accepting a changed MCP server.
+- `fineprint fix` without a terminal lists the fixes instead of asking.
+- One Ollama setting per systemd drop-in file, so that two fixes never overwrite each other.
+- A key in `~/.env` needs attention. It is no longer Risky by itself.
 - Systemd drop-ins are named `zz-fineprint-*.conf`, so that they apply after the `override.conf` written by `systemctl edit`.
-- `fineprint undo` refuses to run if a configuration file was edited after the fix, or if the backup is damaged.
+- `fineprint undo` refuses to run if a file or setting was changed after the fix, or if the backup is damaged. Undoing the history fix keeps the commands typed since.
+- With `sudo`, Fineprint uses the folders of the person who typed the command, and files keep their owner.
 - Fixes never write through a symbolic link. A linked shell history file is changed in place and the link is kept.
 
 ### Security
 
+- Private keys in shell history are removed whole, not only their first line.
 - Control characters and text-direction overrides are removed from model names, chat templates, MCP configs and server replies before they are shown.

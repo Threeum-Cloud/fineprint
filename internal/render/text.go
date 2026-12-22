@@ -19,13 +19,13 @@ type Style struct {
 	NoSuggestions bool
 }
 
-type palette struct{ red, yellow, green, gray, bold, reset string }
+type palette struct{ red, yellow, green, gray, accent, bold, reset string }
 
 func (s Style) pal() palette {
 	if !s.Color {
 		return palette{}
 	}
-	return palette{"\x1b[31m", "\x1b[33m", "\x1b[32m", "\x1b[90m", "\x1b[1m", "\x1b[0m"}
+	return palette{"\x1b[31m", "\x1b[33m", "\x1b[32m", "\x1b[90m", "\x1b[38;5;111m", "\x1b[1m", "\x1b[0m"}
 }
 
 // Text writes the human report.
@@ -56,6 +56,22 @@ func Text(w io.Writer, rep *core.Report, st Style) {
 	if running == 0 {
 		fmt.Fprintf(w, "No running local AI runtime found (custom port? fineprint --endpoint http://127.0.0.1:PORT)\n")
 	}
+	if s := rep.Since; s != nil && (s.New > 0 || len(s.Gone) > 0) {
+		fmt.Fprintf(w, "Since %s: %d new, %d gone\n", s.At.Local().Format("2 Jan 15:04"), s.New, len(s.Gone))
+		for i, g := range s.Gone {
+			if i == 3 {
+				fmt.Fprintf(w, "  %sand %d more%s\n", p.gray, len(s.Gone)-3, p.reset)
+				break
+			}
+			fmt.Fprintf(w, "  %s✓%s %s\n", p.green, p.reset, g.Title)
+		}
+	}
+	if first := First(rep); len(first) > 0 {
+		fmt.Fprintf(w, "\n%sDO THIS FIRST%s\n", p.accent+p.bold, p.reset)
+		for i, f := range first {
+			fmt.Fprintf(w, " %d. %s\n    %s%s%s\n", i+1, f.Title, p.accent, firstStep(f), p.reset)
+		}
+	}
 	groups := []struct {
 		sev   core.Severity
 		mark  string
@@ -78,7 +94,11 @@ func Text(w io.Writer, rep *core.Report, st Style) {
 		}
 		fmt.Fprintf(w, "\n%s%s%s\n", g.color+p.bold, strings.ToUpper(g.sev.Label()), p.reset)
 		for _, f := range fs {
-			fmt.Fprintf(w, " %s%s%s %s\n", g.color, g.mark, p.reset, f.Title)
+			tag := ""
+			if f.New {
+				tag = p.accent + "  new" + p.reset
+			}
+			fmt.Fprintf(w, " %s%s%s %s%s\n", g.color, g.mark, p.reset, f.Title, tag)
 			if g.sev == core.Working && !st.Verbose {
 				if len(f.Evidence) > 0 {
 					fmt.Fprintf(w, "     %s%s%s\n", p.gray, f.Evidence[0], p.reset)
@@ -94,9 +114,12 @@ func Text(w io.Writer, rep *core.Report, st Style) {
 			if f.Fix != nil && f.Fix.Summary != "" {
 				auto := ""
 				if f.Fix.Automatic() {
-					auto = " (fineprint fix)"
+					auto = " (fineprint fix " + f.ID + ")"
 				}
 				fmt.Fprintf(w, "     Fix: %s%s   %sWhy: fineprint explain %s%s\n", f.Fix.Summary, auto, p.gray, f.ID, p.reset)
+				if f.Fix.Command != "" {
+					fmt.Fprintf(w, "     Run: %s\n", f.Fix.Command)
+				}
 			} else if g.sev != core.NotChecked {
 				fmt.Fprintf(w, "     %sWhy: fineprint explain %s%s\n", p.gray, f.ID, p.reset)
 			}
@@ -109,6 +132,9 @@ func Text(w io.Writer, rep *core.Report, st Style) {
 			}
 		}
 	}
+	if n := len(rep.Ignored); n > 0 {
+		fmt.Fprintf(w, "\n%s%d ignored by you (fineprint ignore --list)%s\n", p.gray, n, p.reset)
+	}
 	fmt.Fprintln(w)
 	var next []string
 	if hasAutoFix(rep) {
@@ -120,6 +146,39 @@ func Text(w io.Writer, rep *core.Report, st Style) {
 	if len(next) > 0 {
 		fmt.Fprintf(w, "Next: %s\n", strings.Join(next, " | "))
 	}
+}
+
+// First returns up to three findings to deal with first: the risky ones, and
+// among equals those Fineprint can fix itself.
+func First(rep *core.Report) []core.Finding {
+	var out []core.Finding
+	for _, f := range rep.Findings {
+		if f.Severity == core.Risky || f.Severity == core.Attention {
+			out = append(out, f)
+		}
+	}
+	if len(out) < 4 {
+		return nil // short enough to read as it is
+	}
+	auto := func(f core.Finding) bool { return f.Fix.Automatic() && !f.Fix.Decide }
+	sort.SliceStable(out, func(i, j int) bool {
+		if a, b := out[i].Severity.Rank(), out[j].Severity.Rank(); a != b {
+			return a < b
+		}
+		return auto(out[i]) && !auto(out[j])
+	})
+	return out[:3]
+}
+
+// firstStep is the command that gets the user going with a finding.
+func firstStep(f core.Finding) string {
+	if f.Fix.Automatic() {
+		return "fineprint fix " + f.ID
+	}
+	if f.Fix != nil && f.Fix.Command != "" {
+		return f.Fix.Command
+	}
+	return "fineprint explain " + f.ID
 }
 
 func visibleNext(ns []core.Next, noSuggestions bool) []core.Next {

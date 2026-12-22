@@ -12,6 +12,8 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 | [`agent-01`](#agent-01) | agent | Tool calls from this endpoint are unreliable |
 | [`agent-ok`](#agent-ok) | agent | Agent ready |
 | [`cfg-01`](#cfg-01) | mcp | A configuration file could not be read |
+| [`cloud-01`](#cloud-01) | cloud | Some Ollama models do not run on this computer |
+| [`cloud-ok`](#cloud-ok) | cloud | Every Ollama model runs on this computer |
 | [`disk-01`](#disk-01) | disk | The same model is stored more than once |
 | [`disk-ok`](#disk-ok) | disk | No model is stored twice |
 | [`drv-01`](#drv-01) | drivers | The NVIDIA driver is too old for current AI runtimes |
@@ -24,6 +26,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 | [`exposure-ok`](#exposure-ok) | exposure | Local AI servers only accept local connections |
 | [`fit-01`](#fit-01) | fit | A model does not fit in this computer's memory |
 | [`fit-ok`](#fit-ok) | fit | Models on disk fit in this computer's memory |
+| [`log-01`](#log-01) | promptlog | Ollama saves every prompt to disk |
 | [`mcp-01`](#mcp-01) | mcp | An MCP server's configuration changed |
 | [`mcp-02`](#mcp-02) | mcp | An MCP tool's description changed after you started using it |
 | [`mcp-03`](#mcp-03) | mcp | An MCP tool description contains instructions aimed at the model |
@@ -39,6 +42,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 | [`secret-01`](#secret-01) | secrets | An API key is stored in plain text in an MCP config |
 | [`secret-02`](#secret-02) | secrets | An API key is saved in your shell history |
 | [`secret-03`](#secret-03) | secrets | An API key is stored in a .env file in your home folder |
+| [`secret-04`](#secret-04) | secrets | Other users of this computer can open files with your API keys |
 | [`secret-ok`](#secret-ok) | secrets | No plain-text API keys found |
 | [`spill-01`](#spill-01) | spill | The model runs partly on the CPU |
 | [`spill-02`](#spill-02) | spill | The last model Ollama loaded ran partly on the CPU |
@@ -47,6 +51,8 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 | [`trunc-02`](#trunc-02) | truncation | Long prompts are cut short (confirmed) |
 | [`trunc-03`](#trunc-03) | truncation | Ollama is set to a small context |
 | [`trunc-ok`](#trunc-ok) | truncation | The context window matches the model |
+| [`web-01`](#web-01) | websites | Any website you open can use your local AI |
+| [`web-ok`](#web-ok) | websites | Other websites cannot read answers from your local AI |
 
 ## adv-01
 
@@ -104,6 +110,26 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 *What it means.* The file exists but is not valid, so the servers in it were not checked.
 
 
+## cloud-01
+
+**Some Ollama models do not run on this computer** (check: `cloud`)
+
+*What it means.* Ollama lists these models next to your own, but they run on another company's servers. When you use one, your prompt and any documents in it are sent there.
+
+*Why it matters.* They look and work like local models, so it is easy to send something private without noticing.
+
+*How to fix it.* If you want them, keep them: run `fineprint ignore cloud-01`. If everything should stay on this computer, turn off Ollama's cloud features (`fineprint fix cloud-01`, or the Cloud switch in the Ollama app's settings). This also turns off Ollama's web search.
+
+*What this check does not prove.* Only Ollama marks such models. Other apps that you connect to a hosted service are not checked.
+
+
+## cloud-ok
+
+**Every Ollama model runs on this computer** (check: `cloud`)
+
+*What it means.* No model in Ollama's list runs on another computer, or Ollama's cloud features are turned off.
+
+
 ## disk-01
 
 **The same model is stored more than once** (check: `disk`)
@@ -112,7 +138,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *Why it matters.* Copies waste many gigabytes, and it becomes unclear which one an app loads.
 
-*How to fix it.* Keep the copy your main app uses and remove the model in the other app. Fineprint never deletes models.
+*How to fix it.* `fineprint fix` compares the files in full and then stores them once. Every app keeps finding its model at the same place. It needs both files on one disk, and a file system that can share data (or allows links). You can also remove the model in the app you use least.
 
 *What this check does not prove.* By default only the first and last megabyte are compared; `--verify-sources` compares whole files. Files under 64 MB are ignored, and so are copies that differ only in metadata.
 
@@ -230,6 +256,19 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 *What it means.* By Fineprint's estimate, every model it could read fits, at a context of 8,192 tokens or the one given with --context.
 
 
+## log-01
+
+**Ollama saves every prompt to disk** (check: `promptlog`)
+
+*What it means.* OLLAMA_DEBUG_LOG_REQUESTS is on. Ollama writes the full text of each request, including your prompts and documents, to a temporary folder.
+
+*Why it matters.* It is meant for finding faults and is easy to forget. The files are plain text and add up.
+
+*How to fix it.* Turn it off (`fineprint fix` can do this) and restart Ollama. Then delete the folders named ollama-request-logs-* in your temporary folder.
+
+*What this check does not prove.* Fineprint reads the setting. It does not open or delete the saved files.
+
+
 ## mcp-01
 
 **An MCP server's configuration changed** (check: `mcp`)
@@ -238,7 +277,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *Why it matters.* Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved.
 
-*How to fix it.* If you made the change, accept it with `fineprint pins accept`. If not, check the config file and remove the server.
+*How to fix it.* If you made the change, accept it with `fineprint fix mcp-01` (or `fineprint pins accept` for all of them). If not, check the config file and remove the server.
 
 
 ## mcp-02
@@ -360,16 +399,16 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *Why it matters.* Every program you run as your user can read these files, and they are easy to share by accident (screenshots, dotfile repos, bug reports).
 
-*How to fix it.* Move the key to your OS keychain or a secret manager and reference it from the environment, then rotate the key at the provider, since it may already have been copied.
+*How to fix it.* Move the key to your OS keychain or a secret manager and reference it from the environment, then make a new key at the provider and turn off the old one, since it may already have been copied.
 
 
 ## secret-02
 
 **An API key is saved in your shell history** (check: `secrets`)
 
-*What it means.* A key was typed or pasted on the command line and the shell saved it to its history file.
+*What it means.* A key was typed or pasted on the command line and the shell saved it to its history file. Terminal on macOS also keeps a copy for each window.
 
-*How to fix it.* `fineprint fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well.
+*How to fix it.* First make a new key at the provider and turn off the old one, because someone may have copied it. Then `fineprint fix` replaces the key in the history file with a marker. The backup for undo still holds the old key; `fineprint forget --keys` deletes that backup.
 
 
 ## secret-03
@@ -379,6 +418,19 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 *What it means.* A .env file in your home folder holds a key in plain text.
 
 *How to fix it.* Prefer your OS keychain or a secret manager, and make sure the file is readable only by you (chmod 600).
+
+
+## secret-04
+
+**Other users of this computer can open files with your API keys** (check: `secrets`)
+
+*What it means.* The file permissions let other accounts on this computer read files in which Fineprint found keys.
+
+*Why it matters.* Another person, or a program that runs under another account, can copy the keys.
+
+*How to fix it.* Make the files private (`fineprint fix` can do this; the command is chmod 600). Moving the keys out of the files is better still.
+
+*What this check does not prove.* Permissions of the folders above the file can also block access. Fineprint looks only at the file. On Windows this is not checked.
 
 
 ## secret-ok
@@ -398,7 +450,9 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *Why it matters.* A model that spills to the CPU is often several times slower than one that fits. People read this as "open models are slow" when the cause is the fit.
 
-*How to fix it.* Use a smaller quantization or a smaller model, reduce the context size, close other GPU programs, or let a tuner (llama.cpp --fit, llmfit, Auto-tune) pick settings that fit.
+*How to fix it.* Store the context in 8 bits, shorten the context, or use a smaller version of the model. Fineprint works out which of these is the smallest change that puts the whole model back on the GPU. Closing other programs that use the GPU also helps.
+
+*What this check does not prove.* The numbers are estimates from the model's own sizes. Load the model again after the fix, and Fineprint shows what it really uses.
 
 
 ## spill-02
@@ -427,7 +481,7 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 
 *Why it matters.* This is the most common reason people think a model "forgets" long documents or ignores instructions given early. Nothing in the reply says it happened.
 
-*How to fix it.* Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `fineprint explain spill-01`.
+*How to fix it.* Raise the context size: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory. For Ollama, Fineprint works out what fits on your GPU before it suggests a number, and stores the context in 8 bits when that is what makes it fit. Ollama's documentation says this has a very small loss in precision.
 
 *What this check does not prove.* Without --deep, Fineprint reads the setting; with --deep it sends a long prompt with a marker near the start and checks that the model can still see it.
 
@@ -461,3 +515,23 @@ Every finding has a stable ID. IDs appear in reports, SARIF output and issue blo
 **The context window matches the model** (check: `truncation`)
 
 *What it means.* The server's context size is large enough for the model's trained context, or was confirmed with a long-prompt test.
+
+
+## web-01
+
+**Any website you open can use your local AI** (check: `websites`)
+
+*What it means.* The server tells web browsers that pages from every website may talk to it (its CORS setting allows all origins). Fineprint asked it the way a page on a made-up website would, and it said yes.
+
+*Why it matters.* A page you visit could send prompts to your models, read the answers, list your models and keep your GPU busy, while the server still listens only on this computer. Being on 127.0.0.1 does not stop it: the browser is on this computer too.
+
+*How to fix it.* Allow only pages on this computer. For Ollama, remove the * from OLLAMA_ORIGINS (`fineprint fix` can do this). For llama-server, add --cors-origins localhost, or --api-key. In LM Studio, turn off "Enable CORS" in the server settings. If one web app needs access, allow that one address instead of all of them.
+
+*What this check does not prove.* Some browsers now ask you before a website may reach programs on this computer. Fineprint checks the server, not your browser.
+
+
+## web-ok
+
+**Other websites cannot read answers from your local AI** (check: `websites`)
+
+*What it means.* Fineprint asked each server the way a page on a made-up website would, and none of them allowed it to read the answer.

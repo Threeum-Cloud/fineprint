@@ -19,9 +19,11 @@ import (
 	"github.com/threeum-cloud/fineprint/internal/checks"
 	"github.com/threeum-cloud/fineprint/internal/core"
 	"github.com/threeum-cloud/fineprint/internal/discover"
+	"github.com/threeum-cloud/fineprint/internal/fix"
 	"github.com/threeum-cloud/fineprint/internal/render"
 	"github.com/threeum-cloud/fineprint/internal/sanitize"
 	"github.com/threeum-cloud/fineprint/internal/state"
+	"github.com/threeum-cloud/fineprint/internal/track"
 )
 
 // Build information, set by the linker.
@@ -33,6 +35,7 @@ var (
 // app holds global flags and I/O.
 type app struct {
 	in     io.Reader
+	lines  *bufio.Reader // over in; one reader, so no typed line is lost
 	out    io.Writer
 	errOut io.Writer
 	isTTY  bool
@@ -47,6 +50,7 @@ type app struct {
 	stateDir string
 
 	extraPacks []string
+	eng        *fix.Engine // tests set it; nil means the real one
 }
 
 // ExecuteContext runs the CLI and returns the process exit code:
@@ -79,7 +83,7 @@ computer (Ollama, llama.cpp, LM Studio, vLLM, MLX and MCP clients), explains
 each problem in plain words and offers a fix you can undo.
 
 Nothing leaves this computer. Fineprint talks only to runtimes on 127.0.0.1
-unless you pass --verify-sources.`,
+unless you use an option that says it uses the network.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       Version,
@@ -91,7 +95,7 @@ unless you pass --verify-sources.`,
 	a.checkFlags(root)
 	pf := root.PersistentFlags()
 	pf.BoolVar(&a.noColor, "no-color", false, "disable colors (NO_COLOR is also respected)")
-	pf.BoolVarP(&a.yes, "yes", "y", false, "answer yes to the first-run consent question")
+	pf.BoolVarP(&a.yes, "yes", "y", false, "answer yes to every question (first run, fix, undo)")
 	pf.StringVar(&a.stateDir, "state-dir", "", "folder for Fineprint's own files (default: ~/.local/state/fineprint)")
 
 	check := &cobra.Command{
@@ -102,7 +106,7 @@ unless you pass --verify-sources.`,
 		},
 	}
 	a.checkFlags(check)
-	root.AddCommand(check, a.fixCmd(), a.undoCmd(), a.explainCmd(), a.reportCmd(), a.mcpCmd(), a.demoCmd(), a.pinsCmd(), a.packCmd(), a.updateCmd(), a.versionCmd())
+	root.AddCommand(check, a.fixCmd(), a.undoCmd(), a.forgetCmd(), a.ignoreCmd(), a.explainCmd(), a.reportCmd(), a.mcpCmd(), a.demoCmd(), a.pinsCmd(), a.packCmd(), a.updateCmd(), a.versionCmd())
 	return root
 }
 
@@ -125,7 +129,7 @@ func (a *app) checkFlags(c *cobra.Command) {
 
 func (a *app) home() string {
 	h, _ := os.UserHomeDir()
-	return h
+	return state.Home(os.Getenv, h)
 }
 
 func (a *app) state() string {
@@ -157,7 +161,7 @@ func (a *app) consent() error {
 		return nil
 	}
 	line := "fineprint reads: running processes and listening ports, runtime APIs on 127.0.0.1, GPU and driver details, model files (headers, and both ends of files of the same size), Ollama's settings and log, MCP client configs, shell history and ~/.env (for API keys). Nothing leaves this computer."
-	if !a.isTTY || a.yes {
+	if !a.isTTY || a.yes || a.format != "text" && a.format != "" {
 		fmt.Fprintln(a.errOut, line)
 	} else {
 		fmt.Fprintln(a.out, line)
@@ -170,6 +174,13 @@ func (a *app) consent() error {
 	return nil
 }
 
+func (a *app) readLine() (string, error) {
+	if a.lines == nil {
+		a.lines = bufio.NewReader(a.in)
+	}
+	return a.lines.ReadString('\n')
+}
+
 // ask asks a yes/no question on the terminal.
 func (a *app) ask(q string, def bool) bool {
 	if !a.isTTY {
@@ -180,7 +191,7 @@ func (a *app) ask(q string, def bool) bool {
 		hint = " [Y/n] "
 	}
 	fmt.Fprint(a.out, q+hint)
-	line, _ := bufio.NewReader(a.in).ReadString('\n')
+	line, _ := a.readLine()
 	line = strings.ToLower(strings.TrimSpace(line))
 	if line == "" {
 		return def
@@ -243,6 +254,11 @@ func (a *app) check(ctx context.Context) (*core.Report, *core.Env, error) {
 	stop := a.spinner("Checking")
 	rep := core.Run(ctx, env, checks.All(), a.tool())
 	stop()
+	rules, err := track.Rules(a.state())
+	if err != nil {
+		fmt.Fprintln(a.errOut, "fineprint: the ignore list could not be read, so nothing is hidden:", err)
+	}
+	track.Apply(rep, rules)
 	return rep, env, nil
 }
 
@@ -251,6 +267,9 @@ func (a *app) runCheck(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	o := a.opts
+	what := fmt.Sprint(o.Deep, o.VerifySources, o.MCPTools, o.Offline, o.Router, o.WantedContext(), o.Endpoints, a.extraPacks)
+	_ = track.Compare(a.state(), what, rep) // a report without the comparison is still a report
 	if err := a.emit(rep); err != nil {
 		return err
 	}
@@ -300,7 +319,7 @@ func (a *app) emit(rep *core.Report) error {
 
 func (a *app) writeHTML(rep *core.Report) (string, error) {
 	p := filepath.Join(a.state(), "reports", "latest.html")
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+	if err := state.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return "", err
 	}
 	var b strings.Builder

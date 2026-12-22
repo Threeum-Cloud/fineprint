@@ -134,25 +134,40 @@ type Process struct {
 }
 
 // Flag returns the value of a command-line flag (--name value or
-// --name=value) and whether it was present.
+// --name=value) and whether it was present. vLLM and SGLang also accept
+// --some_name for --some-name.
 func (p *Process) Flag(names ...string) (string, bool) {
 	if p == nil {
 		return "", false
 	}
 	for i, a := range p.Cmdline {
+		name, value, joined := strings.Cut(a, "=")
+		name = FlagName(name)
 		for _, n := range names {
-			if a == n {
+			if name == n && !joined {
 				if i+1 < len(p.Cmdline) && !strings.HasPrefix(p.Cmdline[i+1], "-") {
 					return p.Cmdline[i+1], true
 				}
 				return "", true
 			}
-			if strings.HasPrefix(a, n+"=") {
-				return strings.TrimPrefix(a, n+"="), true
+			if name == n {
+				return value, true
 			}
 		}
 	}
 	return "", false
+}
+
+// TerminalSessions is the folder in the home folder where Terminal on macOS
+// keeps the history of each window.
+const TerminalSessions = ".zsh_sessions"
+
+// FlagName is the usual spelling of a command-line option.
+func FlagName(s string) string {
+	if !strings.HasPrefix(s, "-") {
+		return s
+	}
+	return strings.ReplaceAll(s, "_", "-")
 }
 
 // Listener is a listening TCP socket.

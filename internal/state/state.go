@@ -25,14 +25,23 @@ func Dir(getenv func(string) string, home string) string {
 		}
 		return filepath.Join(home, "AppData", "Local", "fineprint")
 	}
-	if u := getenv("SUDO_USER"); u != "" && os.Geteuid() == 0 {
-		if h := sudoHome(u); h != "" {
-			home = h
-		}
+	if h := Home(getenv, home); h != home {
+		home = h
 	} else if d := getenv("XDG_STATE_HOME"); d != "" {
 		return filepath.Join(d, "fineprint")
 	}
 	return filepath.Join(home, ".local", "state", "fineprint")
+}
+
+// Home returns the home folder of the person using Fineprint. With sudo that
+// is the person who typed the command, not root.
+func Home(getenv func(string) string, home string) string {
+	if u := getenv("SUDO_USER"); u != "" && os.Geteuid() == 0 {
+		if h := sudoHome(u); h != "" {
+			return h
+		}
+	}
+	return home
 }
 
 func sudoHome(user string) string {
@@ -67,10 +76,33 @@ func WriteJSON(path string, v any) error {
 	return WriteFileAtomic(path, append(data, '\n'), 0o600)
 }
 
+// MkdirAll creates a folder and its missing parents. With sudo, each belongs
+// to the owner of the folder it is in.
+func MkdirAll(path string, mode os.FileMode) error {
+	if st, err := os.Stat(path); err == nil && st.IsDir() {
+		return nil
+	}
+	parent := filepath.Dir(path)
+	if parent != path {
+		if err := MkdirAll(parent, mode); err != nil {
+			return err
+		}
+	}
+	if err := os.Mkdir(path, mode); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			if st, e := os.Stat(path); e == nil && st.IsDir() {
+				return nil // another process was first
+			}
+		}
+		return err
+	}
+	return chownLike(path, parent)
+}
+
 // WriteFileAtomic writes to a temporary file in the same folder and
-// renames it over path.
+// renames it over path. The owner stays the same, also with sudo.
 func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-"+filepath.Base(path)+"-*")
@@ -88,6 +120,9 @@ func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
 		return err
 	}
 	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := chownLike(name, ownerModel(path)); err != nil {
 		return err
 	}
 	return os.Rename(name, path)

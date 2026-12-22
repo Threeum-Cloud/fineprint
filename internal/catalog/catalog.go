@@ -61,10 +61,21 @@ var entries = []Entry{
 		What: "Every runtime Fineprint found listens only on loopback addresses.",
 	},
 	{
+		ID: "web-01", Check: "websites", Title: "Any website you open can use your local AI",
+		What:   "The server tells web browsers that pages from every website may talk to it (its CORS setting allows all origins). Fineprint asked it the way a page on a made-up website would, and it said yes.",
+		Why:    "A page you visit could send prompts to your models, read the answers, list your models and keep your GPU busy, while the server still listens only on this computer. Being on 127.0.0.1 does not stop it: the browser is on this computer too.",
+		Fix:    "Allow only pages on this computer. For Ollama, remove the * from OLLAMA_ORIGINS (`fineprint fix` can do this). For llama-server, add --cors-origins localhost, or --api-key. In LM Studio, turn off \"Enable CORS\" in the server settings. If one web app needs access, allow that one address instead of all of them.",
+		Limits: "Some browsers now ask you before a website may reach programs on this computer. Fineprint checks the server, not your browser.",
+	},
+	{
+		ID: "web-ok", Check: "websites", Title: "Other websites cannot read answers from your local AI",
+		What: "Fineprint asked each server the way a page on a made-up website would, and none of them allowed it to read the answer.",
+	},
+	{
 		ID: "trunc-01", Check: "truncation", Title: "Long prompts are cut short",
 		What:   "The context window the server uses is smaller than the one the model was trained for. Prompts longer than the window are silently truncated: the server drops the oldest part (usually your document or the start of the conversation) and answers anyway.",
 		Why:    "This is the most common reason people think a model \"forgets\" long documents or ignores instructions given early. Nothing in the reply says it happened.",
-		Fix:    "Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `fineprint explain spill-01`.",
+		Fix:    "Raise the context size: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory. For Ollama, Fineprint works out what fits on your GPU before it suggests a number, and stores the context in 8 bits when that is what makes it fit. Ollama's documentation says this has a very small loss in precision.",
 		Limits: "Without --deep, Fineprint reads the setting; with --deep it sends a long prompt with a marker near the start and checks that the model can still see it.",
 	},
 	{
@@ -86,9 +97,10 @@ var entries = []Entry{
 	},
 	{
 		ID: "spill-01", Check: "spill", Title: "The model runs partly on the CPU",
-		What: "Part of the loaded model is in system memory instead of GPU memory, so those layers run on the CPU.",
-		Why:  "A model that spills to the CPU is often several times slower than one that fits. People read this as \"open models are slow\" when the cause is the fit.",
-		Fix:  "Use a smaller quantization or a smaller model, reduce the context size, close other GPU programs, or let a tuner (llama.cpp --fit, llmfit, Auto-tune) pick settings that fit.",
+		What:   "Part of the loaded model is in system memory instead of GPU memory, so those layers run on the CPU.",
+		Why:    "A model that spills to the CPU is often several times slower than one that fits. People read this as \"open models are slow\" when the cause is the fit.",
+		Fix:    "Store the context in 8 bits, shorten the context, or use a smaller version of the model. Fineprint works out which of these is the smallest change that puts the whole model back on the GPU. Closing other programs that use the GPU also helps.",
+		Limits: "The numbers are estimates from the model's own sizes. Load the model again after the fix, and Fineprint shows what it really uses.",
 	},
 	{
 		ID: "spill-02", Check: "spill", Title: "The last model Ollama loaded ran partly on the CPU",
@@ -146,6 +158,24 @@ var entries = []Entry{
 		What: "Advisories exist for this runtime, but the conditions that make them exploitable are not present (for example the feature is off or the server only listens on loopback), or the installed version is outside the affected range.",
 	},
 	{
+		ID: "cloud-01", Check: "cloud", Title: "Some Ollama models do not run on this computer",
+		What:   "Ollama lists these models next to your own, but they run on another company's servers. When you use one, your prompt and any documents in it are sent there.",
+		Why:    "They look and work like local models, so it is easy to send something private without noticing.",
+		Fix:    "If you want them, keep them: run `fineprint ignore cloud-01`. If everything should stay on this computer, turn off Ollama's cloud features (`fineprint fix cloud-01`, or the Cloud switch in the Ollama app's settings). This also turns off Ollama's web search.",
+		Limits: "Only Ollama marks such models. Other apps that you connect to a hosted service are not checked.",
+	},
+	{
+		ID: "cloud-ok", Check: "cloud", Title: "Every Ollama model runs on this computer",
+		What: "No model in Ollama's list runs on another computer, or Ollama's cloud features are turned off.",
+	},
+	{
+		ID: "log-01", Check: "promptlog", Title: "Ollama saves every prompt to disk",
+		What:   "OLLAMA_DEBUG_LOG_REQUESTS is on. Ollama writes the full text of each request, including your prompts and documents, to a temporary folder.",
+		Why:    "It is meant for finding faults and is easy to forget. The files are plain text and add up.",
+		Fix:    "Turn it off (`fineprint fix` can do this) and restart Ollama. Then delete the folders named ollama-request-logs-* in your temporary folder.",
+		Limits: "Fineprint reads the setting. It does not open or delete the saved files.",
+	},
+	{
 		ID: "prov-01", Check: "provenance", Title: "A model file has extra data after its last tensor",
 		What:   "The GGUF file is longer than its own header says. The extra bytes are not part of the model.",
 		Why:    "Legitimate converters do not write data after the last tensor. Extra bytes can be a broken download, but this is also a place where unexpected content can be hidden.",
@@ -185,7 +215,7 @@ var entries = []Entry{
 		ID: "disk-01", Check: "disk", Title: "The same model is stored more than once",
 		What:   "Two or more model files have the same size and the same content at the start and the end. Links to one file are not counted, because they take no extra space.",
 		Why:    "Copies waste many gigabytes, and it becomes unclear which one an app loads.",
-		Fix:    "Keep the copy your main app uses and remove the model in the other app. Fineprint never deletes models.",
+		Fix:    "`fineprint fix` compares the files in full and then stores them once. Every app keeps finding its model at the same place. It needs both files on one disk, and a file system that can share data (or allows links). You can also remove the model in the app you use least.",
 		Limits: "By default only the first and last megabyte are compared; `--verify-sources` compares whole files. Files under 64 MB are ignored, and so are copies that differ only in metadata.",
 	},
 	{
@@ -195,17 +225,24 @@ var entries = []Entry{
 		ID: "secret-01", Check: "secrets", Title: "An API key is stored in plain text in an MCP config",
 		What: "An MCP client configuration file contains a key or token in its environment, arguments or headers.",
 		Why:  "Every program you run as your user can read these files, and they are easy to share by accident (screenshots, dotfile repos, bug reports).",
-		Fix:  "Move the key to your OS keychain or a secret manager and reference it from the environment, then rotate the key at the provider, since it may already have been copied.",
+		Fix:  "Move the key to your OS keychain or a secret manager and reference it from the environment, then make a new key at the provider and turn off the old one, since it may already have been copied.",
 	},
 	{
 		ID: "secret-02", Check: "secrets", Title: "An API key is saved in your shell history",
-		What: "A key was typed or pasted on the command line and the shell saved it to its history file.",
-		Fix:  "`fineprint fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well.",
+		What: "A key was typed or pasted on the command line and the shell saved it to its history file. Terminal on macOS also keeps a copy for each window.",
+		Fix:  "First make a new key at the provider and turn off the old one, because someone may have copied it. Then `fineprint fix` replaces the key in the history file with a marker. The backup for undo still holds the old key; `fineprint forget --keys` deletes that backup.",
 	},
 	{
 		ID: "secret-03", Check: "secrets", Title: "An API key is stored in a .env file in your home folder",
 		What: "A .env file in your home folder holds a key in plain text.",
 		Fix:  "Prefer your OS keychain or a secret manager, and make sure the file is readable only by you (chmod 600).",
+	},
+	{
+		ID: "secret-04", Check: "secrets", Title: "Other users of this computer can open files with your API keys",
+		What:   "The file permissions let other accounts on this computer read files in which Fineprint found keys.",
+		Why:    "Another person, or a program that runs under another account, can copy the keys.",
+		Fix:    "Make the files private (`fineprint fix` can do this; the command is chmod 600). Moving the keys out of the files is better still.",
+		Limits: "Permissions of the folders above the file can also block access. Fineprint looks only at the file. On Windows this is not checked.",
 	},
 	{
 		ID: "secret-ok", Check: "secrets", Title: "No plain-text API keys found",
@@ -216,7 +253,7 @@ var entries = []Entry{
 		ID: "mcp-01", Check: "mcp", Title: "An MCP server's configuration changed",
 		What: "The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Fineprint saw it.",
 		Why:  "Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved.",
-		Fix:  "If you made the change, accept it with `fineprint pins accept`. If not, check the config file and remove the server.",
+		Fix:  "If you made the change, accept it with `fineprint fix mcp-01` (or `fineprint pins accept` for all of them). If not, check the config file and remove the server.",
 	},
 	{
 		ID: "mcp-02", Check: "mcp", Title: "An MCP tool's description changed after you started using it",

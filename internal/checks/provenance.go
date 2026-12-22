@@ -139,7 +139,7 @@ func TemplateSignals(tpl string) []string {
 		out = append(out, "contains a long encoded blob")
 	}
 	if m := reTrigger.FindStringSubmatch(tpl); m != nil {
-		out = append(out, fmt.Sprintf("changes behaviour when the conversation contains %q", truncate(m[1], 40)))
+		out = append(out, fmt.Sprintf("changes behavior when the conversation contains %q", truncate(m[1], 40)))
 	}
 	if m := reInjection.FindString(tpl); m != "" {
 		out = append(out, fmt.Sprintf("contains an instruction aimed at the model: %q", m))

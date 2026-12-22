@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 
 	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/state"
 )
 
 // Disk reports how much space model files use and finds the same model
@@ -36,12 +38,13 @@ func (Disk) Run(ctx context.Context, env *core.Env) []core.Finding {
 	var total int64
 	count := 0
 	bySize := map[int64][]modelFile{}
+	shared := loadShared(env)
 	for _, m := range env.Models {
 		st, err := os.Stat(m.Path) // follows links, as the runtime does
 		if err != nil || !st.Mode().IsRegular() {
 			continue
 		}
-		linked := false
+		linked := shared.has(m.Path, st)
 		for _, o := range bySize[st.Size()] {
 			// A hard link or a second path to one file takes no extra space.
 			linked = linked || os.SameFile(o.info, st)
@@ -71,6 +74,7 @@ func (Disk) Run(ctx context.Context, env *core.Env) []core.Finding {
 	var evidence []string
 	var extra int64
 	groups := 0
+	var changes []core.Change
 	for _, n := range sizes {
 		same := map[string][]modelFile{}
 		var order []string
@@ -96,6 +100,10 @@ func (Disk) Run(ctx context.Context, env *core.Env) []core.Finding {
 				continue
 			}
 			groups++
+			for _, f := range files[1:] {
+				changes = append(changes, core.Change{Kind: core.ShareFile, From: files[0].path, Path: f.path,
+					Describe: fmt.Sprintf("Compare %s with %s in full, then store them once (saves %s)", tilde(env, f.path), tilde(env, files[0].path), humanBytes(n))})
+			}
 			extra += int64(len(files)-1) * n
 			if groups <= maxListed {
 				evidence = append(evidence, fmt.Sprintf("%d copies of %s:", len(files), humanBytes(n)))
@@ -118,7 +126,7 @@ func (Disk) Run(ctx context.Context, env *core.Env) []core.Finding {
 		f.Evidence = append(f.Evidence, "and "+commas(groups-maxListed)+" more")
 	}
 	f.Evidence = append(f.Evidence, method, "in total: "+use)
-	f.Fix = &core.Fix{Summary: "Keep one copy of each model", Manual: []string{"Decide which app should keep the model and remove it in the other app. Fineprint never deletes models."}}
+	f.Fix = &core.Fix{Summary: "Store each model once and keep every name working", Changes: changes, Manual: []string{"No app loses a model: each file stays where its app expects it."}}
 	return []core.Finding{f}
 }
 
@@ -139,4 +147,39 @@ func sampleSHA256(path string, n int64) (string, error) {
 		}
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// SharedFile records a file that `fineprint fix` stored together with an
+// identical one. On macOS and on Linux file systems that copy on write, such
+// files look like full copies to every program, so Fineprint has to
+// remember them. The size and time tell whether the file changed since.
+type SharedFile struct {
+	Path     string `json:"path"`
+	Size     int64  `json:"size"`
+	Modified int64  `json:"modified_ns"`
+}
+
+// SharedPath is where the list is kept.
+func SharedPath(stateDir string) string { return filepath.Join(stateDir, "shared-files.json") }
+
+type sharedFiles map[string]SharedFile
+
+func loadShared(env *core.Env) sharedFiles {
+	var list []SharedFile
+	if env.StateDir != "" {
+		_ = state.ReadJSON(SharedPath(env.StateDir), &list)
+	}
+	out := sharedFiles{}
+	for _, f := range list {
+		out[f.Path] = f
+	}
+	return out
+}
+
+func (s sharedFiles) has(path string, st os.FileInfo) bool {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	f, ok := s[path]
+	return ok && f.Size == st.Size() && f.Modified == st.ModTime().UnixNano()
 }

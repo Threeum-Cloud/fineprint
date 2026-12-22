@@ -3,213 +3,301 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>Fineprint report</title>
 <style>
-:root{--bg:#fff;--fg:#1b1d22;--muted:#5d6370;--line:#e3e5ea;--card:#f7f8fa;--risky:#c0362c;--attention:#b26b00;--working:#1f7a3f;--not_checked:#6b7280;--accent:#3d6fd6}
-@media (prefers-color-scheme:dark){:root{--bg:#111317;--fg:#e8eaee;--muted:#9aa1ad;--line:#2a2e36;--card:#181b21;--risky:#ff6b5e;--attention:#f2a93b;--working:#4cc27a;--not_checked:#9aa1ad;--accent:#8db4f0}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
-main{max-width:860px;margin:0 auto;padding:40px 20px 64px}
-h1{font-size:24px;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 24px}
-.summary{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}
-.pill{border:1px solid var(--line);border-radius:999px;padding:6px 14px;background:var(--card)}
-.pill b{font-variant-numeric:tabular-nums}
-h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:32px 0 10px}
-h2.risky{color:var(--risky)}h2.attention{color:var(--attention)}h2.working{color:var(--working)}h2.not_checked{color:var(--not_checked)}
-.f{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;background:var(--card);padding:14px 16px;margin:0 0 10px}
-.f.risky{border-left-color:var(--risky)}.f.attention{border-left-color:var(--attention)}.f.working{border-left-color:var(--working)}.f.not_checked{border-left-color:var(--not_checked)}
-.t{font-weight:600}.ev{margin:6px 0 0;padding:0;list-style:none;color:var(--muted);font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-.fix{margin-top:8px}.fix code,.id code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:13px}
-.id{color:var(--muted);font-size:13px;margin-top:6px}.next{margin-top:6px;font-size:14px}
-a{color:var(--accent)}footer{margin-top:40px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+:root{--bg:#fff;--fg:#14171c;--muted:#59606c;--line:#e4e8ef;--soft:#f6f8fb;--blue:#8db4f0;--tint:#eef4fd;--risky:#c8372d;--attention:#d9730d;--working:#217a45;--not_checked:#6b7280}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--fg:#eceef2;--muted:#a0a7b4;--line:#262b34;--soft:#161a20;--tint:#1b1e24;--risky:#ff7a6e;--attention:#ff9f45;--working:#5cc988;--not_checked:#a0a7b4}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:820px;margin:0 auto;padding:56px 24px 80px}
+h1{font-size:32px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px;font-weight:650}
+.sub{color:var(--muted);margin:0}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:32px 0 0;padding:0;list-style:none}
+.counts li{border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.counts b{display:block;font-size:30px;line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums}
+.counts span{color:var(--muted);font-size:14px}
+.counts .risky b{color:var(--risky)}.counts .attention b{color:var(--attention)}.counts .working b{color:var(--working)}
+.start{background:var(--tint);border-radius:18px;padding:22px 24px;margin:24px 0 0}
+.start h2{font-size:18px;margin:0 0 12px;letter-spacing:-.01em}
+.start ol{margin:0;padding:0;list-style:none;counter-reset:n}
+.start li{counter-increment:n;display:grid;grid-template-columns:28px 1fr;padding:8px 0}
+.start li::before{content:counter(n);width:20px;height:20px;border-radius:50%;background:var(--blue);color:#14171c;font-size:12px;font-weight:650;display:grid;place-items:center;margin-top:2px}
+.group{font-size:18px;margin:48px 0 14px;letter-spacing:-.01em}
+.group i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:10px;background:currentColor}
+.group.risky i{color:var(--risky)}.group.attention i{color:var(--attention)}.group.working i{color:var(--working)}.group.not_checked i{color:var(--not_checked)}
+.f{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 12px}
+.t{font-weight:600}
+.new{background:var(--blue);color:#14171c;border-radius:999px;font-size:12px;font-weight:600;padding:2px 9px;margin-left:8px;white-space:nowrap}
+.ev{margin:8px 0 0;padding:0;list-style:none;color:var(--muted);font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.fix{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.fix p{margin:6px 0 0;color:var(--muted);font-size:15px}
+code{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:2px 7px;overflow-wrap:anywhere}
+.cmd{display:block;margin-top:8px;padding:9px 12px;width:fit-content;max-width:100%}
+.start .cmd{background:var(--bg)}
+details{margin-top:12px;font-size:15px}
+summary{cursor:pointer;color:var(--muted);width:fit-content}
+details p{margin:8px 0 0}details b{font-weight:600}
+.next{margin-top:12px;font-size:15px;color:var(--muted)}
+a{color:inherit;text-decoration:underline;text-decoration-color:var(--blue);text-decoration-thickness:2px;text-underline-offset:3px}
+.ok{border:1px solid var(--line);border-radius:14px;padding:4px 20px}
+.ok div{padding:12px 0;border-top:1px solid var(--line)}.ok div:first-child{border-top:0}
+footer{margin-top:56px;color:var(--muted);font-size:14px;border-top:1px solid var(--line);padding-top:20px}
+@media (max-width:520px){main{padding:32px 16px 56px}h1{font-size:26px}}
+@media print{main{padding:0}.f{break-inside:avoid}}
 </style>
 </head>
 <body><main>
-<h1>Fineprint report</h1>
-<p class="sub">Version 0.1.0 · 20 Dec 2026 09:30 UTC · 2 running runtimes, 4 models, 2 MCP configs</p>
-<div class="summary">
-<span class="pill"><b>7</b> risky</span>
-<span class="pill"><b>9</b> need attention</span>
-<span class="pill"><b>3</b> working</span>
+<h1>Your local AI has seven risks to fix</h1>
+<p class="sub">Fineprint 0.1.0 · 20 December 2026, 09:30 UTC · 2 running runtimes, 4 models, 2 MCP configs</p>
 
-</div>
+<ul class="counts">
+<li class="risky"><b>7</b><span>risky</span></li>
+<li class="attention"><b>14</b><span>need attention</span></li>
+<li class="working"><b>3</b><span>working</span></li>
 
-<h2 class="risky">Risky</h2>
+</ul>
+<section class="start"><h2>Do this first</h2><ol>
+<li><div>Ollama is reachable from your whole network<code class="cmd">fineprint fix exposure-01</code></div></li>
+<li><div>Shell history holds 1 API key<code class="cmd">fineprint fix secret-02</code></div></li>
+<li><div>llama.cpp RPC server is reachable from your whole network<code class="cmd">rpc-server -H 127.0.0.1 -p 50052</code></div></li>
+</ol></section>
 
-<div class="f risky">
+<h2 class="group risky"><i></i>Risky</h2>
+
+<article class="f">
 <div class="t">Ollama is reachable from your whole network</div>
 <ul class="ev"><li>listening on 0.0.0.0:11434 (ollama)</li></ul>
 
-<div class="fix">Fix: Bind Ollama to 127.0.0.1 · run <code>fineprint fix</code><div>If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_HOST=127.0.0.1:11434 ollama serve` instead.</div></div>
+<div class="fix"><b>Bind Ollama to 127.0.0.1</b>
+<code class="cmd">fineprint fix exposure-01</code>
+<p>If you start Ollama yourself with <code>ollama serve</code>, start it as <code>OLLAMA_HOST=127.0.0.1:11434 ollama serve</code> instead.</p></div>
 
-<div class="id">Why: <code>fineprint explain exposure-01</code></div>
-</div>
+<details><summary>What this means (exposure-01)</summary><p>The runtime listens on an address other than 127.0.0.1 or ::1, so any device that can reach this computer (same Wi-Fi, VPN, container network, or the internet if a router forwards the port) can send it requests.</p><p><b>Why it matters.</b> Local runtimes such as Ollama, llama-server, LM Studio and vLLM have no login by default. Anyone who can reach the port can run prompts on your hardware, read which models you have, and on Ollama pull or delete models.</p><p><b>What this does not prove.</b> Fineprint sees the listening address, not your firewall. A firewall may already block the port; <code>fineprint check --outside</code> (planned) will test reachability from outside.</p></details>
+</article>
 
-<div class="f risky">
+<article class="f">
 <div class="t">llama.cpp RPC server is reachable from your whole network</div>
 <ul class="ev"><li>listening on 0.0.0.0:50052 (rpc-server)</li></ul>
 
-<div class="fix">Fix: Restart rpc-server on 127.0.0.1<div>Stop rpc-server and start it again without `-H` (it binds to 127.0.0.1 by default).</div><div>Reach it from other machines through an SSH tunnel: `ssh -N -L 50052:127.0.0.1:50052 user@worker`.</div></div>
+<div class="fix"><b>Restart rpc-server on 127.0.0.1</b>
+<code class="cmd">rpc-server -H 127.0.0.1 -p 50052</code>
+<p>Stop rpc-server and start it again without <code>-H</code> (it binds to 127.0.0.1 by default).</p><p>Reach it from other machines through an SSH tunnel: <code>ssh -N -L 50052:127.0.0.1:50052 user@worker</code>.</p></div>
 
-<div class="id">Why: <code>fineprint explain exposure-02</code></div>
-</div>
+<details><summary>What this means (exposure-02)</summary><p>rpc-server (ggml-rpc) is listening on a non-loopback address.</p><p><b>Why it matters.</b> The RPC protocol has no authentication or encryption, and several 2026 advisories describe memory corruption in it, some with no fixed build. Anyone who can reach the port can send it tensors and commands.</p><p><b>What this does not prove.</b> The firewall is not checked.</p></details>
+</article>
 
-<div class="f risky">
+<article class="f">
 <div class="t">llama.cpp RPC server is affected by 2 advisories with no fix yet</div>
 <ul class="ev"><li>llama.cpp RPC server unknown version; listening on 0.0.0.0:50052</li><li>CVE-2026-155920: Out-of-bounds read and write in the RPC server: a quantized tensor with a zero stride skips the bounds check.</li><li>CVE-2026-132615: The RPC server hands new clients buffers that still hold earlier clients&#39; data, such as model weights and the KV cache.</li></ul>
 
-<div class="fix">Fix: Apply the mitigation (there is no fixed release to upgrade to)<div>Keep rpc-server on 127.0.0.1 (the default) and reach remote workers through an SSH tunnel, or allow port 50052 only from your own worker machines in the firewall. If neither is possible, stop rpc-server and run on one machine.</div><div>Do not share one rpc-server between people or untrusted clients; keep it on loopback or behind a tunnel to machines you control.</div></div>
+<div class="fix"><b>Apply the mitigation (there is no fixed release to upgrade to)</b>
 
-<div class="id">Why: <code>fineprint explain adv-01</code></div>
-</div>
+<p>Keep rpc-server on 127.0.0.1 (the default) and reach remote workers through an SSH tunnel, or allow port 50052 only from your own worker machines in the firewall. If neither is possible, stop rpc-server and run on one machine.</p><p>Do not share one rpc-server between people or untrusted clients; keep it on loopback or behind a tunnel to machines you control.</p></div>
 
-<div class="f risky">
+<details><summary>What this means (adv-01)</summary><p>A published advisory applies to this runtime, the conditions that make it exploitable are present on this machine, and no fixed release exists yet.</p><p><b>Why it matters.</b> There is nothing to upgrade to, so the mitigation (usually binding to loopback or turning a feature off) is the only protection.</p><p><b>What this does not prove.</b> Fineprint reports advisories only when their preconditions are present. Version ranges come from the advisory; builds outside the listed range may still contain the bug when the advisory says so.</p></details>
+</article>
+
+<article class="f">
 <div class="t">llama.cpp RPC server may be affected by 3 fixed advisories</div>
 <ul class="ev"><li>llama.cpp RPC server unknown version; listening on 0.0.0.0:50052</li><li>CVE-2026-137567: Out-of-bounds heap write in the RPC server&#39;s COPY_TENSOR command. (fixed in b12658)</li><li>CVE-2026-119052: A client that completes the RPC handshake can crash the server with an oversized message length. (fixed in b11935)</li><li>CVE-2026-118375: Stack overflow when a peer that claims RDMA support sends an oversized message. (fixed in b11865)</li></ul>
 
-<div class="fix">Fix: Upgrade to b12658 or later<div>Upgrade llama.cpp RPC server to b12658 or later, then re-run fineprint.</div><div>Fineprint could not read the version. Check it with `llama-cli --version` (llama.cpp) or the runtime&#39;s About screen.</div></div>
+<div class="fix"><b>Upgrade to b12658 or later</b>
 
-<div class="id">Why: <code>fineprint explain adv-02</code></div>
-</div>
+<p>Upgrade llama.cpp RPC server to b12658 or later, then re-run fineprint.</p><p>Fineprint could not read the version. Check it with <code>llama-cli --version</code> (llama.cpp) or the runtime&#39;s About screen.</p></div>
 
-<div class="f risky">
+<details><summary>What this means (adv-02)</summary><p>A published advisory applies to this runtime version and its preconditions are present. Newer versions are fixed, or are not listed as affected.</p><p><b>What this does not prove.</b> When an advisory names no fixed version and only the last affected one, a newer version may still have the problem. Keep the mitigation shown with the finding.</p></details>
+</article>
+
+<article class="f">
 <div class="t">Ollama 0.13.4 is affected by 3 advisories</div>
 <ul class="ev"><li>Ollama 0.13.4; listening on 0.0.0.0:11434</li><li>CVE-2025-63389: The API lets anyone who can reach the server manage models without logging in. (last version listed as affected: 0.13.5)</li><li>CVE-2026-7482: Out-of-bounds heap read when loading a crafted GGUF model. (fixed in 0.17.1)</li><li>CVE-2026-7020: Path traversal while transferring model files. (last version listed as affected: 0.20.2)</li></ul>
 
-<div class="fix">Fix: Upgrade to a version newer than 0.20.2<div>Upgrade Ollama to a version newer than 0.20.2, then re-run fineprint.</div><div>Keep Ollama on 127.0.0.1 and put a login in front of it if other machines need access.</div></div>
+<div class="fix"><b>Upgrade to a version newer than 0.20.2</b>
 
-<div class="id">Why: <code>fineprint explain adv-02</code></div>
-</div>
+<p>Upgrade Ollama to a version newer than 0.20.2, then re-run fineprint.</p><p>Keep Ollama on 127.0.0.1 and put a login in front of it if other machines need access.</p></div>
 
-<div class="f risky">
+<details><summary>What this means (adv-02)</summary><p>A published advisory applies to this runtime version and its preconditions are present. Newer versions are fixed, or are not listed as affected.</p><p><b>What this does not prove.</b> When an advisory names no fixed version and only the last affected one, a newer version may still have the problem. Keep the mitigation shown with the finding.</p></details>
+</article>
+
+<article class="f">
 <div class="t">Cursor config holds 1 plain-text API key</div>
 <ul class="ev"><li>~/.cursor/mcp.json</li><li>server &#34;github&#34; env GITHUB_PERSONAL_ACCESS_TOKEN: GitHub personal access token ghp_****</li></ul>
 
-<div class="fix">Fix: Move the keys out of the config and rotate them<div>Store each key in your OS keychain or a secret manager, and pass it to the server through the environment instead of the config file.</div><div>Rotate the keys at the provider: anything that could read this file could have copied them.</div></div>
+<div class="fix"><b>Move the keys out of the config, and replace them with new ones</b>
 
-<div class="id">Why: <code>fineprint explain secret-01</code></div>
-</div>
+<p>Store each key in your OS keychain or a secret manager, and pass it to the server through the environment instead of the config file.</p><p>Make new keys at the provider and turn off the old ones: any program that could read this file could have copied them.</p></div>
 
-<div class="f risky">
+<details><summary>What this means (secret-01)</summary><p>An MCP client configuration file contains a key or token in its environment, arguments or headers.</p><p><b>Why it matters.</b> Every program you run as your user can read these files, and they are easy to share by accident (screenshots, dotfile repos, bug reports).</p></details>
+</article>
+
+<article class="f">
 <div class="t">Shell history holds 1 API key</div>
 <ul class="ev"><li>~/.zsh_history</li><li>line 3: OpenAI API key sk-proj-****</li></ul>
 
-<div class="fix">Fix: Remove the keys from the history file · run <code>fineprint fix</code><div>Rotate the keys at the provider as well.</div><div>Open a new terminal afterwards: a running shell may write its in-memory history back.</div></div>
+<div class="fix"><b>Remove the keys from the history file</b>
+<code class="cmd">fineprint fix secret-02</code>
+<p>Make a new key at the provider and turn off the old one, because someone may have copied it.</p><p>Open a new terminal afterwards: a running shell may write its in-memory history back.</p></div>
 
-<div class="id">Why: <code>fineprint explain secret-02</code></div>
-</div>
+<details><summary>What this means (secret-02)</summary><p>A key was typed or pasted on the command line and the shell saved it to its history file. Terminal on macOS also keeps a copy for each window.</p></details>
+</article>
 
-<h2 class="attention">Needs attention</h2>
+<h2 class="group attention"><i></i>Needs attention</h2>
 
-<div class="f attention">
-<div class="t">Long prompts are cut short (qwen3:8b)</div>
-<ul class="ev"><li>server reports a context of 4,096 tokens; the model was trained for 40,960</li><li>prompts longer than 4,096 tokens lose their beginning without any error</li></ul>
+<article class="f">
+<div class="t">Any website you open can use Ollama</div>
+<ul class="ev"><li>it allowed a page on a made-up website (https://fineprint.invalid) to read its answers</li></ul>
 
-<div class="fix">Fix: Set the context length to 16,384 · run <code>fineprint fix</code><div>If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` instead.</div><div>Or set it for this model only: `/set parameter num_ctx 16384` in `ollama run`, or &#34;num_ctx&#34;: 16384 in API options.</div></div>
+<div class="fix"><b>Allow only pages on this computer</b>
+<code class="cmd">fineprint fix web-01</code>
+<p>If you start Ollama yourself with <code>ollama serve</code>, start it as <code>OLLAMA_ORIGINS=http://localhost ollama serve</code> instead.</p></div>
 
-<div class="id">Why: <code>fineprint explain trunc-01</code></div>
-</div>
+<details><summary>What this means (web-01)</summary><p>The server tells web browsers that pages from every website may talk to it (its CORS setting allows all origins). Fineprint asked it the way a page on a made-up website would, and it said yes.</p><p><b>Why it matters.</b> A page you visit could send prompts to your models, read the answers, list your models and keep your GPU busy, while the server still listens only on this computer. Being on 127.0.0.1 does not stop it: the browser is on this computer too.</p><p><b>What this does not prove.</b> Some browsers now ask you before a website may reach programs on this computer. Fineprint checks the server, not your browser.</p></details>
+</article>
 
-<div class="f attention">
-<div class="t">Model runs 38% on the CPU (qwen3:8b)</div>
-<ul class="ev"><li>10.2 GB loaded, 6.3 GB in GPU memory</li><li>quantization Q8_0, 8.2B</li></ul>
+<article class="f">
+<div class="t">1 Ollama model does not run on this computer</div>
+<ul class="ev"><li>your prompts to it are sent to ollama.com</li><li>gpt-oss:120b-cloud</li></ul>
 
+<div class="fix"><b>Turn off Ollama&#39;s cloud features, if everything should stay here</b>
+<code class="cmd">fineprint fix cloud-01</code>
+<p>If you start Ollama yourself with <code>ollama serve</code>, start it as <code>OLLAMA_NO_CLOUD=1 ollama serve</code> instead.</p><p>If you use these models on purpose, hide this with <code>fineprint ignore cloud-01</code>.</p></div>
 
-<div class="next">Next: Try a smaller quantization · Lower the context size · Tune with llama.cpp --fit or llmfit · <a href="https://mindyard.threeum.cloud/?ref=fineprint&amp;next=spill" rel="noopener noreferrer">Run this model on MindYard (opt-in)</a></div>
-<div class="id">Why: <code>fineprint explain spill-01</code></div>
-</div>
+<details><summary>What this means (cloud-01)</summary><p>Ollama lists these models next to your own, but they run on another company&#39;s servers. When you use one, your prompt and any documents in it are sent there.</p><p><b>Why it matters.</b> They look and work like local models, so it is easy to send something private without noticing.</p><p><b>What this does not prove.</b> Only Ollama marks such models. Other apps that you connect to a hosted service are not checked.</p></details>
+</article>
 
-<div class="f attention">
+<article class="f">
+<div class="t">Ollama saves every prompt to disk</div>
+<ul class="ev"><li>OLLAMA_DEBUG_LOG_REQUESTS=1 (/etc/systemd/system/ollama.service)</li></ul>
+
+<div class="fix"><b>Stop saving prompts</b>
+<code class="cmd">fineprint fix log-01</code>
+<p>If you start Ollama yourself with <code>ollama serve</code>, start it as <code>OLLAMA_DEBUG_LOG_REQUESTS=0 ollama serve</code> instead.</p><p>Delete the folders named ollama-request-logs-* in your temporary folder. They hold the prompts saved so far.</p></div>
+
+<details><summary>What this means (log-01)</summary><p>OLLAMA_DEBUG_LOG_REQUESTS is on. Ollama writes the full text of each request, including your prompts and documents, to a temporary folder.</p><p><b>Why it matters.</b> It is meant for finding faults and is easy to forget. The files are plain text and add up.</p><p><b>What this does not prove.</b> Fineprint reads the setting. It does not open or delete the saved files.</p></details>
+</article>
+
+<article class="f">
+<div class="t">Long prompts are cut short (llama3.2:3b)</div>
+<ul class="ev"><li>server reports a context of 4,096 tokens; the model was trained for 131,072</li><li>prompts longer than 4,096 tokens lose their beginning without any error</li><li>with a context of 16,384 tokens stored in 8 bits, the model would use about 3.2 GB of the 16.0 GB of GPU memory</li></ul>
+
+<div class="fix"><b>Set the context length to 16,384, and store the context in 8 bits, which takes about half the memory</b>
+<code class="cmd">fineprint fix trunc-01</code>
+<p>If you start Ollama yourself with <code>ollama serve</code>, start it as <code>OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve</code> instead.</p><p>Ollama uses these settings for every model it loads.</p></div>
+
+<details><summary>What this means (trunc-01)</summary><p>The context window the server uses is smaller than the one the model was trained for. Prompts longer than the window are silently truncated: the server drops the oldest part (usually your document or the start of the conversation) and answers anyway.</p><p><b>Why it matters.</b> This is the most common reason people think a model &#34;forgets&#34; long documents or ignores instructions given early. Nothing in the reply says it happened.</p><p><b>What this does not prove.</b> Without --deep, Fineprint reads the setting; with --deep it sends a long prompt with a marker near the start and checks that the model can still see it.</p></details>
+</article>
+
+<article class="f">
+<div class="t">Model runs 15% on the CPU (qwen3:14b)</div>
+<ul class="ev"><li>14.6 GB loaded, 12.4 GB in GPU memory</li><li>quantization Q4_K_M, 14.8B</li><li>with a context of 40,960 tokens stored in 8 bits, the model would use about 11.7 GB of the 16.0 GB of GPU memory</li></ul>
+
+<div class="fix"><b>Store the context in 8 bits, which takes about half the memory</b>
+<code class="cmd">fineprint fix spill-01</code>
+<p>If you start Ollama yourself with <code>ollama serve</code>, start it as <code>OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve</code> instead.</p><p>Ollama uses these settings for every model it loads.</p></div>
+
+<details><summary>What this means (spill-01)</summary><p>Part of the loaded model is in system memory instead of GPU memory, so those layers run on the CPU.</p><p><b>Why it matters.</b> A model that spills to the CPU is often several times slower than one that fits. People read this as &#34;open models are slow&#34; when the cause is the fit.</p><p><b>What this does not prove.</b> The numbers are estimates from the model&#39;s own sizes. Load the model again after the fix, and Fineprint shows what it really uses.</p></details>
+</article>
+
+<article class="f">
 <div class="t">1 model does not fit in this computer&#39;s GPU memory</div>
-<ul class="ev"><li>8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead</li><li>example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens</li></ul>
+<ul class="ev"><li>16.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead</li><li>example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens</li></ul>
 
 
-<div class="next">Next: Try a smaller quantization · Check another context size with `fineprint --context 4096` · Tune with llama.cpp --fit or llmfit</div>
-<div class="id">Why: <code>fineprint explain fit-01</code></div>
-</div>
+<div class="next">You can also: Try a smaller quantization · Check another context size with `fineprint --context 4096` · Tune with llama.cpp --fit or llmfit</div>
+<details><summary>What this means (fit-01)</summary><p>The model file, its context cache and a fixed overhead add up to more than the memory available for models: GPU memory, about three quarters of unified memory on Apple silicon, or system memory when there is no usable GPU.</p><p><b>Why it matters.</b> A model that does not fit runs partly on the CPU, swaps to disk or fails to load. This finding tells you before you load it.</p><p><b>What this does not prove.</b> An estimate from the file header, for a 16-bit cache and one conversation. Quantized caches need less; several parallel requests need more. Mixture-of-experts models can run well with some layers in system memory.</p></details>
+</article>
 
-<div class="f attention">
+<article class="f">
 <div class="t">NVIDIA driver 515.65.01 is too old for current AI runtimes</div>
 <ul class="ev"><li>CUDA 12 needs driver 525.60.13 or newer</li></ul>
 
-<div class="fix">Fix: Update the NVIDIA driver<div>Install the current driver for your GPU from NVIDIA or your operating system&#39;s package manager, then restart the computer.</div></div>
+<div class="fix"><b>Update the NVIDIA driver</b>
 
-<div class="id">Why: <code>fineprint explain drv-01</code></div>
-</div>
+<p>Install the current driver for your GPU from NVIDIA or your operating system&#39;s package manager, then restart the computer.</p></div>
 
-<div class="f attention">
+<details><summary>What this means (drv-01)</summary><p>The installed NVIDIA driver is older than the oldest one CUDA 12 supports.</p><p><b>Why it matters.</b> Most local runtimes ship CUDA 12 builds. With an older driver they fall back to the CPU, often with only a line in a log.</p><p><b>What this does not prove.</b> Runtimes built for CUDA 11, or that use Vulkan, can work with older drivers.</p></details>
+</article>
+
+<article class="f">
 <div class="t">Model file has 21 bytes of extra data after its last tensor (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf)</div>
 <ul class="ev"><li>~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf</li><li>header ends tensor data at byte 992; file is 1013 bytes</li></ul>
 
-<div class="fix">Fix: Download the file again from the original publisher<div>Delete ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf and download it again from the original publisher.</div></div>
+<div class="fix"><b>Download the file again from the original publisher</b>
 
-<div class="id">Why: <code>fineprint explain prov-01</code></div>
-</div>
+<p>Delete ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf and download it again from the original publisher.</p></div>
 
-<div class="f attention">
+<details><summary>What this means (prov-01)</summary><p>The GGUF file is longer than its own header says. The extra bytes are not part of the model.</p><p><b>Why it matters.</b> Legitimate converters do not write data after the last tensor. Extra bytes can be a broken download, but this is also a place where unexpected content can be hidden.</p><p><b>What this does not prove.</b> Fineprint reports only &#34;matches source&#34;, &#34;differs from source&#34; or &#34;unknown source&#34;. It never calls a file safe.</p></details>
+</article>
+
+<article class="f">
 <div class="t">Chat template has unusual content (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf)</div>
-<ul class="ev"><li>~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf</li><li>contains a link: https://example.invalid/x</li><li>changes behaviour when the conversation contains &#34;deploy to production&#34;</li></ul>
+<ul class="ev"><li>~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf</li><li>contains a link: https://example.invalid/x</li><li>changes behavior when the conversation contains &#34;deploy to production&#34;</li></ul>
 
 
 
-<div class="id">Why: <code>fineprint explain prov-02</code></div>
-</div>
+<details><summary>What this means (prov-02)</summary><p>The chat template embedded in the GGUF file contains patterns that ordinary templates do not: links, encoded blobs, or rules that change the conversation when a particular phrase appears.</p><p><b>Why it matters.</b> The chat template runs on every request and decides what the model actually sees. A modified template can insert instructions you never wrote.</p><p><b>What this does not prove.</b> Heuristic. A finding means &#34;look at this&#34;, not &#34;malicious&#34;; a clean result does not mean &#34;safe&#34;.</p></details>
+</article>
 
-<div class="f attention">
+<article class="f">
 <div class="t">Chat model has no chat template (example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf)</div>
 <ul class="ev"><li>~/.lmstudio/models/example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf</li><li>the name contains &#34;instruct&#34;, but the file has no tokenizer.chat_template</li></ul>
 
-<div class="fix">Fix: Use a file that includes the template<div>Download a build that includes its chat template, or pass the original one to the runtime (for llama-server, `--chat-template-file`).</div></div>
+<div class="fix"><b>Use a file that includes the template</b>
 
-<div class="id">Why: <code>fineprint explain prov-05</code></div>
-</div>
+<p>Download a build that includes its chat template, or pass the original one to the runtime (for llama-server, <code>--chat-template-file</code>).</p></div>
 
-<div class="f attention">
+<details><summary>What this means (prov-05)</summary><p>The name says the model is made for conversations (for example &#34;instruct&#34; or &#34;it&#34;), but the GGUF file has no chat template.</p><p><b>Why it matters.</b> Without a template the runtime guesses how to mark who is speaking. Answers can ramble, ignore the system prompt or break tool calls.</p><p><b>What this does not prove.</b> Based on the name. Not reported for Ollama models, because Ollama stores templates outside the model file.</p></details>
+</article>
+
+<article class="f">
 <div class="t">Duplicate model files take up 896 bytes of extra space</div>
 <ul class="ev"><li>2 copies of 896 bytes:</li><li>~/.cache/llama.cpp/demo-clean-Q4_K_M.gguf</li><li>~/.lmstudio/models/example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf</li><li>same size, and the first and last megabyte are identical</li><li>in total: 4 model files, 3.7 KB</li></ul>
 
-<div class="fix">Fix: Keep one copy of each model<div>Decide which app should keep the model and remove it in the other app. Fineprint never deletes models.</div></div>
+<div class="fix"><b>Store each model once and keep every name working</b>
+<code class="cmd">fineprint fix disk-01</code>
+<p>No app loses a model: each file stays where its app expects it.</p></div>
 
-<div class="id">Why: <code>fineprint explain disk-01</code></div>
+<details><summary>What this means (disk-01)</summary><p>Two or more model files have the same size and the same content at the start and the end. Links to one file are not counted, because they take no extra space.</p><p><b>Why it matters.</b> Copies waste many gigabytes, and it becomes unclear which one an app loads.</p><p><b>What this does not prove.</b> By default only the first and last megabyte are compared; <code>--verify-sources</code> compares whole files. Files under 64 MB are ignored, and so are copies that differ only in metadata.</p></details>
+</article>
+
+<article class="f">
+<div class="t">~/.env holds 1 API key</div>
+<ul class="ev"><li>~/.env</li><li>line 1: OpenAI API key sk-proj-****</li></ul>
+
+<div class="fix"><b>Move the keys to your system&#39;s keychain</b>
+
+<p>Store each key in the keychain or a secret manager, and load it only in the terminal or app that needs it.</p></div>
+
+<details><summary>What this means (secret-03)</summary><p>A .env file in your home folder holds a key in plain text.</p></details>
+</article>
+
+<article class="f">
+<div class="t">Other users of this computer can open 1 file with your API keys</div>
+<ul class="ev"><li>~/.env has permissions 644</li></ul>
+
+<div class="fix"><b>Make the file private</b>
+<code class="cmd">fineprint fix secret-04</code>
 </div>
 
-<div class="f attention">
+<details><summary>What this means (secret-04)</summary><p>The file permissions let other accounts on this computer read files in which Fineprint found keys.</p><p><b>Why it matters.</b> Another person, or a program that runs under another account, can copy the keys.</p><p><b>What this does not prove.</b> Permissions of the folders above the file can also block access. Fineprint looks only at the file. On Windows this is not checked.</p></details>
+</article>
+
+<article class="f">
 <div class="t">MCP server &#34;notes&#34; in Cursor changed since 13 Dec 2026</div>
 <ul class="ev"><li>~/.cursor/mcp.json</li><li>was: uvx notes-mcp==2.0.3</li><li>now: uvx notes-mcp==2.1.0</li></ul>
 
-<div class="fix">Fix: Accept the change if you made it<div>If you made this change: `fineprint pins accept`. If not, remove the server from ~/.cursor/mcp.json.</div></div>
+<div class="fix"><b>Accept the change, if you made it</b>
+<code class="cmd">fineprint fix mcp-01</code>
+<p>If you did not make this change, remove the server from ~/.cursor/mcp.json instead of accepting it.</p></div>
 
-<div class="id">Why: <code>fineprint explain mcp-01</code></div>
-</div>
+<details><summary>What this means (mcp-01)</summary><p>The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Fineprint saw it.</p><p><b>Why it matters.</b> Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved.</p></details>
+</article>
 
-<h2 class="working">Working</h2>
-
-<div class="f working">
-<div class="t">2 other model files are well formed</div>
-<ul class="ev"><li>2 GGUF files with no extra data and ordinary templates</li></ul>
-
+<h2 class="group working"><i></i>Working</h2>
+<div class="ok"><div>2 other model files are well formed<ul class="ev"><li>2 GGUF files with no extra data and ordinary templates</li></ul></div><div>No API keys in 1 other file<ul class="ev"><li>4 files scanned (MCP configs, shell history, ~/.env)</li></ul></div><div>2 other MCP servers match what you approved<ul class="ev"><li>3 MCP servers in 2 configs</li></ul></div></div>
 
 
-<div class="id">Why: <code>fineprint explain prov-ok</code></div>
-</div>
-
-<div class="f working">
-<div class="t">No API keys in 1 other file</div>
-<ul class="ev"><li>3 files scanned (MCP configs, shell history, ~/.env)</li></ul>
-
-
-
-<div class="id">Why: <code>fineprint explain secret-ok</code></div>
-</div>
-
-<div class="f working">
-<div class="t">2 other MCP servers match what you approved</div>
-<ul class="ev"><li>3 MCP servers in 2 configs</li></ul>
-
-
-
-<div class="id">Why: <code>fineprint explain mcp-ok</code></div>
-</div>
-
-<footer>Generated on this computer by Fineprint. Nothing in this report was sent anywhere. Links open only if you click them.</footer>
+<footer>Made on this computer by Fineprint. Nothing in this report was sent anywhere. It can name your models, folders and servers, so look through it before you share it.</footer>
 </main></body></html>

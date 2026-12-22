@@ -29,7 +29,7 @@ The first time Fineprint sees a server it records a fingerprint of its transport
 
 With `--mcp-tools`, Fineprint also lists each server's tools (after asking, because listing a stdio server's tools means starting it) and pins each tool's name, description and input schema. A changed or added tool is reported as `mcp-02`; a description that addresses the model (hidden "important" tags, "ignore previous instructions", requests to read SSH keys) as `mcp-03`.
 
-When the change is yours: `fineprint pins accept` (add `--mcp-tools` to re-pin tools). `fineprint pins list` shows what is pinned.
+When the change is yours: `fineprint fix mcp-01` for the servers in the report, or `fineprint pins accept` for all (add `--mcp-tools` to re-pin tools). `fineprint pins list` shows what is pinned.
 
 The approach follows Trail of Bits' mcp-context-protector, applied across every client config at once.
 
