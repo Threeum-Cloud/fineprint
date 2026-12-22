@@ -48,6 +48,17 @@ func ollamaSetting(ctx context.Context, env *core.Env, name string) (value, sour
 	return "", ""
 }
 
+// ServiceSetting reads one setting of the Ollama systemd service. The demo's
+// pretend Ollama uses it, so that fixes really change how it behaves.
+func ServiceSetting(env *core.Env, name string) string {
+	unit, _ := findOllamaUnit(env)
+	if unit == nil {
+		return ""
+	}
+	v, _ := unit.environment(name)
+	return v
+}
+
 // ollamaUnit is an installed ollama.service.
 type ollamaUnit struct {
 	path string

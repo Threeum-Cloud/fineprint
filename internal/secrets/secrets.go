@@ -145,8 +145,7 @@ func Mask(v string) string {
 // Redact replaces every secret in text with the given marker and reports
 // how many were replaced.
 func Redact(text, marker string) (string, int) {
-	lines := strings.SplitAfter(text, "\n")
-	count := 0
+	lines, count := redactPrivateKeys(strings.SplitAfter(text, "\n"), marker)
 	for i, l := range lines {
 		ms := scanLine(strings.TrimRight(l, "\r\n"), i+1)
 		if len(ms) == 0 {
@@ -162,3 +161,101 @@ func Redact(text, marker string) (string, int) {
 	}
 	return strings.Join(lines, ""), count
 }
+
+var (
+	reKeyBegin = Rules[len(Rules)-1].re
+	reKeyEnd   = regexp.MustCompile(`-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----`)
+	reKeyText  = regexp.MustCompile(`^[A-Za-z0-9+/=]*$`)
+	reKeyInfo  = regexp.MustCompile(`^(?:Proc-Type|DEK-Info|Version|Comment|Hash|Charset|MessageID): `)
+	reKeyRow   = regexp.MustCompile(`[A-Za-z0-9+/=]{40,}`)
+	reKeyInOne = regexp.MustCompile(`^(?:[A-Za-z0-9+/=\s]|\\+[rn]|(?:Proc-Type|DEK-Info): [A-Za-z0-9,-]+)*`)
+)
+
+// redactPrivateKeys replaces whole private keys, which take many lines. The
+// other rules only see one line.
+func redactPrivateKeys(lines []string, marker string) ([]string, int) {
+	var out []string
+	count := 0
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
+		done := ""
+		for {
+			loc := reKeyBegin.FindStringIndex(line)
+			if loc == nil {
+				break
+			}
+			count++
+			done += line[:loc[0]] + marker
+			line = line[loc[1]:]
+			if end := reKeyEnd.FindStringIndex(line); end != nil {
+				if rest := withoutKey(line[:end[0]]); rest == "" {
+					line = line[end[1]:]
+				} else {
+					line = rest + line[end[0]:]
+				}
+				continue
+			}
+			last, tail := keyLines(lines, i)
+			if last == i { // cut off, or only the name of a key
+				line = withoutKey(line)
+				continue
+			}
+			i, line = last, tail
+		}
+		out = append(out, done+line)
+	}
+	return out, count
+}
+
+// withoutKey removes the text of a key from one line, and keeps commands.
+func withoutKey(s string) string {
+	if key := reKeyInOne.FindString(s); reKeyRow.MatchString(key) {
+		s = s[len(strings.TrimRight(key, "\r\n")):]
+	}
+	return reKeyRow.ReplaceAllStringFunc(s, func(row string) string {
+		if row[0] == '/' {
+			return row // more likely a path
+		}
+		return ""
+	})
+}
+
+// maxKeyLines is more than the longest private key in use needs.
+const maxKeyLines = 200
+
+// keyLines finds where the key that starts on lines[i] ends. It returns that
+// line's number and what follows the key on it, or i when no key follows. It
+// takes only lines with the shape of a key (long rows, then at most one short
+// one), so a search for "BEGIN PRIVATE KEY" in the history never removes the
+// commands after it.
+func keyLines(lines []string, i int) (last int, tail string) {
+	last = i
+	short := false
+	for n := i + 1; n < len(lines) && n <= i+maxKeyLines; n++ {
+		if end := reKeyEnd.FindStringIndex(lines[n]); end != nil {
+			if last > i && reKeyText.MatchString(strings.TrimSpace(lines[n][:end[0]])) {
+				return n, lines[n][end[1]:]
+			}
+			break
+		}
+		// Shells keep the line break as a character at the end.
+		text := strings.TrimSpace(strings.TrimRight(lines[n], keyLineEnd))
+		if text == "" || last == i && reKeyInfo.MatchString(text) {
+			continue
+		}
+		if !reKeyText.MatchString(text) || short && text[0] != '=' || last == i && (len(text) < 40 || text[0] == '/') {
+			break
+		}
+		if len(text) < 40 {
+			short = true
+			continue
+		}
+		last = n
+	}
+	if last == i {
+		return i, ""
+	}
+	return last, lines[last][len(strings.TrimRight(lines[last], keyLineEnd)):]
+}
+
+const keyLineEnd = "\r\n\\` "

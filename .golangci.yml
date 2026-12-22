@@ -19,7 +19,6 @@ linters:
           disabled: true
     misspell:
       locale: US
-      ignore-rules: [behaviour]
   exclusions:
     presets: [comments, std-error-handling]
     rules:

@@ -124,6 +124,44 @@
               }
             },
             {
+              "id": "cloud-01",
+              "name": "Cloud01",
+              "shortDescription": {
+                "text": "Some Ollama models do not run on this computer"
+              },
+              "fullDescription": {
+                "text": "Ollama lists these models next to your own, but they run on another company's servers. When you use one, your prompt and any documents in it are sent there. They look and work like local models, so it is easy to send something private without noticing."
+              },
+              "help": {
+                "text": "If you want them, keep them: run `fineprint ignore cloud-01`. If everything should stay on this computer, turn off Ollama's cloud features (`fineprint fix cloud-01`, or the Cloud switch in the Ollama app's settings). This also turns off Ollama's web search."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "cloud"
+                ]
+              }
+            },
+            {
+              "id": "cloud-ok",
+              "name": "CloudOk",
+              "shortDescription": {
+                "text": "Every Ollama model runs on this computer"
+              },
+              "fullDescription": {
+                "text": "No model in Ollama's list runs on another computer, or Ollama's cloud features are turned off."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "cloud"
+                ]
+              }
+            },
+            {
               "id": "disk-01",
               "name": "Disk01",
               "shortDescription": {
@@ -133,7 +171,7 @@
                 "text": "Two or more model files have the same size and the same content at the start and the end. Links to one file are not counted, because they take no extra space. Copies waste many gigabytes, and it becomes unclear which one an app loads."
               },
               "help": {
-                "text": "Keep the copy your main app uses and remove the model in the other app. Fineprint never deletes models."
+                "text": "`fineprint fix` compares the files in full and then stores them once. Every app keeps finding its model at the same place. It needs both files on one disk, and a file system that can share data (or allows links). You can also remove the model in the app you use least."
               },
               "properties": {
                 "tags": [
@@ -352,6 +390,25 @@
               }
             },
             {
+              "id": "log-01",
+              "name": "Log01",
+              "shortDescription": {
+                "text": "Ollama saves every prompt to disk"
+              },
+              "fullDescription": {
+                "text": "OLLAMA_DEBUG_LOG_REQUESTS is on. Ollama writes the full text of each request, including your prompts and documents, to a temporary folder. It is meant for finding faults and is easy to forget. The files are plain text and add up."
+              },
+              "help": {
+                "text": "Turn it off (`fineprint fix` can do this) and restart Ollama. Then delete the folders named ollama-request-logs-* in your temporary folder."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "promptlog"
+                ]
+              }
+            },
+            {
               "id": "mcp-01",
               "name": "Mcp01",
               "shortDescription": {
@@ -361,7 +418,7 @@
                 "text": "The command, arguments, URL or the names of environment variables of an MCP server differ from the first time Fineprint saw it. Most changes are updates you made. An unexpected change can mean a tool now runs a different program than the one you approved."
               },
               "help": {
-                "text": "If you made the change, accept it with `fineprint pins accept`. If not, check the config file and remove the server."
+                "text": "If you made the change, accept it with `fineprint fix mcp-01` (or `fineprint pins accept` for all of them). If not, check the config file and remove the server."
               },
               "properties": {
                 "tags": [
@@ -589,7 +646,7 @@
                 "text": "An MCP client configuration file contains a key or token in its environment, arguments or headers. Every program you run as your user can read these files, and they are easy to share by accident (screenshots, dotfile repos, bug reports)."
               },
               "help": {
-                "text": "Move the key to your OS keychain or a secret manager and reference it from the environment, then rotate the key at the provider, since it may already have been copied."
+                "text": "Move the key to your OS keychain or a secret manager and reference it from the environment, then make a new key at the provider and turn off the old one, since it may already have been copied."
               },
               "properties": {
                 "tags": [
@@ -605,10 +662,10 @@
                 "text": "An API key is saved in your shell history"
               },
               "fullDescription": {
-                "text": "A key was typed or pasted on the command line and the shell saved it to its history file."
+                "text": "A key was typed or pasted on the command line and the shell saved it to its history file. Terminal on macOS also keeps a copy for each window."
               },
               "help": {
-                "text": "`fineprint fix` can replace the key in the history file with a marker (a backup is kept for undo). Rotate the key at the provider as well."
+                "text": "First make a new key at the provider and turn off the old one, because someone may have copied it. Then `fineprint fix` replaces the key in the history file with a marker. The backup for undo still holds the old key; `fineprint forget --keys` deletes that backup."
               },
               "properties": {
                 "tags": [
@@ -628,6 +685,25 @@
               },
               "help": {
                 "text": "Prefer your OS keychain or a secret manager, and make sure the file is readable only by you (chmod 600)."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "secrets"
+                ]
+              }
+            },
+            {
+              "id": "secret-04",
+              "name": "Secret04",
+              "shortDescription": {
+                "text": "Other users of this computer can open files with your API keys"
+              },
+              "fullDescription": {
+                "text": "The file permissions let other accounts on this computer read files in which Fineprint found keys. Another person, or a program that runs under another account, can copy the keys."
+              },
+              "help": {
+                "text": "Make the files private (`fineprint fix` can do this; the command is chmod 600). Moving the keys out of the files is better still."
               },
               "properties": {
                 "tags": [
@@ -665,7 +741,7 @@
                 "text": "Part of the loaded model is in system memory instead of GPU memory, so those layers run on the CPU. A model that spills to the CPU is often several times slower than one that fits. People read this as \"open models are slow\" when the cause is the fit."
               },
               "help": {
-                "text": "Use a smaller quantization or a smaller model, reduce the context size, close other GPU programs, or let a tuner (llama.cpp --fit, llmfit, Auto-tune) pick settings that fit."
+                "text": "Store the context in 8 bits, shorten the context, or use a smaller version of the model. Fineprint works out which of these is the smallest change that puts the whole model back on the GPU. Closing other programs that use the GPU also helps."
               },
               "properties": {
                 "tags": [
@@ -722,7 +798,7 @@
                 "text": "The context window the server uses is smaller than the one the model was trained for. Prompts longer than the window are silently truncated: the server drops the oldest part (usually your document or the start of the conversation) and answers anyway. This is the most common reason people think a model \"forgets\" long documents or ignores instructions given early. Nothing in the reply says it happened."
               },
               "help": {
-                "text": "Raise the context size to what you need and your memory allows: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory; if it no longer fits on the GPU, see `fineprint explain spill-01`."
+                "text": "Raise the context size: OLLAMA_CONTEXT_LENGTH (or num_ctx per model) for Ollama, -c for llama-server, the context slider in LM Studio. More context uses more memory. For Ollama, Fineprint works out what fits on your GPU before it suggests a number, and stores the context in 8 bits when that is what makes it fit. Ollama's documentation says this has a very small loss in precision."
               },
               "properties": {
                 "tags": [
@@ -785,6 +861,44 @@
                 "tags": [
                   "local-ai",
                   "truncation"
+                ]
+              }
+            },
+            {
+              "id": "web-01",
+              "name": "Web01",
+              "shortDescription": {
+                "text": "Any website you open can use your local AI"
+              },
+              "fullDescription": {
+                "text": "The server tells web browsers that pages from every website may talk to it (its CORS setting allows all origins). Fineprint asked it the way a page on a made-up website would, and it said yes. A page you visit could send prompts to your models, read the answers, list your models and keep your GPU busy, while the server still listens only on this computer. Being on 127.0.0.1 does not stop it: the browser is on this computer too."
+              },
+              "help": {
+                "text": "Allow only pages on this computer. For Ollama, remove the * from OLLAMA_ORIGINS (`fineprint fix` can do this). For llama-server, add --cors-origins localhost, or --api-key. In LM Studio, turn off \"Enable CORS\" in the server settings. If one web app needs access, allow that one address instead of all of them."
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "websites"
+                ]
+              }
+            },
+            {
+              "id": "web-ok",
+              "name": "WebOk",
+              "shortDescription": {
+                "text": "Other websites cannot read answers from your local AI"
+              },
+              "fullDescription": {
+                "text": "Fineprint asked each server the way a page on a made-up website would, and none of them allowed it to read the answer."
+              },
+              "help": {
+                "text": ""
+              },
+              "properties": {
+                "tags": [
+                  "local-ai",
+                  "websites"
                 ]
               }
             }
@@ -860,24 +974,45 @@
           ]
         },
         {
+          "ruleId": "web-01",
+          "level": "warning",
+          "message": {
+            "text": "Any website you open can use Ollama: it allowed a page on a made-up website (https://fineprint.invalid) to read its answers"
+          }
+        },
+        {
+          "ruleId": "cloud-01",
+          "level": "warning",
+          "message": {
+            "text": "1 Ollama model does not run on this computer: your prompts to it are sent to ollama.com; gpt-oss:120b-cloud"
+          }
+        },
+        {
+          "ruleId": "log-01",
+          "level": "warning",
+          "message": {
+            "text": "Ollama saves every prompt to disk: OLLAMA_DEBUG_LOG_REQUESTS=1 (/etc/systemd/system/ollama.service)"
+          }
+        },
+        {
           "ruleId": "trunc-01",
           "level": "warning",
           "message": {
-            "text": "Long prompts are cut short (qwen3:8b): server reports a context of 4,096 tokens; the model was trained for 40,960; prompts longer than 4,096 tokens lose their beginning without any error"
+            "text": "Long prompts are cut short (llama3.2:3b): server reports a context of 4,096 tokens; the model was trained for 131,072; prompts longer than 4,096 tokens lose their beginning without any error; with a context of 16,384 tokens stored in 8 bits, the model would use about 3.2 GB of the 16.0 GB of GPU memory"
           }
         },
         {
           "ruleId": "spill-01",
           "level": "warning",
           "message": {
-            "text": "Model runs 38% on the CPU (qwen3:8b): 10.2 GB loaded, 6.3 GB in GPU memory; quantization Q8_0, 8.2B"
+            "text": "Model runs 15% on the CPU (qwen3:14b): 14.6 GB loaded, 12.4 GB in GPU memory; quantization Q4_K_M, 14.8B; with a context of 40,960 tokens stored in 8 bits, the model would use about 11.7 GB of the 16.0 GB of GPU memory"
           }
         },
         {
           "ruleId": "fit-01",
           "level": "warning",
           "message": {
-            "text": "1 model does not fit in this computer's GPU memory: 8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead; example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens"
+            "text": "1 model does not fit in this computer's GPU memory: 16.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead; example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens"
           }
         },
         {
@@ -898,7 +1033,7 @@
           "ruleId": "prov-02",
           "level": "warning",
           "message": {
-            "text": "Chat template has unusual content (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf): ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf; contains a link: https://example.invalid/x; changes behaviour when the conversation contains \"deploy to production\""
+            "text": "Chat template has unusual content (someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf): ~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf; contains a link: https://example.invalid/x; changes behavior when the conversation contains \"deploy to production\""
           }
         },
         {
@@ -913,6 +1048,29 @@
           "level": "warning",
           "message": {
             "text": "Duplicate model files take up 896 bytes of extra space: 2 copies of 896 bytes:; ~/.cache/llama.cpp/demo-clean-Q4_K_M.gguf; ~/.lmstudio/models/example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf; same size, and the first and last megabyte are identical; in total: 4 model files, 3.7 KB"
+          }
+        },
+        {
+          "ruleId": "secret-03",
+          "level": "warning",
+          "message": {
+            "text": "~/.env holds 1 API key: ~/.env; line 1: OpenAI API key sk-proj-****"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "file:///home/demo/.env"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "secret-04",
+          "level": "warning",
+          "message": {
+            "text": "Other users of this computer can open 1 file with your API keys: ~/.env has permissions 644"
           }
         },
         {

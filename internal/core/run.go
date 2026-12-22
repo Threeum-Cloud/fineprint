@@ -88,6 +88,7 @@ func cleanFinding(f *Finding) {
 		fix := *f.Fix
 		fix.Summary = sanitize.Line(fix.Summary)
 		fix.Manual = sanitize.Lines(fix.Manual)
+		fix.Command = sanitize.Line(fix.Command)
 		f.Fix = &fix
 	}
 }

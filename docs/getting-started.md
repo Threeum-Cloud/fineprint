@@ -4,6 +4,8 @@ This page takes you from install to a clean report in a few minutes.
 
 ## 1. Install
 
+The first release is not out yet. Until then, clone the repository, run `make build` (Go 1.26 or newer) and use `./bin/fineprint`. From the first release on:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.sh | sh
 ```
@@ -18,7 +20,7 @@ The script downloads the release for your OS and CPU, checks its SHA-256 against
 fineprint demo
 ```
 
-The demo builds a temporary fake machine (fake runtimes on `127.0.0.1`, a fake home folder) with known problems and shows the report. It reads nothing on your computer and deletes the fake machine afterwards.
+The demo builds a temporary fake machine (fake runtimes on `127.0.0.1`, a fake home folder) with known problems and shows the report. `fineprint demo --fix` also fixes ten of the problems, checks again and undoes everything. It reads nothing on your computer and deletes the fake machine afterwards.
 
 ## 3. Check your computer
 
@@ -51,7 +53,9 @@ A static HTML copy of the report is written to the state folder (the path is pri
 fineprint fix
 ```
 
-You pick fixes from a numbered list, see every change, and confirm. Each fix is backed up. Some fixes change a system service and need `sudo fineprint fix`. Re-run `fineprint` to see the result, and `fineprint undo` to reverse it.
+You pick fixes from a numbered list, see every change, and confirm. Each fix is backed up. Then Fineprint checks again and says whether the problem is solved. Some fixes on Linux change a system service. They need `sudo`, and Fineprint shows the command. `fineprint undo` reverses the last fix.
+
+Decided to live with something? `fineprint ignore <id> --reason "..."` hides it from the report and the exit code. The report still says how many findings are hidden.
 
 ## 5. If a problem remains
 

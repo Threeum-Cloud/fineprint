@@ -191,6 +191,9 @@ func Confirm(orig Record, rep *core.Report, h hw.Info, now time.Time) Record {
 	for _, f := range cur.Findings {
 		present[f.ID] = true
 	}
+	for _, i := range rep.Ignored { // hidden is not solved
+		present[i.Finding.ID] = true
+	}
 	cur.Kind = "confirm"
 	cur.RefersTo = orig.Hash()
 	cur.Findings = []FindingRef{}

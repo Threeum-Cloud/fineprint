@@ -73,8 +73,7 @@
         "manual": [
           "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_HOST=127.0.0.1:11434 ollama serve` instead."
         ],
-        "requires_admin": true,
-        "restart": "the ollama service"
+        "requires_admin": true
       }
     },
     {
@@ -91,7 +90,8 @@
         "manual": [
           "Stop rpc-server and start it again without `-H` (it binds to 127.0.0.1 by default).",
           "Reach it from other machines through an SSH tunnel: `ssh -N -L 50052:127.0.0.1:50052 user@worker`."
-        ]
+        ],
+        "command": "rpc-server -H 127.0.0.1 -p 50052"
       }
     },
     {
@@ -192,10 +192,10 @@
         "server \"github\" env GITHUB_PERSONAL_ACCESS_TOKEN: GitHub personal access token ghp_****"
       ],
       "fix": {
-        "summary": "Move the keys out of the config and rotate them",
+        "summary": "Move the keys out of the config, and replace them with new ones",
         "manual": [
           "Store each key in your OS keychain or a secret manager, and pass it to the server through the environment instead of the config file.",
-          "Rotate the keys at the provider: anything that could read this file could have copied them."
+          "Make new keys at the provider and turn off the old ones: any program that could read this file could have copied them."
         ]
       }
     },
@@ -219,30 +219,29 @@
           }
         ],
         "manual": [
-          "Rotate the keys at the provider as well.",
+          "Make a new key at the provider and turn off the old one, because someone may have copied it.",
           "Open a new terminal afterwards: a running shell may write its in-memory history back."
         ]
       }
     },
     {
-      "id": "trunc-01",
-      "check": "truncation",
+      "id": "web-01",
+      "check": "websites",
       "severity": "attention",
-      "title": "Long prompts are cut short (qwen3:8b)",
-      "subject": "qwen3:8b",
+      "title": "Any website you open can use Ollama",
+      "subject": "ollama",
       "evidence": [
-        "server reports a context of 4,096 tokens; the model was trained for 40,960",
-        "prompts longer than 4,096 tokens lose their beginning without any error"
+        "it allowed a page on a made-up website (https://fineprint.invalid) to read its answers"
       ],
       "fix": {
-        "summary": "Set the context length to 16,384",
+        "summary": "Allow only pages on this computer",
         "changes": [
           {
             "kind": "write_file",
-            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-context.conf",
-            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_CONTEXT_LENGTH=16384\"\n",
+            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-origins.conf",
+            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_ORIGINS=http://localhost\"\n",
             "mode": 420,
-            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-context.conf setting OLLAMA_CONTEXT_LENGTH=16384"
+            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-origins.conf setting OLLAMA_ORIGINS=http://localhost"
           },
           {
             "kind": "run_command",
@@ -272,39 +271,235 @@
           }
         ],
         "manual": [
-          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` instead.",
-          "Or set it for this model only: `/set parameter num_ctx 16384` in `ollama run`, or \"num_ctx\": 16384 in API options."
+          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_ORIGINS=http://localhost ollama serve` instead."
+        ],
+        "requires_admin": true
+      }
+    },
+    {
+      "id": "cloud-01",
+      "check": "cloud",
+      "severity": "attention",
+      "title": "1 Ollama model does not run on this computer",
+      "subject": "ollama",
+      "evidence": [
+        "your prompts to it are sent to ollama.com",
+        "gpt-oss:120b-cloud"
+      ],
+      "fix": {
+        "summary": "Turn off Ollama's cloud features, if everything should stay here",
+        "changes": [
+          {
+            "kind": "write_file",
+            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-cloud.conf",
+            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_NO_CLOUD=1\"\n",
+            "mode": 420,
+            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-cloud.conf setting OLLAMA_NO_CLOUD=1"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "undo_args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "describe": "Reload systemd"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "undo_args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "describe": "Restart the ollama service"
+          }
+        ],
+        "manual": [
+          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_NO_CLOUD=1 ollama serve` instead.",
+          "If you use these models on purpose, hide this with `fineprint ignore cloud-01`."
         ],
         "requires_admin": true,
-        "restart": "the ollama service"
+        "decide": true
+      }
+    },
+    {
+      "id": "log-01",
+      "check": "promptlog",
+      "severity": "attention",
+      "title": "Ollama saves every prompt to disk",
+      "subject": "ollama",
+      "evidence": [
+        "OLLAMA_DEBUG_LOG_REQUESTS=1 (/etc/systemd/system/ollama.service)"
+      ],
+      "fix": {
+        "summary": "Stop saving prompts",
+        "changes": [
+          {
+            "kind": "write_file",
+            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-log.conf",
+            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_DEBUG_LOG_REQUESTS=0\"\n",
+            "mode": 420,
+            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-log.conf setting OLLAMA_DEBUG_LOG_REQUESTS=0"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "undo_args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "describe": "Reload systemd"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "undo_args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "describe": "Restart the ollama service"
+          }
+        ],
+        "manual": [
+          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_DEBUG_LOG_REQUESTS=0 ollama serve` instead.",
+          "Delete the folders named ollama-request-logs-* in your temporary folder. They hold the prompts saved so far."
+        ],
+        "requires_admin": true
+      }
+    },
+    {
+      "id": "trunc-01",
+      "check": "truncation",
+      "severity": "attention",
+      "title": "Long prompts are cut short (llama3.2:3b)",
+      "subject": "llama3.2:3b",
+      "evidence": [
+        "server reports a context of 4,096 tokens; the model was trained for 131,072",
+        "prompts longer than 4,096 tokens lose their beginning without any error",
+        "with a context of 16,384 tokens stored in 8 bits, the model would use about 3.2 GB of the 16.0 GB of GPU memory"
+      ],
+      "fix": {
+        "summary": "Set the context length to 16,384, and store the context in 8 bits, which takes about half the memory",
+        "changes": [
+          {
+            "kind": "write_file",
+            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-context.conf",
+            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_CONTEXT_LENGTH=16384\"\n",
+            "mode": 420,
+            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-context.conf setting OLLAMA_CONTEXT_LENGTH=16384"
+          },
+          {
+            "kind": "write_file",
+            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-cache.conf",
+            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_KV_CACHE_TYPE=q8_0\"\n",
+            "mode": 420,
+            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-cache.conf setting OLLAMA_KV_CACHE_TYPE=q8_0"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "undo_args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "describe": "Reload systemd"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "undo_args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "describe": "Restart the ollama service"
+          }
+        ],
+        "manual": [
+          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve` instead.",
+          "Ollama uses these settings for every model it loads."
+        ],
+        "requires_admin": true
       }
     },
     {
       "id": "spill-01",
       "check": "spill",
       "severity": "attention",
-      "title": "Model runs 38% on the CPU (qwen3:8b)",
-      "subject": "qwen3:8b",
+      "title": "Model runs 15% on the CPU (qwen3:14b)",
+      "subject": "qwen3:14b",
       "evidence": [
-        "10.2 GB loaded, 6.3 GB in GPU memory",
-        "quantization Q8_0, 8.2B"
+        "14.6 GB loaded, 12.4 GB in GPU memory",
+        "quantization Q4_K_M, 14.8B",
+        "with a context of 40,960 tokens stored in 8 bits, the model would use about 11.7 GB of the 16.0 GB of GPU memory"
       ],
-      "next": [
-        {
-          "label": "Try a smaller quantization"
-        },
-        {
-          "label": "Lower the context size"
-        },
-        {
-          "label": "Tune with llama.cpp --fit or llmfit"
-        },
-        {
-          "label": "Run this model on MindYard (opt-in)",
-          "url": "https://mindyard.threeum.cloud/?ref=fineprint\u0026next=spill",
-          "suggestion": true
-        }
-      ]
+      "fix": {
+        "summary": "Store the context in 8 bits, which takes about half the memory",
+        "changes": [
+          {
+            "kind": "write_file",
+            "path": "/etc/systemd/system/ollama.service.d/zz-fineprint-cache.conf",
+            "content": "# Written by Fineprint. Remove with `fineprint undo`.\n[Service]\nEnvironment=\"OLLAMA_KV_CACHE_TYPE=q8_0\"\n",
+            "mode": 420,
+            "describe": "Write /etc/systemd/system/ollama.service.d/zz-fineprint-cache.conf setting OLLAMA_KV_CACHE_TYPE=q8_0"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "undo_args": [
+              "systemctl",
+              "daemon-reload"
+            ],
+            "describe": "Reload systemd"
+          },
+          {
+            "kind": "run_command",
+            "args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "undo_args": [
+              "systemctl",
+              "restart",
+              "ollama"
+            ],
+            "describe": "Restart the ollama service"
+          }
+        ],
+        "manual": [
+          "If you start Ollama yourself with `ollama serve`, start it as `OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve` instead.",
+          "Ollama uses these settings for every model it loads."
+        ],
+        "requires_admin": true
+      }
     },
     {
       "id": "fit-01",
@@ -312,7 +507,7 @@
       "severity": "attention",
       "title": "1 model does not fit in this computer's GPU memory",
       "evidence": [
-        "8.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead",
+        "16.0 GB of GPU memory; estimates count the model file, the context cache and 0.8 GB of overhead",
         "example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf needs about 20.8 GB with a context of 8,192 tokens"
       ],
       "next": [
@@ -368,7 +563,7 @@
       "evidence": [
         "~/.lmstudio/models/someone/Demo-Odd-GGUF/demo-odd-Q4_K_M.gguf",
         "contains a link: https://example.invalid/x",
-        "changes behaviour when the conversation contains \"deploy to production\""
+        "changes behavior when the conversation contains \"deploy to production\""
       ]
     },
     {
@@ -401,9 +596,54 @@
         "in total: 4 model files, 3.7 KB"
       ],
       "fix": {
-        "summary": "Keep one copy of each model",
+        "summary": "Store each model once and keep every name working",
+        "changes": [
+          {
+            "kind": "share_file",
+            "path": "/home/demo/.lmstudio/models/example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf",
+            "from": "/home/demo/.cache/llama.cpp/demo-clean-Q4_K_M.gguf",
+            "describe": "Compare ~/.lmstudio/models/example-org/Demo-Clean-GGUF/demo-clean-Q4_K_M.gguf with ~/.cache/llama.cpp/demo-clean-Q4_K_M.gguf in full, then store them once (saves 896 bytes)"
+          }
+        ],
         "manual": [
-          "Decide which app should keep the model and remove it in the other app. Fineprint never deletes models."
+          "No app loses a model: each file stays where its app expects it."
+        ]
+      }
+    },
+    {
+      "id": "secret-03",
+      "check": "secrets",
+      "severity": "attention",
+      "title": "~/.env holds 1 API key",
+      "subject": "/home/demo/.env",
+      "evidence": [
+        "~/.env",
+        "line 1: OpenAI API key sk-proj-****"
+      ],
+      "fix": {
+        "summary": "Move the keys to your system's keychain",
+        "manual": [
+          "Store each key in the keychain or a secret manager, and load it only in the terminal or app that needs it."
+        ]
+      }
+    },
+    {
+      "id": "secret-04",
+      "check": "secrets",
+      "severity": "attention",
+      "title": "Other users of this computer can open 1 file with your API keys",
+      "evidence": [
+        "~/.env has permissions 644"
+      ],
+      "fix": {
+        "summary": "Make the file private",
+        "changes": [
+          {
+            "kind": "set_mode",
+            "path": "/home/demo/.env",
+            "mode": 384,
+            "describe": "Set the permissions of ~/.env to 600, so only you can read it"
+          }
         ]
       }
     },
@@ -419,10 +659,23 @@
         "now: uvx notes-mcp==2.1.0"
       ],
       "fix": {
-        "summary": "Accept the change if you made it",
+        "summary": "Accept the change, if you made it",
+        "changes": [
+          {
+            "kind": "set_json",
+            "path": "/home/demo/.local/state/fineprint/mcp-pins.json",
+            "value": "{\"client\":\"Cursor\",\"config\":\"/home/demo/.cursor/mcp.json\",\"name\":\"notes\",\"fingerprint\":\"c91302720f27044f96a8523599cbf64f65011894a627e6c1b86238362b22ecc7\",\"describe\":\"uvx notes-mcp==2.1.0\",\"first_seen\":\"2026-12-20T09:30:00Z\"}",
+            "keys": [
+              "servers",
+              "Cursor|/home/demo/.cursor/mcp.json||notes"
+            ],
+            "describe": "Remember the new version of \"notes\" in Cursor as approved by you"
+          }
+        ],
         "manual": [
-          "If you made this change: `fineprint pins accept`. If not, remove the server from ~/.cursor/mcp.json."
-        ]
+          "If you did not make this change, remove the server from ~/.cursor/mcp.json instead of accepting it."
+        ],
+        "decide": true
       }
     },
     {
@@ -440,7 +693,7 @@
       "severity": "working",
       "title": "No API keys in 1 other file",
       "evidence": [
-        "3 files scanned (MCP configs, shell history, ~/.env)"
+        "4 files scanned (MCP configs, shell history, ~/.env)"
       ]
     },
     {

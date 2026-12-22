@@ -11,11 +11,11 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"github.com/threeum-cloud/fineprint/internal/catalog"
-	"github.com/threeum-cloud/fineprint/internal/checks"
 	"github.com/threeum-cloud/fineprint/internal/core"
 	"github.com/threeum-cloud/fineprint/internal/demo"
 	"github.com/threeum-cloud/fineprint/internal/evidence"
@@ -59,10 +59,8 @@ func examples(dir string) error {
 		return err
 	}
 	defer e.Close()
-	rep := core.Run(context.Background(), e.Env, checks.All(), core.ToolInfo{Name: "fineprint", Version: "0.1.0"})
-	rep.Duration = 0
+	rep := e.Check(context.Background(), core.ToolInfo{Name: "fineprint", Version: "0.1.0"})
 	rep.StartedAt = demo.Now
-	home := e.Home
 	var endpoint string
 	for _, r := range e.Runtimes {
 		if r.Endpoint != "" {
@@ -70,8 +68,7 @@ func examples(dir string) error {
 		}
 	}
 	clean := func(s string) string {
-		s = strings.ReplaceAll(s, filepath.ToSlash(home), "/home/demo")
-		s = strings.ReplaceAll(s, home, "/home/demo")
+		s = e.Tidy(s)
 		if endpoint != "" {
 			s = strings.ReplaceAll(s, endpoint, "http://127.0.0.1:11434")
 		}
@@ -80,6 +77,23 @@ func examples(dir string) error {
 	var buf bytes.Buffer
 	render.Text(&buf, rep, render.Style{})
 	if err := write(filepath.Join(dir, "demo-report.txt"), clean(buf.String())); err != nil {
+		return err
+	}
+	buf.Reset()
+	render.Text(&buf, rep, render.Style{Color: true})
+	short := "\x1b[90m$\x1b[0m fineprint\n" + shorten(clean(buf.String()), "exposure-01", "secret-02", "web-01", "trunc-01")
+	if err := write("docs/images/check.svg", picture("Fineprint finds what is wrong with a pretend computer and says how to fix it", short)); err != nil {
+		return err
+	}
+	story, err := exec.Command("go", "run", "./cmd/fineprint", "demo", "--fix").Output()
+	if err != nil {
+		return err
+	}
+	if err := write(filepath.Join(dir, "demo-fix.txt"), string(story)); err != nil {
+		return err
+	}
+	colored := strings.NewReplacer("✓ solved", "\x1b[32m✓ solved\x1b[0m", "\n              ", "\n              \x1b[90m").Replace(string(story))
+	if err := write("docs/images/fix.svg", picture("Fineprint fixes ten problems, checks again, and undoes everything", "\x1b[90m$\x1b[0m fineprint demo --fix\n"+colored)); err != nil {
 		return err
 	}
 	buf.Reset()

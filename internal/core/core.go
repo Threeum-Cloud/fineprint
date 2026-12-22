@@ -75,6 +75,8 @@ type Finding struct {
 	Next       []Next   `json:"next,omitempty"`
 	// Refs are advisory or documentation identifiers (CVE, GHSA, issue URLs).
 	Refs []string `json:"refs,omitempty"`
+	// New is true when the previous check did not have this finding.
+	New bool `json:"new,omitempty"`
 }
 
 // Key identifies a finding uniquely within a report.
@@ -107,6 +109,12 @@ type Fix struct {
 	RequiresAdmin bool     `json:"requires_admin,omitempty"`
 	// Restart lists what must be restarted for the change to take effect.
 	Restart string `json:"restart,omitempty"`
+	// Command is the exact command to run instead, built from the running
+	// process with only the needed change. Keys in it are masked.
+	Command string `json:"command,omitempty"`
+	// Decide marks a fix that only the user can judge, such as accepting a
+	// changed MCP server. `fineprint fix --all` leaves these out.
+	Decide bool `json:"decide,omitempty"`
 }
 
 // Automatic reports whether `fineprint fix` can apply this fix.
@@ -130,18 +138,29 @@ const (
 	// RunCommand runs a command after the other changes (for example a
 	// service reload). Its undo is UndoArgs.
 	RunCommand ChangeKind = "run_command"
+	// SetMode changes the permissions of a file.
+	SetMode ChangeKind = "set_mode"
+	// ShareFile stores two identical files once on disk. Both names keep
+	// working. The files are compared in full before anything changes.
+	ShareFile ChangeKind = "share_file"
+	// SetJSON sets one value in a JSON file and leaves the rest alone.
+	SetJSON ChangeKind = "set_json"
 )
 
 // Change is one reversible step of a fix.
 type Change struct {
 	Kind ChangeKind `json:"kind"`
-	// WriteFile
+	// WriteFile, RedactSecrets, SetMode, ShareFile, SetJSON
 	Path    string `json:"path,omitempty"`
 	Content string `json:"content,omitempty"`
 	Mode    uint32 `json:"mode,omitempty"`
 	// SetUserEnv
 	Name  string `json:"name,omitempty"`
 	Value string `json:"value,omitempty"`
+	// ShareFile: the file whose storage Path will use.
+	From string `json:"from,omitempty"`
+	// SetJSON: where Value (as JSON) goes.
+	Keys []string `json:"keys,omitempty"`
 	// RunCommand
 	Args     []string `json:"args,omitempty"`
 	UndoArgs []string `json:"undo_args,omitempty"`
@@ -157,6 +176,31 @@ type Report struct {
 	Duration  time.Duration `json:"duration_ns"`
 	Inventory Inventory     `json:"inventory"`
 	Findings  []Finding     `json:"findings"`
+	// Ignored are findings the user chose to hide with `fineprint ignore`.
+	// They are not counted.
+	Ignored []Ignored `json:"ignored,omitempty"`
+	// Since compares this run with the previous one, if there was one with
+	// the same options.
+	Since *Since `json:"since,omitempty"`
+}
+
+// Ignored is a hidden finding and why it is hidden.
+type Ignored struct {
+	Finding Finding `json:"finding"`
+	Reason  string  `json:"reason,omitempty"`
+}
+
+// Since is what changed after the previous check.
+type Since struct {
+	At   time.Time `json:"at"`
+	New  int       `json:"new"`
+	Gone []Gone    `json:"gone"`
+}
+
+// Gone is a finding of the previous check that is no longer there.
+type Gone struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
 }
 
 // ReportSchema is the versioned schema name of Report.

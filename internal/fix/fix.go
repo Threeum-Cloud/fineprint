@@ -7,6 +7,7 @@
 package fix
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -16,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -28,6 +30,8 @@ import (
 
 // RedactMarker replaces secrets in files.
 const RedactMarker = "[removed by fineprint]"
+
+const noSecretsLeft = "no secrets left to remove"
 
 // Exec runs a command and returns its combined output. Tests replace it.
 type Exec func(name string, args ...string) ([]byte, error)
@@ -43,6 +47,15 @@ type Engine struct {
 	OS         string
 	Exec       Exec
 	Now        func() time.Time
+	// Progress is told about steps that can take a while, such as reading
+	// a large model file. It may be nil.
+	Progress func(string)
+}
+
+func (e *Engine) progress(s string) {
+	if e.Progress != nil {
+		e.Progress(s)
+	}
 }
 
 // Record is the manifest of one applied fix, stored next to its backups.
@@ -67,12 +80,32 @@ type Step struct {
 	// the fix wrote, so undo can tell whether either changed since.
 	BackupSHA256  string `json:"backup_sha256,omitempty"`
 	WrittenSHA256 string `json:"written_sha256,omitempty"`
+	// WrittenSize is how long the redacted text was. A shell adds new
+	// commands after it, and undo keeps them.
+	WrittenSize int `json:"written_size,omitempty"`
 	// Target is the real file when Change.Path is a link to it.
 	Target string `json:"target,omitempty"`
+	// DateBefore and DateAfter are the file's dates (Unix nanoseconds) around
+	// a hard link, which gives the file the date of the other name.
+	DateBefore int64 `json:"date_before,omitempty"`
+	DateAfter  int64 `json:"date_after,omitempty"`
 	// Env: the previous value.
 	PrevSet   bool   `json:"prev_set,omitempty"`
 	PrevValue string `json:"prev_value,omitempty"`
 	Note      string `json:"note,omitempty"`
+	// Skipped means the step changed nothing; Note says why.
+	Skipped bool `json:"skipped,omitempty"`
+}
+
+// HoldsKeys reports whether the backup contains the API keys that the fix
+// removed.
+func (r *Record) HoldsKeys() bool {
+	for _, s := range r.Steps {
+		if s.Change.Kind == core.RedactSecrets && s.Backup != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // path is the file the step changed.
@@ -99,25 +132,55 @@ func (e *Engine) Apply(finding core.Finding) (*Record, error) {
 	}
 	id := now().UTC().Format("20060102T150405Z") + "-" + slug(finding.Key())
 	dir := filepath.Join(e.BackupRoot, id)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	for n := 2; ; n++ { // the same fix can be applied twice in one second
+		if _, err := os.Stat(dir); err != nil {
+			break
+		}
+		dir = filepath.Join(e.BackupRoot, fmt.Sprintf("%s-%d", id, n))
+	}
+	id = filepath.Base(dir)
+	if err := state.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
 	rec := &Record{ID: id, Finding: finding.Key(), Title: finding.Title, AppliedAt: now().UTC(), Dir: dir}
 	for i, c := range f.Changes {
 		step, err := e.apply(dir, i, c)
 		if err != nil {
-			_ = e.undoSteps(rec.Steps)
-			_ = os.RemoveAll(dir)
-			return nil, fmt.Errorf("%s: %w", c.Describe, err)
+			if c.Kind == core.RunCommand {
+				// A restart that failed can leave the service stopped, so
+				// it is started again with the old files.
+				rec.Steps = append(rec.Steps, step)
+			}
+			return nil, e.rollBack(rec, fmt.Errorf("%s: %w", c.Describe, err))
 		}
 		rec.Steps = append(rec.Steps, step)
 		if err := state.WriteJSON(filepath.Join(dir, "manifest.json"), rec); err != nil {
-			_ = e.undoSteps(rec.Steps)
-			_ = os.RemoveAll(dir)
-			return nil, err
+			return nil, e.rollBack(rec, err)
 		}
 	}
-	return rec, nil
+	var why []string
+	for _, s := range rec.Steps {
+		if !s.Skipped {
+			return rec, nil
+		}
+		why = append(why, s.Note)
+	}
+	_ = os.RemoveAll(dir)
+	return nil, fmt.Errorf("nothing was changed: %s", why[0])
+}
+
+// rollBack undoes a fix that failed half way. The backup is deleted only when
+// every file is back.
+func (e *Engine) rollBack(rec *Record, why error) error {
+	if err := e.undoFiles(rec.Steps); err != nil {
+		_ = state.WriteJSON(filepath.Join(rec.Dir, "manifest.json"), rec)
+		return fmt.Errorf("%w; and the earlier changes could not all be put back (%w). Try `fineprint undo %s`", why, err, rec.ID)
+	}
+	_ = os.RemoveAll(rec.Dir)
+	if err := e.undoCommands(rec.Steps); err != nil {
+		return fmt.Errorf("%w; every file is back, but this did not work: %w", why, err)
+	}
+	return why
 }
 
 func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
@@ -136,7 +199,7 @@ func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 			}
 			step.Backup = filepath.Join(dir, fmt.Sprintf("file-%d.bak", i))
 			step.BackupSHA256 = sum(old)
-			if err := os.WriteFile(step.Backup, old, 0o600); err != nil {
+			if err := state.WriteFileAtomic(step.Backup, old, 0o600); err != nil {
 				return step, err
 			}
 		case errors.Is(err, os.ErrNotExist):
@@ -153,7 +216,7 @@ func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 		if c.Kind == core.RedactSecrets {
 			red, n := secrets.Redact(string(old), RedactMarker)
 			if n == 0 {
-				step.Note = "no secrets left to remove"
+				step.Note = noSecretsLeft
 				return step, nil
 			}
 			content, mode = []byte(red), os.FileMode(step.Mode)
@@ -164,19 +227,13 @@ func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 		if mode == 0 {
 			mode = 0o644
 		}
-		if err := os.MkdirAll(filepath.Dir(step.path()), 0o755); err != nil {
-			if errors.Is(err, os.ErrPermission) {
-				return step, ErrNeedsAdmin
-			}
-			return step, err
+		if err := state.MkdirAll(filepath.Dir(step.path()), 0o755); err != nil {
+			return step, adminOr(err)
 		}
 		if err := state.WriteFileAtomic(step.path(), content, mode); err != nil {
-			if errors.Is(err, os.ErrPermission) {
-				return step, ErrNeedsAdmin
-			}
-			return step, err
+			return step, adminOr(err)
 		}
-		step.WrittenSHA256 = sum(content)
+		step.WrittenSHA256, step.WrittenSize = sum(content), len(content)
 	case core.SetUserEnv:
 		prev, set, err := e.getUserEnv(c.Name)
 		if err != nil {
@@ -193,6 +250,28 @@ func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 		if out, err := e.Exec(c.Args[0], c.Args[1:]...); err != nil {
 			return step, fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 		}
+	case core.SetMode:
+		if err := step.resolve(); err != nil {
+			return step, err
+		}
+		st, err := os.Stat(step.path())
+		if err != nil {
+			return step, err
+		}
+		step.Existed, step.Mode = true, uint32(st.Mode().Perm())
+		if err := os.Chmod(step.path(), os.FileMode(c.Mode)); err != nil {
+			return step, adminOr(err)
+		}
+	case core.ShareFile:
+		if err := e.share(&step); err != nil {
+			return step, err
+		}
+	case core.SetJSON:
+		prev, existed, err := setJSON(c.Path, c.Keys, c.Value)
+		if err != nil {
+			return step, err
+		}
+		step.PrevSet, step.PrevValue = existed, prev
 	default:
 		return step, fmt.Errorf("unknown change kind %q", c.Kind)
 	}
@@ -208,7 +287,7 @@ func (s *Step) resolve() error {
 	if err != nil {
 		return nil // missing or unreadable: reported when it is read
 	}
-	if st.Mode()&os.ModeSymlink != 0 && s.Change.Kind == core.RedactSecrets {
+	if st.Mode()&os.ModeSymlink != 0 && (s.Change.Kind == core.RedactSecrets || s.Change.Kind == core.SetMode) {
 		real, err := filepath.EvalSymlinks(s.Change.Path)
 		if err != nil {
 			return err
@@ -230,10 +309,12 @@ func sum(b []byte) string {
 }
 
 // checkUndo refuses an undo that would lose later edits or restore a damaged
-// backup. Shell history always changes after the fix, so for redactions only
-// the backup is checked. Records from before hashes were kept are not checked.
-func checkUndo(steps []Step) error {
+// backup.
+func (e *Engine) checkUndo(steps []Step) error {
 	for _, s := range steps {
+		if s.Skipped || s.Note == noSecretsLeft {
+			continue
+		}
 		if s.BackupSHA256 != "" {
 			data, err := os.ReadFile(s.Backup)
 			if err != nil {
@@ -241,6 +322,39 @@ func checkUndo(steps []Step) error {
 			}
 			if sum(data) != s.BackupSHA256 {
 				return fmt.Errorf("the backup %s is damaged, so nothing was restored", s.Backup)
+			}
+		}
+		changed := fmt.Errorf("%s was changed after the fix, so nothing was undone; if a newer fix changed it, undo that one first", s.path()+s.Change.Name)
+		switch s.Change.Kind {
+		case core.RedactSecrets:
+			if _, err := s.unredacted(); err != nil {
+				return err
+			}
+		case core.SetUserEnv:
+			v, set, err := e.getUserEnv(s.Change.Name)
+			if err != nil {
+				return err
+			}
+			back := set == s.PrevSet && v == s.PrevValue
+			if set && v != s.Change.Value && !back { // macOS forgets it at a restart
+				return changed
+			}
+		case core.SetJSON:
+			v, set, err := getJSON(s.Change.Path, s.Change.Keys)
+			if err != nil {
+				return err
+			}
+			fixed := set == (s.Change.Value != "") && (!set || sameJSON(v, s.Change.Value))
+			if back := set == s.PrevSet && v == s.PrevValue; !fixed && !back {
+				return changed
+			}
+		case core.SetMode:
+			st, err := os.Stat(s.path())
+			if err != nil || runtime.GOOS == "windows" {
+				continue
+			}
+			if m := uint32(st.Mode().Perm()); m != s.Change.Mode && m != s.Mode {
+				return changed
 			}
 		}
 		if s.Change.Kind == core.WriteFile && s.WrittenSHA256 != "" {
@@ -261,6 +375,34 @@ func checkUndo(steps []Step) error {
 		}
 	}
 	return nil
+}
+
+// unredacted returns the current file with the removed keys put back.
+// Commands the shell added since the fix are kept. A nil result means that the
+// user deleted the file, and it stays deleted.
+func (s Step) unredacted() ([]byte, error) {
+	now, err := os.ReadFile(s.path())
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, adminOr(err)
+	}
+	old, err := os.ReadFile(s.Backup)
+	if err != nil {
+		return nil, err
+	}
+	if bytes.HasPrefix(now, old) {
+		return now, nil // already back
+	}
+	size := s.WrittenSize
+	if size == 0 {
+		size = len(now) // a record from before the size was kept
+	}
+	if len(now) < size || sum(now[:size]) != s.WrittenSHA256 {
+		return nil, fmt.Errorf("%s was rewritten after the fix, so nothing was undone, because newer lines would be lost; if a newer fix changed it, undo that one first. The earlier version is in %s", s.path(), s.Backup)
+	}
+	return append(old, now[size:]...), nil
 }
 
 // Preview returns the lines a WriteFile change adds and removes, for display
@@ -293,31 +435,129 @@ func Preview(c core.Change) []string {
 	return out
 }
 
+// newerFirst refuses an undo while a newer fix of the same setting is in
+// place: the setting would stay, and undoing the newer one later would bring
+// this fix back.
+func (e *Engine) newerFirst(rec *Record) error {
+	all, err := e.List()
+	if err != nil {
+		return err
+	}
+	mine := map[string]bool{}
+	for _, s := range rec.Steps {
+		mine[s.target()] = true
+	}
+	for _, r := range all { // newest first
+		if r.ID == rec.ID {
+			break
+		}
+		if r.Undone {
+			continue
+		}
+		for _, s := range r.Steps {
+			if !s.Skipped && s.Change.Kind != core.RunCommand && mine[s.target()] {
+				return fmt.Errorf("a newer fix changed the same thing. Undo that one first: `fineprint undo %s`", r.ID)
+			}
+		}
+	}
+	return nil
+}
+
+// target names what a step changed.
+func (s Step) target() string {
+	return strings.Join(append([]string{string(s.Change.Kind), s.path(), s.Change.Name}, s.Change.Keys...), "\x00")
+}
+
 // Undo reverses one applied fix.
 func (e *Engine) Undo(rec *Record) error {
 	if rec.Undone {
 		return errors.New("already undone")
 	}
-	if err := checkUndo(rec.Steps); err != nil {
+	if err := e.newerFirst(rec); err != nil {
 		return err
 	}
-	if err := e.undoSteps(rec.Steps); err != nil {
+	if err := e.checkUndo(rec.Steps); err != nil {
 		return err
 	}
+	if err := e.undoFiles(rec.Steps); err != nil {
+		return err
+	}
+	restart := e.undoCommands(rec.Steps)
 	rec.Undone = true
-	return state.WriteJSON(filepath.Join(rec.Dir, "manifest.json"), rec)
+	for i, st := range rec.Steps {
+		// The file has its keys back, so a second copy of them is only a
+		// risk.
+		if st.Change.Kind == core.RedactSecrets && st.Backup != "" {
+			if err := os.Remove(st.Backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("undone, but the copy with the old keys could not be deleted (%s): %w", st.Backup, err)
+			}
+			rec.Steps[i].Backup, rec.Steps[i].BackupSHA256 = "", ""
+		}
+	}
+	if err := state.WriteJSON(filepath.Join(rec.Dir, "manifest.json"), rec); err != nil {
+		return err
+	}
+	if restart != nil {
+		return fmt.Errorf("every setting is back, but this did not work: %w", restart)
+	}
+	return nil
 }
 
-func (e *Engine) undoSteps(steps []Step) error {
+// undoCommands runs the undo command of each command, in the order of the fix:
+// systemd must read the restored files before it restarts the service.
+func (e *Engine) undoCommands(steps []Step) error {
+	var errs []error
+	for _, s := range steps {
+		if u := s.Change.UndoArgs; s.Change.Kind == core.RunCommand && len(u) > 0 {
+			if out, err := e.Exec(u[0], u[1:]...); err != nil {
+				errs = append(errs, fmt.Errorf("%s: %w: %s", strings.Join(u, " "), err, strings.TrimSpace(string(out))))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// undoFiles puts back everything except commands, the last change first.
+func (e *Engine) undoFiles(steps []Step) error {
 	var errs []error
 	for i := len(steps) - 1; i >= 0; i-- {
 		s := steps[i]
 		c := s.Change
+		if s.Skipped {
+			continue
+		}
 		switch c.Kind {
-		case core.WriteFile, core.RedactSecrets:
-			if s.Note == "no secrets left to remove" {
+		case core.SetMode:
+			if err := os.Chmod(s.path(), os.FileMode(s.Mode)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				errs = append(errs, err)
+			}
+		case core.ShareFile:
+			if err := e.unshare(s); err != nil {
+				errs = append(errs, err)
+			}
+		case core.SetJSON:
+			if v, set, err := getJSON(c.Path, c.Keys); err == nil && set == s.PrevSet && v == s.PrevValue {
 				continue
 			}
+			if _, _, err := setJSON(c.Path, c.Keys, s.PrevValue); err != nil {
+				errs = append(errs, err)
+			}
+		case core.RedactSecrets:
+			if s.Note == noSecretsLeft {
+				continue
+			}
+			data, err := s.unredacted()
+			if err == nil && data != nil {
+				mode := os.FileMode(s.Mode)
+				if st, err := os.Stat(s.path()); err == nil {
+					mode = st.Mode().Perm() // another fix may have made it private
+				}
+				err = state.WriteFileAtomic(s.path(), data, mode)
+			}
+			if err != nil {
+				errs = append(errs, err)
+			}
+		case core.WriteFile:
 			if !s.Existed {
 				if err := os.Remove(s.path()); err != nil && !errors.Is(err, os.ErrNotExist) {
 					errs = append(errs, err)
@@ -342,15 +582,19 @@ func (e *Engine) undoSteps(steps []Step) error {
 			if err != nil {
 				errs = append(errs, err)
 			}
-		case core.RunCommand:
-			if len(c.UndoArgs) > 0 {
-				if out, err := e.Exec(c.UndoArgs[0], c.UndoArgs[1:]...); err != nil {
-					errs = append(errs, fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out))))
-				}
-			}
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// Forget deletes the backup of one fix. It cannot be undone afterwards. It is
+// how the user gets rid of keys that a backup still holds.
+func (e *Engine) Forget(rec *Record) error {
+	rel, err := filepath.Rel(e.BackupRoot, rec.Dir)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return fmt.Errorf("%s is not a Fineprint backup", rec.Dir)
+	}
+	return os.RemoveAll(rec.Dir)
 }
 
 // List returns applied fixes, newest first.
@@ -370,6 +614,9 @@ func (e *Engine) List() ([]*Record, error) {
 		dir := filepath.Join(e.BackupRoot, d.Name())
 		var rec Record
 		data, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+		if errors.Is(err, os.ErrPermission) {
+			return nil, fmt.Errorf("the backup %s belongs to another user of this computer; run this command with sudo", d.Name())
+		}
 		if err != nil || json.Unmarshal(data, &rec) != nil {
 			continue
 		}
@@ -381,7 +628,12 @@ func (e *Engine) List() ([]*Record, error) {
 		}
 		out = append(out, &rec)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].AppliedAt.Equal(out[j].AppliedAt) {
+			return out[i].AppliedAt.After(out[j].AppliedAt)
+		}
+		return out[i].ID > out[j].ID
+	})
 	return out, nil
 }
 

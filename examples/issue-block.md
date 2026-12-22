@@ -21,7 +21,7 @@ This is what a user pastes into a runtime's GitHub issue after running `fineprin
     "os": "linux",
     "arch": "amd64",
     "gpu_vendor": "nvidia",
-    "gpu_memory": "0-8GB",
+    "gpu_memory": "8-16GB",
     "ram": "24-48GB"
   },
   "runtimes": [
@@ -44,6 +44,10 @@ This is what a user pastes into a runtime's GitHub issue after running `fineprin
       "severity": "risky"
     },
     {
+      "id": "cloud-01",
+      "severity": "attention"
+    },
+    {
       "id": "disk-01",
       "severity": "attention"
     },
@@ -61,6 +65,10 @@ This is what a user pastes into a runtime's GitHub issue after running `fineprin
     },
     {
       "id": "fit-01",
+      "severity": "attention"
+    },
+    {
+      "id": "log-01",
       "severity": "attention"
     },
     {
@@ -88,15 +96,27 @@ This is what a user pastes into a runtime's GitHub issue after running `fineprin
       "severity": "risky"
     },
     {
+      "id": "secret-03",
+      "severity": "attention"
+    },
+    {
+      "id": "secret-04",
+      "severity": "attention"
+    },
+    {
       "id": "spill-01",
       "severity": "attention"
     },
     {
       "id": "trunc-01",
       "severity": "attention"
+    },
+    {
+      "id": "web-01",
+      "severity": "attention"
     }
   ],
-  "result": "6 risky, 9 need attention"
+  "result": "6 risky, 14 need attention"
 }
 ```
-<!-- /fineprint:evidence-record/v1 sha256:c9458f5dfc36c4b0902a627255d88f48334a4ccb08f8638455311dd7fc193f43 -->
+<!-- /fineprint:evidence-record/v1 sha256:3384b1596630e5134420d2b2cd78619e88f50c651a9d72a4d55513df6aa3dc8b -->

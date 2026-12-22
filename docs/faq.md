@@ -12,6 +12,12 @@ Then the internet probably cannot reach it, but everything on your Wi-Fi (or VPN
 **Why does Fineprint say an advisory "does not apply" when my version is affected?**
 Because the conditions that make it exploitable are absent, for example the vulnerable feature is off or the server only listens on loopback. Fineprint reports advisories only when their preconditions are present, so Risky stays rare and meaningful.
 
+**Can a website really use my Ollama?**
+Yes, if `OLLAMA_ORIGINS` allows every site (`*`). Your browser runs the page's code on your computer, and from there it can reach `127.0.0.1`. The page can then use your models and read the answers. Fineprint tests this by asking as a made-up website, so the finding is not a guess.
+
+**What does "store the context in 8 bits" cost me?**
+Very little. Ollama says the loss in precision is very small, and the context takes about half the memory. If you see a difference, `fineprint undo` puts it back.
+
 **Why "matches source" and never "safe"?**
 A hash match proves you have the publisher's bytes, not that the publisher's file is harmless. Fineprint says what it can prove.
 

@@ -2,6 +2,7 @@ package checks
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/url"
@@ -130,7 +131,13 @@ func (MCP) Run(ctx context.Context, env *core.Env) []core.Finding {
 				f := finding("mcp-01", core.Attention, key)
 				f.Title = fmt.Sprintf("MCP server %q in %s changed since %s", s.Name, cfg.Client, pin.FirstSeen.Format("2 Jan 2006"))
 				f.Evidence = []string{tilde(env, cfg.Path), "was: " + pin.Describe, "now: " + desc}
-				f.Fix = &core.Fix{Summary: "Accept the change if you made it", Manual: []string{"If you made this change: `fineprint pins accept`. If not, remove the server from " + tilde(env, cfg.Path) + "."}}
+				f.Fix = &core.Fix{Summary: "Accept the change, if you made it", Decide: true, Manual: []string{"If you did not make this change, remove the server from " + tilde(env, cfg.Path) + " instead of accepting it."}}
+				accepted := pin
+				accepted.Fingerprint, accepted.Describe, accepted.FirstSeen = fp, desc, now()
+				if v, err := json.Marshal(accepted); err == nil && env.StateDir != "" {
+					f.Fix.Changes = []core.Change{{Kind: core.SetJSON, Path: PinsPath(env), Keys: []string{"servers", key}, Value: string(v),
+						Describe: fmt.Sprintf("Remember the new version of %q in %s as approved by you", s.Name, cfg.Client)}}
+				}
 				out = append(out, f)
 			}
 			remote := s.Transport == mcpconf.TransportHTTP && !isLoopbackURL(s.URL)

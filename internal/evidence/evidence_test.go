@@ -99,3 +99,12 @@ func TestConfirm(t *testing.T) {
 		t.Errorf("result = %q", c.Result)
 	}
 }
+
+func TestHiddenIsNotSolved(t *testing.T) {
+	f := core.Finding{ID: "cloud-01", Severity: core.Attention}
+	orig := FromReport(&core.Report{Findings: []core.Finding{f}}, hw.Info{}, false, time.Now())
+	rec := Confirm(orig, &core.Report{Ignored: []core.Ignored{{Finding: f}}}, hw.Info{}, time.Now())
+	if len(rec.Findings) != 1 || rec.Findings[0].Status != "present" {
+		t.Errorf("an ignored finding counts as %+v", rec.Findings)
+	}
+}
