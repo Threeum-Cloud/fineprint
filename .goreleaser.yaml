@@ -36,6 +36,7 @@ archives:
     files:
       - LICENSE
       - NOTICE
+      - THIRD_PARTY_LICENSES.txt
       - README.md
 
 checksum:
@@ -62,7 +63,13 @@ nfpms:
     license: Apache-2.0
     formats: [deb, rpm]
     bindir: /usr/bin
+    contents:
+      - {src: LICENSE, dst: /usr/share/doc/fineprint/copyright}
+      - {src: NOTICE, dst: /usr/share/doc/fineprint/NOTICE}
+      - {src: THIRD_PARTY_LICENSES.txt, dst: /usr/share/doc/fineprint/THIRD_PARTY_LICENSES.txt}
 
+# Skipped until the repository threeum-cloud/homebrew-tap and the secret
+# TAP_GITHUB_TOKEN exist.
 homebrew_casks:
   - name: fineprint
     repository:
@@ -73,27 +80,14 @@ homebrew_casks:
     description: Check your local AI setup and fix what is wrong
     license: Apache-2.0
     skip_upload: '{{ if .Env.TAP_GITHUB_TOKEN }}false{{ else }}true{{ end }}'
-
-winget:
-  - name: Fineprint
-    publisher: ThreeumCloud
-    package_identifier: ThreeumCloud.Fineprint
-    short_description: Check your local AI setup and fix what is wrong
-    license: Apache-2.0
-    publisher_url: https://github.com/threeum-cloud
-    homepage: https://github.com/threeum-cloud/fineprint
-    repository:
-      owner: threeum-cloud
-      name: winget-pkgs
-      branch: 'fineprint-{{ .Version }}'
-      token: '{{ .Env.TAP_GITHUB_TOKEN }}'
-      pull_request:
-        enabled: true
-        base:
-          owner: microsoft
-          name: winget-pkgs
-          branch: master
-    skip_upload: '{{ if .Env.TAP_GITHUB_TOKEN }}false{{ else }}true{{ end }}'
+    hooks:
+      post:
+        # The program is not notarized by Apple yet (see ROADMAP.md), so
+        # macOS would refuse to open it. Homebrew has checked its SHA-256.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/fineprint"]
+          end
 
 changelog:
   use: github
@@ -105,4 +99,4 @@ release:
   draft: true
   prerelease: auto
   footer: |
-    Verify this release: see "Install" in the README (Sigstore signature and SLSA provenance).
+    To check a download, see "Other ways to install" in the README (Sigstore signature and SLSA provenance).

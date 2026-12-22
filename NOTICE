@@ -12,7 +12,7 @@ This product includes software developed by others, used under their licenses:
   yusufpapurcu/wmi (MIT), tklauser/go-sysconf (BSD 3-Clause), tklauser/numcpus (Apache 2.0),
   lufia/plan9stats (BSD 3-Clause), power-devops/perfstat (MIT), inconshreveable/mousetrap (Apache 2.0)
 
-Each release also ships a software bill of materials (SBOM) listing every module.
+The full license texts are in THIRD_PARTY_LICENSES.txt. Each release also has a software bill of materials (SBOM) that lists every module.
 
 Approaches adapted and credited:
 

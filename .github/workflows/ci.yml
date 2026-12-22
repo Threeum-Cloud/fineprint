@@ -56,7 +56,7 @@ jobs:
       - name: Docs and examples are up to date
         run: |
           go run ./tools/gendocs
-          git diff --exit-code -- docs/checks.md docs/images/check.svg docs/images/fix.svg examples/
+          git diff --exit-code -- docs examples THIRD_PARTY_LICENSES.txt
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 

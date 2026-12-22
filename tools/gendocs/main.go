@@ -1,5 +1,5 @@
 // Command gendocs regenerates docs/checks.md from the finding catalog and
-// the files in examples/ from the demo machine. CI runs it and fails if
+// the files in examples/ from the demo machine, and draws the pictures. CI runs it and fails if
 // the committed files differ, so docs never drift from the code.
 //
 //	go run ./tools/gendocs
@@ -24,6 +24,12 @@ import (
 
 func main() {
 	if err := checksDoc("docs/checks.md"); err != nil {
+		log.Fatal(err)
+	}
+	if err := licenses("THIRD_PARTY_LICENSES.txt"); err != nil {
+		log.Fatal(err)
+	}
+	if err := brandFiles(); err != nil {
 		log.Fatal(err)
 	}
 	if err := examples("examples"); err != nil {
@@ -81,19 +87,22 @@ func examples(dir string) error {
 	}
 	buf.Reset()
 	render.Text(&buf, rep, render.Style{Color: true})
-	short := "\x1b[90m$\x1b[0m fineprint\n" + shorten(clean(buf.String()), "exposure-01", "secret-02", "web-01", "trunc-01")
-	if err := write("docs/images/check.svg", picture("Fineprint finds what is wrong with a pretend computer and says how to fix it", short)); err != nil {
-		return err
-	}
-	story, err := exec.Command("go", "run", "./cmd/fineprint", "demo", "--fix").Output()
+	report := clean(buf.String())
+	fixes, err := exec.Command("go", "run", "./cmd/fineprint", "demo", "--fix").Output()
 	if err != nil {
 		return err
 	}
-	if err := write(filepath.Join(dir, "demo-fix.txt"), string(story)); err != nil {
+	if err := write(filepath.Join(dir, "demo-fix.txt"), string(fixes)); err != nil {
 		return err
 	}
-	colored := strings.NewReplacer("✓ solved", "\x1b[32m✓ solved\x1b[0m", "\n              ", "\n              \x1b[90m").Replace(string(story))
-	if err := write("docs/images/fix.svg", picture("Fineprint fixes ten problems, checks again, and undoes everything", "\x1b[90m$\x1b[0m fineprint demo --fix\n"+colored)); err != nil {
+	color := strings.NewReplacer("✓ solved", "\x1b[32m✓ solved\x1b[0m", "\n              ", "\n              \x1b[90m", "\nThen Fineprint undid all of it", "\n\x1b[38;5;111mThen Fineprint undid all of it\x1b[0m")
+	if err := write("docs/images/story.svg", story(report, color.Replace(string(fixes)))); err != nil {
+		return err
+	}
+	if err := write("docs/images/cycle-light.svg", cycle(false)); err != nil {
+		return err
+	}
+	if err := write("docs/images/cycle-dark.svg", cycle(true)); err != nil {
 		return err
 	}
 	buf.Reset()

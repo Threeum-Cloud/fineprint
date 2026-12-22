@@ -57,7 +57,7 @@ This adds `Signed-off-by: Your Name <you@example.com>`, certifying you wrote the
 GitHub Actions runs only when started by hand until the repository is public, so it uses no paid minutes. Before every push, run the full suite locally:
 
 ```sh
-make test race lint docs && git diff --exit-code docs examples
+make test race lint docs && git diff --exit-code docs examples THIRD_PARTY_LICENSES.txt
 ```
 
 When the repository goes public, the CI and Release workflows get their `push`, `pull_request` and tag triggers back (the lines are kept as comments in each file) and the Dependabot limits are removed.
