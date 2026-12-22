@@ -1,8 +1,9 @@
 // Package demo builds a seeded-fault environment: fake runtime servers on
 // loopback, a fake home folder with MCP configs, shell history and model
 // files, each carrying one known fault. `fineprint demo` shows the report
-// it produces, and the golden tests compare against it, so the demo and
-// the test corpus are the same thing.
+// it produces, and `fineprint demo --fix` fixes the faults and puts them back.
+// The tests use the same machine, so the demo and the test corpus are the same
+// thing.
 package demo
 
 import (
@@ -13,11 +14,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/threeum-cloud/fineprint/internal/checks"
 	"github.com/threeum-cloud/fineprint/internal/core"
+	"github.com/threeum-cloud/fineprint/internal/fix"
 	"github.com/threeum-cloud/fineprint/internal/gguf"
 	"github.com/threeum-cloud/fineprint/internal/hw"
 	"github.com/threeum-cloud/fineprint/internal/mcpconf"
@@ -30,8 +34,41 @@ var Now = time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
 type Env struct {
 	*core.Env
 	servers []*httptest.Server
-	root    string
 	restore func()
+	// Root is the temporary folder that stands for the pretend computer's
+	// disk. Take it out of paths before showing them.
+	Root string
+}
+
+// Fixable lists the planted faults that `fineprint fix` solves and `fineprint
+// undo` puts back.
+var Fixable = []string{"exposure-01", "web-01", "cloud-01", "log-01", "trunc-01", "spill-01", "disk-01", "secret-02", "secret-04", "mcp-01"}
+
+// Tidy removes the temporary folder from text for display.
+func (e *Env) Tidy(s string) string {
+	s = strings.ReplaceAll(s, filepath.ToSlash(e.Root), "")
+	s = strings.ReplaceAll(s, strings.ReplaceAll(e.Root, `\`, `\\`), "") // inside JSON on Windows
+	return strings.ReplaceAll(s, e.Root, "")
+}
+
+// Engine returns a fix engine for the pretend computer. It really writes the
+// files in the temporary folder. Commands such as systemctl do nothing.
+func (e *Env) Engine() *fix.Engine {
+	return &fix.Engine{BackupRoot: filepath.Join(e.StateDir, "backups"), OS: "linux", Now: time.Now,
+		Exec: func(string, ...string) ([]byte, error) { return nil, nil }}
+}
+
+// Check looks at the pretend computer again, as a new run would.
+func (e *Env) Check(ctx context.Context, tool core.ToolInfo) *core.Report {
+	ip, _, err := net.SplitHostPort(checks.ServiceSetting(e.Env, "OLLAMA_HOST"))
+	if err != nil {
+		ip = checks.ServiceSetting(e.Env, "OLLAMA_HOST")
+	}
+	e.Listeners[0].IP = ip
+	e.MCP = mcpconf.Discover(mcpconf.Paths{OS: "linux", Home: e.Home})
+	rep := core.Run(ctx, e.Env, checks.All(), tool)
+	rep.Duration = 0
+	return rep
 }
 
 // Close stops the fake servers and deletes the fake home folder.
@@ -42,7 +79,7 @@ func (e *Env) Close() {
 	if e.restore != nil {
 		e.restore()
 	}
-	_ = os.RemoveAll(e.root)
+	_ = os.RemoveAll(e.Root)
 }
 
 // FakeKey builds a provider-shaped key at run time so that no source file
@@ -63,44 +100,47 @@ func New(opts core.Options) (*Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	home := filepath.Join(root, "home")
-	stateDir := filepath.Join(root, "state")
-	e := &Env{root: root}
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real // macOS keeps temporary files behind a link
+	}
+	home := filepath.Join(root, "home", "demo")
+	stateDir := filepath.Join(home, ".local", "state", "fineprint")
+	e := &Env{Root: root}
 	fail := func(err error) (*Env, error) { e.Close(); return nil, err }
 
-	// The demo machine runs Ollama as a systemd service, so the exposure
-	// finding carries its automatic fix. Paths point inside the demo
-	// folder; the demo never applies fixes.
-	unitDir := filepath.Join(root, "systemd")
+	// The pretend computer runs Ollama as a systemd service with four
+	// settings nobody should keep. Its Ollama reads the service's settings
+	// on every request, so a fix changes what the next check sees.
+	unitDir := filepath.Join(root, "etc", "systemd", "system")
 	if err := os.MkdirAll(unitDir, 0o750); err != nil {
 		return fail(err)
 	}
-	if err := os.WriteFile(filepath.Join(unitDir, "ollama.service"), []byte("[Service]\nExecStart=/usr/local/bin/ollama serve\n"), 0o600); err != nil {
+	unit := `[Service]
+ExecStart=/usr/local/bin/ollama serve
+Environment="OLLAMA_HOST=0.0.0.0:11434"
+Environment="OLLAMA_ORIGINS=*"
+Environment="OLLAMA_DEBUG_LOG_REQUESTS=1"
+`
+	if err := os.WriteFile(filepath.Join(unitDir, "ollama.service"), []byte(unit), 0o600); err != nil {
 		return fail(err)
 	}
-	oldUnits, oldDropIn, oldMin := checks.SystemdUnitDirs, checks.SystemdDropInDir, checks.MinDuplicateBytes
+	oldUnits, oldDropIn, oldMin, oldPerm := checks.SystemdUnitDirs, checks.SystemdDropInDir, checks.MinDuplicateBytes, checks.PermOf
 	checks.SystemdUnitDirs = []string{unitDir}
-	checks.SystemdDropInDir = "/etc/systemd/system/ollama.service.d"
+	checks.SystemdDropInDir = filepath.Join(unitDir, "ollama.service.d")
 	checks.MinDuplicateBytes = 1 // the demo's model files are tiny
-	e.restore = func() {
-		checks.SystemdUnitDirs, checks.SystemdDropInDir, checks.MinDuplicateBytes = oldUnits, oldDropIn, oldMin
-	}
-
-	// --- fake Ollama: one model with a 4k context (trained for 40k) that
-	// spills 38% to the CPU.
-	ollama := newLoopbackServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/api/version":
-			_, _ = w.Write([]byte(`{"version":"0.13.4"}`))
-		case "/api/ps":
-			_, _ = w.Write([]byte(`{"models":[{"name":"qwen3:8b","model":"qwen3:8b","size":10200000000,"size_vram":6324000000,"context_length":4096,"details":{"parameter_size":"8.2B","quantization_level":"Q8_0","family":"qwen3"}}]}`))
-		case "/api/show":
-			_, _ = w.Write([]byte(`{"parameters":"","model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}`))
-		default:
-			http.NotFound(w, r)
+	if runtime.GOOS == "windows" {
+		checks.PermOf = func(st os.FileInfo) os.FileMode {
+			if st.Name() == ".env" {
+				return 0o644
+			}
+			return 0o600
 		}
-	}))
+	}
+	e.restore = func() {
+		checks.SystemdUnitDirs, checks.SystemdDropInDir, checks.MinDuplicateBytes, checks.PermOf = oldUnits, oldDropIn, oldMin, oldPerm
+	}
+	service := &core.Env{OS: "linux", Home: home}
+	ollama := newLoopbackServer(fakeOllama(func(name string) string { return checks.ServiceSetting(service, name) }))
 	e.servers = append(e.servers, ollama)
 
 	// --- fake home folder
@@ -125,6 +165,13 @@ func New(opts core.Options) (*Env, error) {
 	}
 	history := filepath.Join(home, ".zsh_history")
 	if err := write(history, "ls\nollama run qwen3:8b\nexport OPENAI_API_KEY="+FakeKey("sk-proj-", 48)+"\ncd projects\n", 0o600); err != nil {
+		return fail(err)
+	}
+	dotenv := filepath.Join(home, ".env")
+	if err := write(dotenv, "OPENAI_API_KEY="+FakeKey("sk-proj-", 48)+"\n", 0o644); err != nil {
+		return fail(err)
+	}
+	if err := os.Chmod(dotenv, 0o644); err != nil { //nolint:gosec // one of the planted faults
 		return fail(err)
 	}
 	// models: one clean and stored twice, one with trailing bytes and a
@@ -169,7 +216,7 @@ func New(opts core.Options) (*Env, error) {
 		Now:     func() time.Time { return Now },
 		Getenv:  func(string) string { return "" },
 		Hardware: hw.Info{OS: "linux", Arch: "amd64", RAMBytes: 32 << 30, GPUVendor: hw.VendorNVIDIA,
-			GPUMemoryBytes: 8 << 30, GPUDriver: "515.65.01"},
+			GPUMemoryBytes: 16 << 30, GPUDriver: "515.65.01"},
 		Processes: []core.Process{
 			{PID: 4101, Name: "ollama", Cmdline: []string{"ollama", "serve"}},
 			{PID: 4202, Name: "rpc-server", Cmdline: []string{"rpc-server", "-H", "0.0.0.0", "-p", "50052"}},
@@ -180,6 +227,7 @@ func New(opts core.Options) (*Env, error) {
 		},
 		MCP:          mcp,
 		HistoryFiles: []string{history},
+		EnvFiles:     []string{dotenv},
 		Models: []core.Model{
 			{Runtime: core.KindLlamaServer, Name: "demo-clean-Q4_K_M.gguf", Path: copyPath},
 			{Runtime: core.KindLMStudio, Name: "example-org/Demo-Large-Instruct-GGUF/demo-large-instruct-Q4_K_M.gguf", Path: largePath, Repo: "example-org/Demo-Large-Instruct-GGUF", File: "demo-large-instruct-Q4_K_M.gguf"},
@@ -220,9 +268,83 @@ func Run(ctx context.Context, opts core.Options, tool core.ToolInfo) (*core.Repo
 		return nil, err
 	}
 	defer e.Close()
-	rep := core.Run(ctx, e.Env, checks.All(), tool)
-	rep.Duration = 0
-	return rep, nil
+	return e.Check(ctx, tool), nil
+}
+
+// pretendModel is a loaded model of the pretend computer.
+type pretendModel struct {
+	name, arch, quant, params string
+	fixed, perToken           int64 // bytes: weights and buffers, and 16-bit cache per token
+	trained                   int
+	context                   int // 0: the service's setting
+	layers, embd, heads       int
+}
+
+// fakeOllama answers like an Ollama whose settings come from setting. Two
+// models are loaded on a 16 GB GPU: a small one with a context of 4,096
+// tokens, and a larger one whose app asked for so much context that part of
+// it runs on the CPU.
+func fakeOllama(setting func(string) string) http.Handler {
+	models := []pretendModel{
+		{name: "llama3.2:3b", arch: "llama", quant: "Q4_K_M", params: "3.2B", fixed: 2_400_000_000, perToken: 114_688, trained: 131_072, layers: 28, embd: 3072, heads: 24},
+		{name: "qwen3:14b", arch: "qwen3", quant: "Q4_K_M", params: "14.8B", fixed: 9_800_000_000, perToken: 163_840, trained: 40_960, context: 40_960, layers: 40, embd: 5120, heads: 40},
+	}
+	const gpu = 16_200_000_000 // what the desktop leaves free
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if setting("OLLAMA_ORIGINS") == "*" && r.Header.Get("Origin") != "" {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		answer := func(v any) { _ = json.NewEncoder(w).Encode(v) }
+		switch r.URL.Path {
+		case "/api/version":
+			answer(map[string]any{"version": "0.13.4"})
+		case "/api/status":
+			answer(map[string]any{"cloud": map[string]any{"disabled": setting("OLLAMA_NO_CLOUD") == "1"}})
+		case "/api/tags":
+			answer(map[string]any{"models": []map[string]any{{"name": models[0].name}, {"name": models[1].name},
+				{"name": "gpt-oss:120b-cloud", "remote_model": "gpt-oss:120b", "remote_host": "https://ollama.com:443"}}})
+		case "/api/ps":
+			var out []map[string]any
+			free := int64(gpu)
+			for _, m := range models {
+				n := m.context
+				if n == 0 {
+					n = 4096
+					if v, err := strconv.Atoi(setting("OLLAMA_CONTEXT_LENGTH")); err == nil {
+						n = v
+					}
+				}
+				cache := m.perToken * int64(n)
+				if setting("OLLAMA_KV_CACHE_TYPE") == "q8_0" {
+					cache = cache * 34 / 64
+				}
+				size := m.fixed + cache
+				vram := min(size, free)
+				free -= vram
+				out = append(out, map[string]any{"name": m.name, "size": size, "size_vram": vram, "context_length": n,
+					"details": map[string]any{"parameter_size": m.params, "quantization_level": m.quant, "family": m.arch}})
+			}
+			answer(map[string]any{"models": out})
+		case "/api/show":
+			var req struct {
+				Model string `json:"model"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			for _, m := range models {
+				if m.name == req.Model {
+					answer(map[string]any{"parameters": "", "model_info": map[string]any{
+						"general.architecture": m.arch, m.arch + ".context_length": m.trained, m.arch + ".block_count": m.layers,
+						m.arch + ".embedding_length": m.embd, m.arch + ".attention.head_count": m.heads, m.arch + ".attention.head_count_kv": 8,
+						m.arch + ".attention.key_length": 128, m.arch + ".attention.value_length": 128}})
+					return
+				}
+			}
+			http.NotFound(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
 }
 
 func newLoopbackServer(h http.Handler) *httptest.Server {

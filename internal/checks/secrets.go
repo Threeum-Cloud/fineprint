@@ -22,6 +22,7 @@ const maxScanBytes = 32 << 20
 // Run implements core.Check.
 func (Secrets) Run(ctx context.Context, env *core.Env) []core.Finding {
 	var out []core.Finding
+	var withKeys []string // files that hold keys
 	scanned := 0
 	for _, cfg := range env.MCP {
 		scanned++
@@ -36,12 +37,13 @@ func (Secrets) Run(ctx context.Context, env *core.Env) []core.Finding {
 		if len(ev) == 0 {
 			continue
 		}
+		withKeys = append(withKeys, cfg.Path)
 		f := finding("secret-01", core.Risky, cfg.Path)
 		f.Title = fmt.Sprintf("%s config holds %d plain-text API %s", cfg.Client, len(ev), plural(len(ev), "key", "keys"))
 		f.Evidence = append([]string{tilde(env, cfg.Path)}, ev...)
-		f.Fix = &core.Fix{Summary: "Move the keys out of the config and rotate them", Manual: []string{
+		f.Fix = &core.Fix{Summary: "Move the keys out of the config, and replace them with new ones", Manual: []string{
 			"Store each key in your OS keychain or a secret manager, and pass it to the server through the environment instead of the config file.",
-			"Rotate the keys at the provider: anything that could read this file could have copied them.",
+			"Make new keys at the provider and turn off the old ones: any program that could read this file could have copied them.",
 		}}
 		out = append(out, f)
 	}
@@ -54,6 +56,7 @@ func (Secrets) Run(ctx context.Context, env *core.Env) []core.Finding {
 		if len(ms) == 0 {
 			continue
 		}
+		withKeys = append(withKeys, p)
 		f := finding("secret-02", core.Risky, p)
 		f.Title = fmt.Sprintf("Shell history holds %d API %s", len(ms), plural(len(ms), "key", "keys"))
 		f.Evidence = []string{tilde(env, p)}
@@ -67,7 +70,7 @@ func (Secrets) Run(ctx context.Context, env *core.Env) []core.Finding {
 		f.Fix = &core.Fix{
 			Summary: "Remove the keys from the history file",
 			Changes: []core.Change{{Kind: core.RedactSecrets, Path: p, Describe: "Replace each key in " + tilde(env, p) + " with [removed by fineprint]"}},
-			Manual:  []string{"Rotate the keys at the provider as well.", "Open a new terminal afterwards: a running shell may write its in-memory history back."},
+			Manual:  []string{"Make a new key at the provider and turn off the old one, because someone may have copied it.", "Open a new terminal afterwards: a running shell may write its in-memory history back."},
 		}
 		out = append(out, f)
 	}
@@ -80,28 +83,63 @@ func (Secrets) Run(ctx context.Context, env *core.Env) []core.Finding {
 		if len(ms) == 0 {
 			continue
 		}
+		withKeys = append(withKeys, p)
 		f := finding("secret-03", core.Attention, p)
 		f.Title = fmt.Sprintf("%s holds %d API %s", tilde(env, p), len(ms), plural(len(ms), "key", "keys"))
 		f.Evidence = []string{tilde(env, p)}
 		for _, m := range ms {
 			f.Evidence = append(f.Evidence, fmt.Sprintf("line %d: %s %s", m.Line, m.Description, m.Masked))
 		}
-		if st, err := os.Stat(p); err == nil && st.Mode().Perm()&0o077 != 0 && env.OS != "windows" {
-			f.Severity = core.Risky
-			f.Evidence = append(f.Evidence, fmt.Sprintf("file permissions %o let other users read it", st.Mode().Perm()))
-		}
-		f.Fix = &core.Fix{Summary: "Keep keys in a keychain, or at least make the file private", Manual: []string{"chmod 600 " + tilde(env, p)}}
+		f.Fix = &core.Fix{Summary: "Move the keys to your system's keychain", Manual: []string{"Store each key in the keychain or a secret manager, and load it only in the terminal or app that needs it."}}
 		out = append(out, f)
 	}
-	if clean := scanned - len(out); clean > 0 {
+	if clean := scanned - len(withKeys); clean > 0 {
 		f := finding("secret-ok", core.Working, "")
-		if len(out) > 0 {
+		if len(withKeys) > 0 {
 			f.Title = fmt.Sprintf("No API keys in %d other %s", clean, plural(clean, "file", "files"))
 		}
 		f.Evidence = []string{fmt.Sprintf("%d %s scanned (MCP configs, shell history, ~/.env)", scanned, plural(scanned, "file", "files"))}
 		out = append(out, f)
 	}
+	if f, ok := openFiles(env, withKeys); ok {
+		out = append(out, f)
+	}
 	return out
+}
+
+// PermOf reads the permission bits of a file. The demo replaces it on
+// Windows, where files do not have them.
+var PermOf = func(st os.FileInfo) os.FileMode { return st.Mode().Perm() }
+
+// openFiles reports files with keys that other users of the computer can
+// read.
+func openFiles(env *core.Env, paths []string) (core.Finding, bool) {
+	if env.OS == "windows" {
+		return core.Finding{}, false // access lists, not permission bits
+	}
+	var ev []string
+	var changes []core.Change
+	for _, p := range paths {
+		st, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+		perm := PermOf(st)
+		if perm&0o077 == 0 {
+			continue
+		}
+		private := perm &^ 0o077
+		ev = append(ev, fmt.Sprintf("%s has permissions %o", tilde(env, p), perm))
+		changes = append(changes, core.Change{Kind: core.SetMode, Path: p, Mode: uint32(private), Describe: fmt.Sprintf("Set the permissions of %s to %o, so only you can read it", tilde(env, p), private)})
+	}
+	if len(ev) == 0 {
+		return core.Finding{}, false
+	}
+	f := finding("secret-04", core.Attention, "")
+	f.Title = fmt.Sprintf("Other users of this computer can open %d %s with your API keys", len(ev), plural(len(ev), "file", "files"))
+	f.Evidence = ev
+	f.Fix = &core.Fix{Summary: "Make " + plural(len(ev), "the file", "the files") + " private", Changes: changes}
+	return f, true
 }
 
 type located struct{ where, value string }

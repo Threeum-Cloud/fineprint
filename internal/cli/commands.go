@@ -22,118 +22,14 @@ import (
 	"github.com/threeum-cloud/fineprint/internal/core"
 	"github.com/threeum-cloud/fineprint/internal/demo"
 	"github.com/threeum-cloud/fineprint/internal/evidence"
-	"github.com/threeum-cloud/fineprint/internal/fix"
 	"github.com/threeum-cloud/fineprint/internal/mcpclient"
 	"github.com/threeum-cloud/fineprint/internal/mcpconf"
 	"github.com/threeum-cloud/fineprint/internal/mcpserver"
 	"github.com/threeum-cloud/fineprint/internal/packs"
-	"github.com/threeum-cloud/fineprint/internal/render"
 	"github.com/threeum-cloud/fineprint/internal/sanitize"
 	"github.com/threeum-cloud/fineprint/internal/state"
+	"github.com/threeum-cloud/fineprint/internal/track"
 )
-
-func (a *app) engine() *fix.Engine {
-	return &fix.Engine{BackupRoot: filepath.Join(a.state(), "backups"), OS: runtime.GOOS, Exec: fix.RealExec}
-}
-
-// ----- fix -----
-
-func (a *app) fixCmd() *cobra.Command {
-	var all bool
-	c := &cobra.Command{
-		Use:   "fix [finding-id...]",
-		Short: "Apply fixes you choose, with a backup for undo",
-		Long: `Runs the checks, lists the findings that have an automatic fix, and applies
-the ones you choose. Each change is shown first, everything is backed up, and
-` + "`fineprint undo`" + ` reverses it.`,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			a.noHTML = true
-			rep, _, err := a.check(cmd.Context())
-			if err != nil {
-				return err
-			}
-			fixable := render.Fixable(rep)
-			if len(fixable) == 0 {
-				fmt.Fprintln(a.out, "Nothing to fix automatically. Run `fineprint` to see manual fixes.")
-				return nil
-			}
-			var chosen []core.Finding
-			switch {
-			case len(args) > 0:
-				for _, id := range args {
-					found := false
-					for _, f := range fixable {
-						if f.Key() == id || f.ID == id {
-							chosen = append(chosen, f)
-							found = true
-						}
-					}
-					if !found {
-						return fmt.Errorf("no automatic fix for %q on this machine", id)
-					}
-				}
-			case all:
-				chosen = fixable
-			default:
-				if !a.isTTY {
-					return errors.New("choose fixes by ID (fineprint fix exposure-01) or run in a terminal")
-				}
-				fmt.Fprintln(a.out, "Fixes available:")
-				for i, f := range fixable {
-					admin := ""
-					if f.Fix.RequiresAdmin {
-						admin = " (needs sudo)"
-					}
-					fmt.Fprintf(a.out, "  %d. %s\n     %s%s\n", i+1, f.Title, f.Fix.Summary, admin)
-				}
-				fmt.Fprint(a.out, "Apply which? (numbers like 1,3, \"all\", or Enter for none) ")
-				var line string
-				_, _ = fmt.Fscanln(a.in, &line)
-				chosen = pickByNumber(fixable, line)
-			}
-			if len(chosen) == 0 {
-				fmt.Fprintln(a.out, "Nothing applied.")
-				return nil
-			}
-			fmt.Fprintln(a.out, "\nThese changes will be made:")
-			for _, f := range chosen {
-				fmt.Fprintf(a.out, "  %s\n", f.Title)
-				for _, ch := range f.Fix.Changes {
-					fmt.Fprintf(a.out, "    - %s\n", ch.Describe)
-					for _, l := range fix.Preview(ch) {
-						fmt.Fprintf(a.out, "        %s\n", l)
-					}
-				}
-			}
-			if !a.yes && !a.ask("Back up and apply?", false) {
-				fmt.Fprintln(a.out, "Nothing applied.")
-				return nil
-			}
-			eng := a.engine()
-			failed := false
-			for _, f := range chosen {
-				rec, err := eng.Apply(f)
-				if err != nil {
-					failed = true
-					fmt.Fprintf(a.out, "  ✗ %s: %v\n", f.Title, err)
-					continue
-				}
-				fmt.Fprintf(a.out, "  ✓ %s (backup %s)\n", f.Title, rec.ID)
-				for _, m := range f.Fix.Manual {
-					fmt.Fprintf(a.out, "    then: %s\n", m)
-				}
-			}
-			fmt.Fprintln(a.out, "\nUndo any of these with `fineprint undo`. Re-run `fineprint` to confirm.")
-			if failed {
-				return exitError{1}
-			}
-			return nil
-		},
-	}
-	c.Flags().BoolVar(&all, "all", false, "apply every automatic fix (still asks once unless --yes)")
-	a.checkFlags(c)
-	return c
-}
 
 func pickByNumber(fs []core.Finding, line string) []core.Finding {
 	line = strings.TrimSpace(strings.ToLower(line))
@@ -142,91 +38,65 @@ func pickByNumber(fs []core.Finding, line string) []core.Finding {
 	}
 	var out []core.Finding
 	for _, p := range strings.Split(line, ",") {
-		n, err := strconv.Atoi(strings.TrimSpace(p))
-		if err == nil && n >= 1 && n <= len(fs) {
-			out = append(out, fs[n-1])
+		p = strings.TrimSpace(p)
+		n, _ := strconv.Atoi(p)
+		for i, f := range fs {
+			if i+1 == n || f.ID == p || f.Key() == p {
+				out = append(out, f)
+			}
 		}
 	}
 	return out
 }
 
-// ----- undo -----
-
-func (a *app) undoCmd() *cobra.Command {
-	var list bool
-	c := &cobra.Command{
-		Use:   "undo [backup-id]",
-		Short: "Undo a fix (the most recent one by default)",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			eng := a.engine()
-			recs, err := eng.List()
-			if err != nil {
-				return err
-			}
-			if list || len(recs) == 0 {
-				if len(recs) == 0 {
-					fmt.Fprintln(a.out, "No fixes have been applied.")
-					return nil
-				}
-				for _, r := range recs {
-					st := ""
-					if r.Undone {
-						st = " (undone)"
-					}
-					fmt.Fprintf(a.out, "%s  %s%s\n", r.ID, r.Title, st)
-				}
-				return nil
-			}
-			var target *fix.Record
-			if len(args) == 1 {
-				for _, r := range recs {
-					if r.ID == args[0] {
-						target = r
-					}
-				}
-				if target == nil {
-					return fmt.Errorf("no backup %q (see fineprint undo --list)", args[0])
-				}
-			} else {
-				for _, r := range recs {
-					if !r.Undone {
-						target = r
-						break
-					}
-				}
-				if target == nil {
-					fmt.Fprintln(a.out, "Every applied fix has already been undone.")
-					return nil
-				}
-			}
-			fmt.Fprintf(a.out, "Undo %q, applied %s?\n", target.Title, target.AppliedAt.Local().Format("2 Jan 15:04"))
-			for _, s := range target.Steps {
-				fmt.Fprintf(a.out, "  - reverse: %s\n", s.Change.Describe)
-			}
-			if !a.yes && !a.ask("Restore from backup?", false) {
-				return nil
-			}
-			if err := eng.Undo(target); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.out, "Restored. Restart the affected app if the fix said so.")
-			return nil
-		},
-	}
-	c.Flags().BoolVar(&list, "list", false, "list applied fixes and their backups")
-	return c
-}
-
 // ----- explain -----
 
+// explanation is the JSON form of a catalog entry.
+type explanation struct {
+	ID     string `json:"id"`
+	Check  string `json:"check"`
+	Title  string `json:"title"`
+	What   string `json:"what,omitempty"`
+	Why    string `json:"why,omitempty"`
+	Fix    string `json:"fix,omitempty"`
+	Limits string `json:"limits,omitempty"`
+}
+
+func explain(e catalog.Entry) explanation {
+	return explanation{e.ID, e.Check, e.Title, e.What, e.Why, e.Fix, e.Limits}
+}
+
+// known returns an error that helps when id is not a finding.
+func (a *app) known(id string) error {
+	_, _ = checks.LoadPacks(a.packDirs())
+	if _, ok := catalog.Get(id); ok {
+		return nil
+	}
+	var ids []string
+	for _, e := range catalog.All() {
+		ids = append(ids, e.ID)
+	}
+	if near := track.Nearest(id, ids); near != "" {
+		return fmt.Errorf("there is no finding %q; did you mean %s?", id, near)
+	}
+	return fmt.Errorf("there is no finding %q (run `fineprint explain` for the list)", id)
+}
+
 func (a *app) explainCmd() *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "explain [finding-id]",
 		Short: "Explain a finding in plain words",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			ps, _ := checks.LoadPacks(a.packDirs())
+			if len(args) == 0 && a.json() {
+				list := []explanation{}
+				for _, e := range catalog.All() {
+					list = append(list, explain(e))
+				}
+				return a.writeJSON(map[string]any{"schema": "fineprint.explain/v1", "findings": list})
+			}
 			if len(args) == 0 {
-				ps, _ := checks.LoadPacks(a.packDirs())
 				for _, p := range ps {
 					for _, c := range p.Checks {
 						defer fmt.Fprintf(a.out, "%-12s %s (check pack %s)\n", p.FindingID(c), c.Title, p.Name)
@@ -237,15 +107,20 @@ func (a *app) explainCmd() *cobra.Command {
 				}
 				return nil
 			}
-			checks.LoadPacks(a.packDirs())
-			e, ok := catalog.Get(args[0])
-			if !ok {
-				return fmt.Errorf("unknown finding %q (run `fineprint explain` for the list)", args[0])
+			id, _, _ := strings.Cut(args[0], ":")
+			if err := a.known(id); err != nil {
+				return err
+			}
+			e, _ := catalog.Get(id)
+			if a.json() {
+				return a.writeJSON(explain(e))
 			}
 			fmt.Fprint(a.out, mcpserver.ExplainText(e))
 			return nil
 		},
 	}
+	c.Flags().StringVarP(&a.format, "format", "f", "text", "output format: text or json")
+	return c
 }
 
 // ----- report -----
@@ -349,7 +224,11 @@ func (a *app) mcpCmd() *cobra.Command {
 					return nil, err
 				}
 				env.Confirm = nil
-				return core.Run(ctx, env, checks.All(), a.tool()), nil
+				rep := core.Run(ctx, env, checks.All(), a.tool())
+				if rules, err := track.Rules(a.state()); err == nil {
+					track.Apply(rep, rules)
+				}
+				return rep, nil
 			}}
 			return srv.Serve(cmd.Context(), a.in, a.out)
 		},
@@ -359,23 +238,90 @@ func (a *app) mcpCmd() *cobra.Command {
 // ----- demo -----
 
 func (a *app) demoCmd() *cobra.Command {
+	var showFix bool
 	c := &cobra.Command{
 		Use:   "demo",
-		Short: "Show a report for a built-in machine with seeded faults",
-		Long:  "Builds a temporary fake setup (fake runtimes on 127.0.0.1, a fake home folder) with known problems and shows the report. Nothing on this computer is read or changed.",
+		Short: "Show a report for a pretend computer with planted faults",
+		Long: `Builds a pretend computer in a temporary folder (fake runtimes on 127.0.0.1, a
+fake home folder) with known problems and shows the report. With --fix it also
+fixes ten of them, checks again, and puts everything back, so you can see what
+a fix does before you use one. Nothing on this computer is read or changed.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			rep, err := demo.Run(cmd.Context(), a.opts, a.tool())
+			e, err := demo.New(a.opts)
 			if err != nil {
 				return err
+			}
+			defer e.Close()
+			a.out = tidyWriter{a.out, e}
+			rep := e.Check(cmd.Context(), a.tool())
+			if showFix {
+				return a.demoFix(cmd.Context(), e, rep)
 			}
 			a.noHTML = true
 			return a.emit(rep)
 		},
 	}
+	c.Flags().BoolVar(&showFix, "fix", false, "fix the planted faults, check again, and undo everything")
 	c.Flags().StringVarP(&a.format, "format", "f", "text", "output format: text, json, sarif or html")
 	c.Flags().StringVarP(&a.output, "output", "o", "", "write the report to a file")
 	c.Flags().BoolVar(&a.opts.NoSuggestions, "no-suggestions", false, "hide next steps that point to hosted services")
 	return c
+}
+
+// tidyWriter takes the temporary folder out of the paths the demo prints.
+type tidyWriter struct {
+	w io.Writer
+	e *demo.Env
+}
+
+func (t tidyWriter) Write(b []byte) (int, error) {
+	_, err := io.WriteString(t.w, t.e.Tidy(string(b)))
+	return len(b), err
+}
+
+func (a *app) demoFix(ctx context.Context, e *demo.Env, rep *core.Report) error {
+	count := func(rep *core.Report) (n int) {
+		for _, id := range demo.Fixable {
+			if _, ok := rep.Find(id); ok {
+				n++
+			}
+		}
+		return n
+	}
+	fmt.Fprintf(a.out, "A pretend computer with planted faults. Fineprint found %d of the %d it can fix by itself.\n\n", count(rep), len(demo.Fixable))
+	var chosen []core.Finding
+	for _, id := range demo.Fixable {
+		if f, ok := rep.Find(id); ok {
+			chosen = append(chosen, f)
+		}
+	}
+	eng := e.Engine()
+	applied := applyFixes(eng, chosen)
+	recheckPause = 0
+	recheck(ctx, applied, func(ctx context.Context) (*core.Report, error) { return e.Check(ctx, a.tool()), nil })
+	for _, o := range applied {
+		mark := map[string]string{fixSolved: "✓ solved ", fixFailed: "✗ failed "}[o.Status]
+		if mark == "" {
+			mark = "~ still there"
+		}
+		fmt.Fprintf(a.out, "  %-11s %s\n", mark, o.Title)
+		fmt.Fprintf(a.out, "              %s\n", o.finding.Fix.Summary)
+		if o.Error != "" {
+			fmt.Fprintf(a.out, "              %s\n", o.Error)
+		}
+	}
+	recs, err := eng.List()
+	if err != nil {
+		return err
+	}
+	for _, r := range recs {
+		if err := eng.Undo(r); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintf(a.out, "\nThen Fineprint undid all of it: %d backups restored, and the %d faults are back.\n", len(recs), count(e.Check(ctx, a.tool())))
+	fmt.Fprintln(a.out, "Check your own computer: fineprint")
+	return nil
 }
 
 // ----- pins -----

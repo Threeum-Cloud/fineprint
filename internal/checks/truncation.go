@@ -45,7 +45,7 @@ func (Truncation) Run(ctx context.Context, env *core.Env) []core.Finding {
 			out = append(out, fs...)
 			ok += n
 		case core.KindLlamaServer:
-			fs, n := llamaTruncation(ctx, c)
+			fs, n := llamaTruncation(ctx, env, r, c)
 			out = append(out, fs...)
 			ok += n
 		case core.KindLMStudio:
@@ -73,6 +73,7 @@ func ollamaTruncation(ctx context.Context, env *core.Env, c *rt.Client) ([]core.
 	if err != nil {
 		return nil, 0
 	}
+	plans := newMemPlans(ctx, env, c, running)
 	var out []core.Finding
 	ok := 0
 	for _, m := range running {
@@ -95,14 +96,41 @@ func ollamaTruncation(ctx context.Context, env *core.Env, c *rt.Client) ([]core.
 			continue
 		}
 		suggest := min(trained, smallContext)
+		cache, _ := ollamaSetting(ctx, env, "OLLAMA_KV_CACHE_TYPE")
+		plan := plans[m.Name]
+		choice := memChoice{suggest, cache}
+		fits := true
+		if plan != nil {
+			choice, fits = plan.forMore(suggest, plans)
+		}
+		if !fits && active >= 2*minContext {
+			ok++ // already about as long as this GPU allows
+			continue
+		}
 		f := finding("trunc-01", core.Attention, m.Name)
 		f.Title = "Long prompts are cut short (" + m.Name + ")"
 		f.Evidence = []string{
 			fmt.Sprintf("%s a context of %s tokens; the model was trained for %s", source, commas(active), commas(trained)),
 			"prompts longer than " + commas(active) + " tokens lose their beginning without any error",
 		}
-		f.Fix = ollamaEnvFix(env, "OLLAMA_CONTEXT_LENGTH", fmt.Sprint(suggest), fmt.Sprintf("Set the context length to %s", commas(suggest)), "zz-fineprint-context.conf")
-		f.Fix.Manual = append(f.Fix.Manual, fmt.Sprintf("Or set it for this model only: `/set parameter num_ctx %d` in `ollama run`, or \"num_ctx\": %d in API options.", suggest, suggest))
+		perModel := fmt.Sprintf("in `ollama run %s`, type `/set parameter num_ctx %d`, then `/save %s`", m.Name, choice.context, m.Name)
+		switch {
+		case !fits:
+			// A longer context here would only push more of the model onto
+			// the slow CPU, so say that instead of offering it.
+			f.Title = "Long prompts are cut short, and a longer context does not fit (" + m.Name + ")"
+			f.Evidence = append(f.Evidence, plan.noRoom(suggest))
+			f.Fix = &core.Fix{Summary: "Use a smaller version of this model, then raise the context", Manual: []string{"On the model's page at ollama.com, open Tags and pick a smaller version. Then run Fineprint again: it works out the context that fits."}}
+		case show.NumCtx() > 0:
+			// num_ctx in the model wins over the server's setting.
+			f.Fix = &core.Fix{Summary: "Raise num_ctx in the model to " + commas(choice.context), Manual: []string{"This model sets its own context. To change it, " + perModel + "."}}
+		case plan != nil:
+			f.Evidence = append(f.Evidence, plan.fits(env, choice))
+			f.Fix = plan.fix(env, choice)
+		default:
+			f.Fix = ollamaEnvFix(env, "Set the context length to "+commas(suggest), "move Context length to "+commas(suggest), envVar{"OLLAMA_CONTEXT_LENGTH", fmt.Sprint(suggest)})
+			f.Fix.Manual = append(f.Fix.Manual, "Or set it for this model only: "+perModel+".")
+		}
 		out = append(out, f)
 	}
 	return out, ok
@@ -137,7 +165,7 @@ func ollamaContextSetting(ctx context.Context, env *core.Env) []core.Finding {
 		f.Title = "Ollama is set to cut prompts after " + commas(n) + " tokens"
 	}
 	f.Evidence = []string{name + "=" + truncate(value, 40) + " (" + source + ")"}
-	f.Fix = ollamaEnvFix(env, name, strconv.Itoa(smallContext), "Set the context length to "+commas(smallContext), "zz-fineprint-context.conf")
+	f.Fix = ollamaEnvFix(env, "Set the context length to "+commas(smallContext), "move Context length to "+commas(smallContext), envVar{name, strconv.Itoa(smallContext)})
 	return []core.Finding{f}
 }
 
@@ -166,7 +194,7 @@ func lmStudioTruncation(ctx context.Context, c *rt.Client) ([]core.Finding, int)
 	return out, ok
 }
 
-func llamaTruncation(ctx context.Context, c *rt.Client) ([]core.Finding, int) {
+func llamaTruncation(ctx context.Context, env *core.Env, r *core.Runtime, c *rt.Client) ([]core.Finding, int) {
 	props, err := c.LlamaProps(ctx)
 	if err != nil {
 		return nil, 0
@@ -194,6 +222,7 @@ func llamaTruncation(ctx context.Context, c *rt.Client) ([]core.Finding, int) {
 			fmt.Sprintf("Restart llama-server with `-c %d` (the total is divided between `--parallel` slots).", suggest*max(props.TotalSlots, 1)),
 		},
 	}
+	f.Fix.Command = restartCommand(env, r.Process, []string{"-c", "--ctx-size"}, fmt.Sprint(suggest*max(props.TotalSlots, 1)))
 	return []core.Finding{f}, 0
 }
 

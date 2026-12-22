@@ -178,6 +178,58 @@ func (c *Client) OllamaShowModel(ctx context.Context, model string) (OllamaShow,
 	return v, err
 }
 
+// OllamaTag is one entry of GET /api/tags.
+type OllamaTag struct {
+	Name string `json:"name"`
+	// RemoteHost and RemoteModel are set for models that run on another
+	// computer, such as Ollama's cloud.
+	RemoteHost  string `json:"remote_host"`
+	RemoteModel string `json:"remote_model"`
+}
+
+// OllamaTags calls GET /api/tags.
+func (c *Client) OllamaTags(ctx context.Context) ([]OllamaTag, error) {
+	var v struct {
+		Models []OllamaTag `json:"models"`
+	}
+	err := c.Get(ctx, "/api/tags", &v)
+	return v.Models, err
+}
+
+// OllamaCloudOff calls GET /api/status and reports whether Ollama's cloud
+// features are turned off. Older versions do not have the endpoint.
+func (c *Client) OllamaCloudOff(ctx context.Context) (bool, error) {
+	var v struct {
+		Cloud struct {
+			Disabled bool `json:"disabled"`
+		} `json:"cloud"`
+	}
+	err := c.Get(ctx, "/api/status", &v)
+	return v.Cloud.Disabled, err
+}
+
+// AllowsOrigin asks for path the way a page on origin would, and reports
+// whether the server tells the browser that the page may read the answer.
+func (c *Client) AllowsOrigin(ctx context.Context, path, origin string) (bool, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Base+path, nil)
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Origin", origin)
+	req.Header.Set("User-Agent", "fineprint")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxBody))
+	if resp.StatusCode/100 != 2 {
+		return false, nil
+	}
+	allowed := resp.Header.Get("Access-Control-Allow-Origin")
+	return allowed == "*" || strings.EqualFold(allowed, origin), nil
+}
+
 // ----- llama.cpp llama-server -----
 
 // LlamaProps is the subset of GET /props that Fineprint reads.

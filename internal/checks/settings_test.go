@@ -69,7 +69,7 @@ func TestUserServiceFixNeedsNoAdmin(t *testing.T) {
 	env := newEnv(t)
 	dir := filepath.Join(env.Home, ".config", "systemd", "user")
 	put(t, filepath.Join(dir, "ollama.service"), "[Service]\n")
-	fix := ollamaEnvFix(env, "OLLAMA_HOST", "127.0.0.1:11434", "", "zz-fineprint-host.conf")
+	fix := ollamaEnvFix(env, "", "", envVar{"OLLAMA_HOST", "127.0.0.1:11434"})
 	if fix.RequiresAdmin || !strings.HasPrefix(fix.Changes[0].Path, dir) {
 		t.Fatalf("fix = %+v", fix)
 	}

@@ -43,6 +43,15 @@ type Engine struct {
 	OS         string
 	Exec       Exec
 	Now        func() time.Time
+	// Progress is told about steps that can take a while, such as reading
+	// a large model file. It may be nil.
+	Progress func(string)
+}
+
+func (e *Engine) progress(s string) {
+	if e.Progress != nil {
+		e.Progress(s)
+	}
 }
 
 // Record is the manifest of one applied fix, stored next to its backups.
@@ -69,10 +78,27 @@ type Step struct {
 	WrittenSHA256 string `json:"written_sha256,omitempty"`
 	// Target is the real file when Change.Path is a link to it.
 	Target string `json:"target,omitempty"`
+	// DateBefore and DateAfter are the file's dates (Unix nanoseconds) around
+	// a hard link, which gives the file the date of the other name.
+	DateBefore int64 `json:"date_before,omitempty"`
+	DateAfter  int64 `json:"date_after,omitempty"`
 	// Env: the previous value.
 	PrevSet   bool   `json:"prev_set,omitempty"`
 	PrevValue string `json:"prev_value,omitempty"`
 	Note      string `json:"note,omitempty"`
+	// Skipped means the step changed nothing; Note says why.
+	Skipped bool `json:"skipped,omitempty"`
+}
+
+// HoldsKeys reports whether the backup contains the API keys that the fix
+// removed.
+func (r *Record) HoldsKeys() bool {
+	for _, s := range r.Steps {
+		if s.Change.Kind == core.RedactSecrets && s.Backup != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // path is the file the step changed.
@@ -99,6 +125,13 @@ func (e *Engine) Apply(finding core.Finding) (*Record, error) {
 	}
 	id := now().UTC().Format("20060102T150405Z") + "-" + slug(finding.Key())
 	dir := filepath.Join(e.BackupRoot, id)
+	for n := 2; ; n++ { // the same fix can be applied twice in one second
+		if _, err := os.Stat(dir); err != nil {
+			break
+		}
+		dir = filepath.Join(e.BackupRoot, fmt.Sprintf("%s-%d", id, n))
+	}
+	id = filepath.Base(dir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -117,7 +150,15 @@ func (e *Engine) Apply(finding core.Finding) (*Record, error) {
 			return nil, err
 		}
 	}
-	return rec, nil
+	var why []string
+	for _, s := range rec.Steps {
+		if !s.Skipped {
+			return rec, nil
+		}
+		why = append(why, s.Note)
+	}
+	_ = os.RemoveAll(dir)
+	return nil, fmt.Errorf("nothing was changed: %s", why[0])
 }
 
 func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
@@ -193,6 +234,28 @@ func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 		if out, err := e.Exec(c.Args[0], c.Args[1:]...); err != nil {
 			return step, fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 		}
+	case core.SetMode:
+		if err := step.resolve(); err != nil {
+			return step, err
+		}
+		st, err := os.Stat(step.path())
+		if err != nil {
+			return step, err
+		}
+		step.Existed, step.Mode = true, uint32(st.Mode().Perm())
+		if err := os.Chmod(step.path(), os.FileMode(c.Mode)); err != nil {
+			return step, adminOr(err)
+		}
+	case core.ShareFile:
+		if err := e.share(&step); err != nil {
+			return step, err
+		}
+	case core.SetJSON:
+		prev, existed, err := setJSON(c.Path, c.Keys, c.Value)
+		if err != nil {
+			return step, err
+		}
+		step.PrevSet, step.PrevValue = existed, prev
 	default:
 		return step, fmt.Errorf("unknown change kind %q", c.Kind)
 	}
@@ -208,7 +271,7 @@ func (s *Step) resolve() error {
 	if err != nil {
 		return nil // missing or unreadable: reported when it is read
 	}
-	if st.Mode()&os.ModeSymlink != 0 && s.Change.Kind == core.RedactSecrets {
+	if st.Mode()&os.ModeSymlink != 0 && (s.Change.Kind == core.RedactSecrets || s.Change.Kind == core.SetMode) {
 		real, err := filepath.EvalSymlinks(s.Change.Path)
 		if err != nil {
 			return err
@@ -305,6 +368,16 @@ func (e *Engine) Undo(rec *Record) error {
 		return err
 	}
 	rec.Undone = true
+	for i, st := range rec.Steps {
+		// The file has its keys back, so a second copy of them is only a
+		// risk.
+		if st.Change.Kind == core.RedactSecrets && st.Backup != "" {
+			if err := os.Remove(st.Backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("undone, but the copy with the old keys could not be deleted (%s): %w", st.Backup, err)
+			}
+			rec.Steps[i].Backup = ""
+		}
+	}
 	return state.WriteJSON(filepath.Join(rec.Dir, "manifest.json"), rec)
 }
 
@@ -313,7 +386,22 @@ func (e *Engine) undoSteps(steps []Step) error {
 	for i := len(steps) - 1; i >= 0; i-- {
 		s := steps[i]
 		c := s.Change
+		if s.Skipped {
+			continue
+		}
 		switch c.Kind {
+		case core.SetMode:
+			if err := os.Chmod(s.path(), os.FileMode(s.Mode)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				errs = append(errs, err)
+			}
+		case core.ShareFile:
+			if err := e.unshare(s); err != nil {
+				errs = append(errs, err)
+			}
+		case core.SetJSON:
+			if _, _, err := setJSON(c.Path, c.Keys, s.PrevValue); err != nil {
+				errs = append(errs, err)
+			}
 		case core.WriteFile, core.RedactSecrets:
 			if s.Note == "no secrets left to remove" {
 				continue
@@ -353,6 +441,16 @@ func (e *Engine) undoSteps(steps []Step) error {
 	return errors.Join(errs...)
 }
 
+// Forget deletes the backup of one fix. It cannot be undone afterwards. It is
+// how the user gets rid of keys that a backup still holds.
+func (e *Engine) Forget(rec *Record) error {
+	rel, err := filepath.Rel(e.BackupRoot, rec.Dir)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return fmt.Errorf("%s is not a Fineprint backup", rec.Dir)
+	}
+	return os.RemoveAll(rec.Dir)
+}
+
 // List returns applied fixes, newest first.
 func (e *Engine) List() ([]*Record, error) {
 	entries, err := os.ReadDir(e.BackupRoot)
@@ -381,7 +479,12 @@ func (e *Engine) List() ([]*Record, error) {
 		}
 		out = append(out, &rec)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].AppliedAt.Equal(out[j].AppliedAt) {
+			return out[i].AppliedAt.After(out[j].AppliedAt)
+		}
+		return out[i].ID > out[j].ID
+	})
 	return out, nil
 }
 
