@@ -15,7 +15,7 @@ Fineprint is safe to run on a machine you care about, and its issue blocks are s
 | The end of Ollama's own log on macOS and Windows | GPU layer counts, when no model is loaded. No log text is kept | On |
 | GPU model, memory and driver version (`nvidia-smi`, `/sys`) | Fit and driver checks | On |
 | MCP client config files | Drift and plain-text keys | On |
-| Shell history and `~/.env` | Plain-text keys | On |
+| Shell history (on macOS also the saved Terminal sessions) and `~/.env` | Plain-text keys | On |
 | Whole model files | Hashes for `--verify-sources`, also used to confirm duplicates | Off |
 
 Fineprint does not read your documents, browser data, chat history or source code.

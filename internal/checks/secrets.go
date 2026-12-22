@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/threeum-cloud/fineprint/internal/core"
 	"github.com/threeum-cloud/fineprint/internal/secrets"
@@ -47,6 +49,8 @@ func (Secrets) Run(ctx context.Context, env *core.Env) []core.Finding {
 		}}
 		out = append(out, f)
 	}
+	var sessions []string // files of Terminal sessions with keys
+	sessionKeys := map[string]bool{}
 	for _, p := range env.HistoryFiles {
 		ms, err := scanFile(p)
 		if err != nil {
@@ -57,8 +61,15 @@ func (Secrets) Run(ctx context.Context, env *core.Env) []core.Finding {
 			continue
 		}
 		withKeys = append(withKeys, p)
-		f := finding("secret-02", core.Risky, p)
-		f.Title = fmt.Sprintf("Shell history holds %d API %s", len(ms), plural(len(ms), "key", "keys"))
+		if filepath.Base(filepath.Dir(p)) == core.TerminalSessions {
+			sessions = append(sessions, p)
+			for _, m := range ms {
+				sessionKeys[m.Raw()] = true
+			}
+			continue
+		}
+		f := historyFinding(p, len(ms), p)
+		f.Title = "Shell history" + f.Title
 		f.Evidence = []string{tilde(env, p)}
 		for i, m := range ms {
 			if i == 5 {
@@ -67,10 +78,17 @@ func (Secrets) Run(ctx context.Context, env *core.Env) []core.Finding {
 			}
 			f.Evidence = append(f.Evidence, fmt.Sprintf("line %d: %s %s", m.Line, m.Description, m.Masked))
 		}
-		f.Fix = &core.Fix{
-			Summary: "Remove the keys from the history file",
-			Changes: []core.Change{{Kind: core.RedactSecrets, Path: p, Describe: "Replace each key in " + tilde(env, p) + " with [removed by fineprint]"}},
-			Manual:  []string{"Make a new key at the provider and turn off the old one, because someone may have copied it.", "Open a new terminal afterwards: a running shell may write its in-memory history back."},
+		f.Fix.Changes[0].Describe = "Replace each key in " + tilde(env, p) + " with [removed by fineprint]"
+		out = append(out, f)
+	}
+	if len(sessions) > 0 {
+		// Many files hold the same key, so they are one finding.
+		dir := filepath.Dir(sessions[0])
+		f := historyFinding(dir, len(sessionKeys), sessions...)
+		f.Title = "Saved Terminal sessions" + strings.Replace(f.Title, "holds", "hold", 1)
+		f.Evidence = []string{fmt.Sprintf("%d %s in %s", len(sessions), plural(len(sessions), "file", "files"), tilde(env, dir))}
+		for i, p := range sessions {
+			f.Fix.Changes[i].Describe = "Replace each key in " + tilde(env, p) + " with [removed by fineprint]"
 		}
 		out = append(out, f)
 	}
@@ -140,6 +158,19 @@ func openFiles(env *core.Env, paths []string) (core.Finding, bool) {
 	f.Evidence = ev
 	f.Fix = &core.Fix{Summary: "Make " + plural(len(ev), "the file", "the files") + " private", Changes: changes}
 	return f, true
+}
+
+func historyFinding(subject string, keys int, files ...string) core.Finding {
+	f := finding("secret-02", core.Risky, subject)
+	f.Title = fmt.Sprintf(" holds %d API %s", keys, plural(keys, "key", "keys"))
+	f.Fix = &core.Fix{
+		Summary: "Remove the keys from the history " + plural(len(files), "file", "files"),
+		Manual:  []string{"Make a new key at the provider and turn off the old one, because someone may have copied it.", "Open a new terminal afterwards: a running shell may write its in-memory history back."},
+	}
+	for _, p := range files {
+		f.Fix.Changes = append(f.Fix.Changes, core.Change{Kind: core.RedactSecrets, Path: p})
+	}
+	return f
 }
 
 type located struct{ where, value string }

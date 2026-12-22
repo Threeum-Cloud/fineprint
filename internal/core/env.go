@@ -158,6 +158,10 @@ func (p *Process) Flag(names ...string) (string, bool) {
 	return "", false
 }
 
+// TerminalSessions is the folder in the home folder where Terminal on macOS
+// keeps the history of each window.
+const TerminalSessions = ".zsh_sessions"
+
 // FlagName is the usual spelling of a command-line option.
 func FlagName(s string) string {
 	if !strings.HasPrefix(s, "-") {
