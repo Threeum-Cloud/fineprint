@@ -1,6 +1,6 @@
 # Contributing to Fineprint
 
-Thank you for helping. The most valuable contributions are **checks** (a problem people hit with local AI that Fineprint should catch), **MCP client parsers**, **runtime adapters** and **fixes**. Bug reports with an `fineprint report --for-issue` block are just as welcome.
+Thank you for helping. The most valuable contributions are **checks** (a problem people hit with local AI that Fineprint should catch), **MCP client parsers**, **runtime adapters** and **fixes**. Bug reports with a `fineprint report --for-issue` block are just as welcome.
 
 ## Ground rules
 
@@ -34,7 +34,7 @@ go run ./cmd/fineprint demo
 
 ## Adding a fix
 
-Express it as `core.Change` values (`write_file`, `set_user_env`, `redact_secrets`, `run_command` with an undo command). Do not write files from a check. Add a test in `internal/fix` or `internal/checks` that applies, verifies and undoes it. Prefer the runtime's own documented configuration method.
+Express it as `core.Change` values (`write_file`, `set_user_env`, `redact_secrets`, `set_mode`, `share_file`, `set_json`, or `run_command` with an undo command). Do not write files from a check. Add a test in `internal/fix` or `internal/checks` that applies, verifies and undoes it. Prefer the runtime's own documented configuration method. If the fault can be planted, add it to `demo.Fixable`: one test then finds it, fixes it, undoes it and compares every file.
 
 ## Commit sign-off (DCO)
 

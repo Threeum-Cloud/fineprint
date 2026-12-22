@@ -1,31 +1,32 @@
 # Roadmap
 
-Phases end on results, not dates.
+Each step ends on a result, not on a date.
 
-## Alpha (this release line)
+## 0.1: the local tool
 
-The local tool: every check, fixes with undo, issue blocks, MCP server, demo.
+All checks, fixes with undo, reports, issue blocks, the MCP server and the demo.
 
-Exit when: every seeded fault is found on Linux, macOS and Windows; clean fixtures produce no Risky findings; no field outside the allowlist appears in any issue block from the fixture corpus.
+Done when: every planted fault is found, fixed and undone on Linux, macOS and Windows; clean machines get no Risky finding; and no issue block from the tests holds a field outside the allowlist.
 
-## Beta
+## 0.2: tested against real runtimes, every night
 
-- **Open Lab runs.** Each night, and on each tagged release of Ollama, llama.cpp, vLLM, MLX and LM Studio's headless server, install the release on Windows, macOS (Apple Silicon) and Linux with NVIDIA, AMD and Apple GPUs and run Fineprint's seeded-fault corpus against golden reports.
-- **Fineprint Triage**, a free GitHub App maintainers can install: reproduce issues carrying a Fineprint block on the matching OS and GPU class and label them. Design: [docs/design/triage.md](docs/design/triage.md).
-- **Known-issue lines** in reports, from lab reproductions and public issues with Fineprint blocks.
-- Check packs shipped by runtimes and MCP clients themselves (the format, `pack test` and a built-in pack are done).
-- Sign the curated advisory snapshot, and add GitHub Security Advisories for ggml-org projects, which OSV does not list by package (OSV for Ollama, vLLM and mlx-lm is done).
+- **Open lab.** Each night, install the newest Ollama, llama.cpp, vLLM, MLX and LM Studio on Windows, macOS and Linux with NVIDIA, AMD and Apple GPUs, and run the planted faults against them.
+- **Fineprint Triage**, a free GitHub App that a runtime's maintainers can install. It reproduces an issue that carries a Fineprint block on the matching system and labels it. Design: [docs/design/triage.md](docs/design/triage.md).
+- **Known issues** in reports, from the lab and from public issues.
+- Check packs that runtimes and MCP apps ship themselves. The format and `pack test` are ready.
+- A signed advisory list, and GitHub advisories for the ggml-org projects, which OSV does not list by package.
 
-Exit when: the lab runs the corpus nightly against every listed runtime, Fineprint Triage reproduces issues in at least one repository that installed it, and every fix has a working undo.
+Done when: the lab runs every night against each runtime above, and Fineprint Triage reproduces issues in at least one repository that installed it.
 
-## 1.0
+## 1.0: a format you can depend on
 
-- `fineprint check --outside`: optional reachability test from outside, through a self-hostable prober.
-- Hand-off to tuning (llama.cpp `--fit`, llmfit, Auto-tune) for models that do not fit.
-- Signed Windows (Authenticode) and notarized macOS binaries; Homebrew core, winget and distribution packages.
-
-Exit when: Fineprint Triage is installed and its labels used in at least two listed runtime repositories, after an outside review of the network checks, secret checks, issue-block format and the app's sandbox, with a frozen result schema.
+- `fineprint check --outside`: an optional test from the internet, through a server you can host yourself.
+- Hand-off to tuning tools (llama.cpp `--fit`, llmfit) for models that do not fit.
+- Signed Windows and notarized macOS programs, and packages in Homebrew core, winget and Linux distributions.
+- A frozen result format, after an outside review of the network checks, the key checks and the issue block.
 
 ## Later
 
-Re-checks after runtime updates, a GitLab and Codeberg version of the triage app, and a small-office fleet mode.
+Checks after a runtime updates, a triage app for GitLab and Codeberg, and a view for small offices with several computers.
+
+Want something that is not here? [Open an issue](https://github.com/Threeum-Cloud/fineprint/issues/new/choose).
