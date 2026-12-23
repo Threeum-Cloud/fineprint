@@ -31,7 +31,7 @@ func ollamaSetting(ctx context.Context, env *core.Env, name string) (value, sour
 	case "linux":
 		if unit, _ := findOllamaUnit(env); unit != nil {
 			if v, file := unit.environment(name); v != "" {
-				return v, tilde(env, file)
+				return v, filepath.ToSlash(tilde(env, file))
 			}
 			return "", ""
 		}

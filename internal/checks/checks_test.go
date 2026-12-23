@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -252,6 +253,16 @@ func fakeKey(prefix string, n int) string {
 }
 
 func TestSecrets(t *testing.T) {
+	if runtime.GOOS == "windows" { // files there have no permission bits
+		old := PermOf
+		t.Cleanup(func() { PermOf = old })
+		PermOf = func(st os.FileInfo) os.FileMode {
+			if st.Name() == ".env" {
+				return 0o644
+			}
+			return 0o600
+		}
+	}
 	env := newEnv(t)
 	hist := filepath.Join(env.Home, ".bash_history")
 	os.WriteFile(hist, []byte("ls\nexport HF_TOKEN=hf_"+strings.Repeat("AbCdEfGhIj", 4)[:34]+"\n"), 0o600)

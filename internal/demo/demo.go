@@ -38,6 +38,9 @@ type Env struct {
 	// Root is the temporary folder that stands for the pretend computer's
 	// disk. Take it out of paths before showing them.
 	Root string
+	// envPerm stands for the permissions of ~/.env on Windows, where files
+	// do not have them. A fix changes it, and undo puts it back.
+	envPerm os.FileMode
 }
 
 // Fixable lists the planted faults that `fineprint fix` solves and `fineprint
@@ -54,8 +57,20 @@ func (e *Env) Tidy(s string) string {
 // Engine returns a fix engine for the pretend computer. It really writes the
 // files in the temporary folder. Commands such as systemctl do nothing.
 func (e *Env) Engine() *fix.Engine {
-	return &fix.Engine{BackupRoot: filepath.Join(e.StateDir, "backups"), OS: "linux", Now: time.Now,
+	eng := &fix.Engine{BackupRoot: filepath.Join(e.StateDir, "backups"), OS: "linux", Now: time.Now,
 		Exec: func(string, ...string) ([]byte, error) { return nil, nil }}
+	if runtime.GOOS == "windows" {
+		eng.Chmod = func(p string, mode os.FileMode) error {
+			if filepath.Base(p) == ".env" {
+				if mode&0o077 != 0 {
+					mode = 0o644 // Windows reports 666 for the original
+				}
+				e.envPerm = mode
+			}
+			return nil
+		}
+	}
+	return eng
 }
 
 // Check looks at the pretend computer again, as a new run would.
@@ -105,7 +120,7 @@ func New(opts core.Options) (*Env, error) {
 	}
 	home := filepath.Join(root, "home", "demo")
 	stateDir := filepath.Join(home, ".local", "state", "fineprint")
-	e := &Env{Root: root}
+	e := &Env{Root: root, envPerm: 0o644}
 	fail := func(err error) (*Env, error) { e.Close(); return nil, err }
 
 	// The pretend computer runs Ollama as a systemd service with four
@@ -131,7 +146,7 @@ Environment="OLLAMA_DEBUG_LOG_REQUESTS=1"
 	if runtime.GOOS == "windows" {
 		checks.PermOf = func(st os.FileInfo) os.FileMode {
 			if st.Name() == ".env" {
-				return 0o644
+				return e.envPerm
 			}
 			return 0o600
 		}

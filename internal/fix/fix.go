@@ -50,6 +50,16 @@ type Engine struct {
 	// Progress is told about steps that can take a while, such as reading
 	// a large model file. It may be nil.
 	Progress func(string)
+	// Chmod changes the permissions of a file. If it is nil, os.Chmod does.
+	// The demo replaces it on Windows, where files do not have them.
+	Chmod func(string, os.FileMode) error
+}
+
+func (e *Engine) chmod(path string, mode os.FileMode) error {
+	if e.Chmod != nil {
+		return e.Chmod(path, mode)
+	}
+	return os.Chmod(path, mode)
 }
 
 func (e *Engine) progress(s string) {
@@ -259,7 +269,7 @@ func (e *Engine) apply(dir string, i int, c core.Change) (Step, error) {
 			return step, err
 		}
 		step.Existed, step.Mode = true, uint32(st.Mode().Perm())
-		if err := os.Chmod(step.path(), os.FileMode(c.Mode)); err != nil {
+		if err := e.chmod(step.path(), os.FileMode(c.Mode)); err != nil {
 			return step, adminOr(err)
 		}
 	case core.ShareFile:
@@ -528,7 +538,7 @@ func (e *Engine) undoFiles(steps []Step) error {
 		}
 		switch c.Kind {
 		case core.SetMode:
-			if err := os.Chmod(s.path(), os.FileMode(s.Mode)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := e.chmod(s.path(), os.FileMode(s.Mode)); err != nil && !errors.Is(err, os.ErrNotExist) {
 				errs = append(errs, err)
 			}
 		case core.ShareFile:
