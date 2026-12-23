@@ -1,12 +1,9 @@
-# Version-update pull requests are off (limit 0) while the repository is
-# private, because each one starts CI. Remove the limits when it goes public.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0
     groups:
       go:
         patterns: ['*']
@@ -14,4 +11,3 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0
