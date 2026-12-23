@@ -57,13 +57,13 @@ func share() string {
 	rows := []string{"Long prompts are no longer cut short", "Websites can no longer use your AI", "Models run on the GPU again"}
 	var b strings.Builder
 	fmt.Fprintf(&b, `<rect width="%.0f" height="%.0f" fill="#fff"/><g transform="translate(88 84) scale(1.5)">%s</g>`, w, h, brand.Logo(brand.Ink, brand.Blue))
-	fmt.Fprintf(&b, `<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" fill="%s"><text x="88" y="318" font-size="46" font-weight="650" letter-spacing="-1">Find what is quietly wrong</text><text x="88" y="374" font-size="46" font-weight="650" letter-spacing="-1">with your local AI. Fix it. Undo it.</text>`, brand.Ink)
+	fmt.Fprintf(&b, `<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" fill="%s"><text x="88" y="318" font-size="46" font-weight="650" letter-spacing="-1">Read the fine print</text><text x="88" y="374" font-size="46" font-weight="650" letter-spacing="-1">of your AI.</text>`, brand.Ink)
 	for i, r := range rows {
 		y := 446 + float64(i)*50
 		fmt.Fprintf(&b, `<g transform="translate(88 %.0f)"><circle cx="15" cy="0" r="15" fill="%s"/><path d="M8.5 .5l4.5 4.5 8.5-9.5" fill="none" stroke="%s" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><text x="46" y="8" font-size="25">%s</text></g>`, y, brand.Blue, brand.Ink, r)
 	}
 	fmt.Fprintf(&b, `<text x="1192" y="554" font-size="22" text-anchor="end" fill="#59606c">Ollama · llama.cpp · LM Studio · vLLM · MLX</text></g><rect y="%.0f" width="%.0f" height="12" fill="%s"/>`, h-12, w, brand.Blue)
-	return svg(w, h, "Fineprint: find what is quietly wrong with your local AI, fix it, undo it.", b.String())
+	return svg(w, h, "Fineprint: read the fine print of your AI.", b.String())
 }
 
 // film builds a looping terminal animation. Each piece of text has a time

@@ -31,4 +31,4 @@ Run Fineprint on that machine. It only ever inspects the computer it runs on.
 No. It is complete on its own. One kind of finding (a model that does not fit your GPU) lists a hosted option last among its next steps; `--no-suggestions` hides it.
 
 **Which platforms are supported?**
-macOS (Apple Silicon and Intel), Linux (x86-64 and arm64) and Windows (x86-64 and arm64). CI runs the full test suite on all three systems.
+macOS (Apple Silicon and Intel) and Linux (x86-64 and arm64). Windows (x86-64 and arm64) builds, and is still in testing.

@@ -10,7 +10,7 @@ The first release is not out yet. Until then, clone the repository, run `make bu
 curl -fsSL https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.sh | sh
 ```
 
-On Windows run `irm https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.ps1 | iex` in PowerShell. Other options (`.deb`, `.rpm`, `go install`) are in the [README](../README.md#other-ways-to-install).
+On Windows run `irm https://raw.githubusercontent.com/threeum-cloud/fineprint/main/scripts/install.ps1 | iex` in PowerShell. Other options (`.deb`, `.rpm`, `go install`) are in the [README](../README.md#install-with-one-command).
 
 The script downloads the release for your OS and CPU, checks its SHA-256 against the signed checksum file, and installs `fineprint` into `~/.local/bin` (or `/usr/local/bin` when run as root). Read it first if you like: it is short.
 
