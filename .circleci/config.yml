@@ -1,0 +1,61 @@
+# Runs the tests on real Windows with CircleCI's free plan, while GitHub Actions
+# is not available to this private repository. When the repository is public,
+# .github/workflows/ci.yml covers Windows and this file can go.
+#
+# There is no -race here, because it needs a C compiler on Windows. The race
+# tests run on Linux and macOS.
+version: 2.1
+
+jobs:
+  windows:
+    machine:
+      image: windows-server-2022-gui:current
+      shell: powershell.exe -ExecutionPolicy Bypass
+    resource_class: windows.medium
+    environment:
+      GO_VERSION: 1.26.12
+      GO_SHA256: 9c7ccefaccc9865cc5493fb02f6eddc053d45acbc6e86f30ab6c400613d7fcf4
+      GOROOT: C:\fpgo\go
+      GOTOOLCHAIN: local
+    steps:
+      - checkout
+      - run:
+          name: Install Go and check its checksum
+          command: |
+            $ErrorActionPreference = 'Stop'
+            $zip = Join-Path $env:TEMP 'go.zip'
+            curl.exe -fsSL --retry 3 -o $zip "https://go.dev/dl/go$env:GO_VERSION.windows-amd64.zip"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:GO_SHA256) { Write-Host 'Go checksum does not match'; exit 1 }
+            New-Item -ItemType Directory -Force C:\fpgo | Out-Null
+            tar.exe -xf $zip -C C:\fpgo
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            & "$env:GOROOT\bin\go.exe" version
+            exit $LASTEXITCODE
+      - run:
+          name: Build
+          command: |
+            & "$env:GOROOT\bin\go.exe" build -o fineprint-ci.exe ./cmd/fineprint
+            exit $LASTEXITCODE
+      - run:
+          name: Test
+          command: |
+            $env:PATH = "$env:GOROOT\bin;$env:PATH"
+            go.exe test -count=1 ./...
+            exit $LASTEXITCODE
+      - run:
+          name: Demo finds, fixes and undoes the planted faults
+          command: |
+            .\fineprint-ci.exe demo --fix --no-color
+            exit $LASTEXITCODE
+      - run:
+          name: Check this Windows computer (0, 1 and 3 are results, 2 is an error)
+          command: |
+            .\fineprint-ci.exe --yes --offline --no-color --no-html
+            if (0, 1, 3 -contains $LASTEXITCODE) { exit 0 }
+            exit 1
+
+workflows:
+  windows:
+    jobs:
+      - windows
